@@ -1,0 +1,299 @@
+const pin = document.querySelector('.pinned');
+const frame = document.querySelector('.window');
+const img = document.querySelector('.texture');
+const surface = document.querySelector('.surface');
+const header = document.querySelector('header');
+const workNav = document.querySelector('.work-nav');
+const crop = document.querySelector('#crop');
+const topLink = document.querySelector('a[href="#top"]');
+const windows = [...document.querySelectorAll('.wordmark, h2, .now h3')];
+const reduced = matchMedia('(prefers-reduced-motion:reduce)');
+
+// Share the decoded full-size artwork between the banner and all masked surfaces.
+async function finishArtTransition() {
+  const transition = frame.getAnimations().find((effect) => effect.transitionProperty === 'clip-path');
+  if (transition) {
+    await Promise.allSettled([transition.finished]);
+  }
+}
+
+async function loadArtwork() {
+  const root = document.documentElement;
+  let objectURL;
+  try {
+    if (location.protocol === 'file:') {
+      const local = new Image();
+      local.src = 'background.webp';
+      await local.decode();
+      img.src = local.src;
+      document.body.style.setProperty('--art', 'url("background.webp")');
+      return;
+    }
+    const request = new XMLHttpRequest();
+    request.open('GET', '/background.webp');
+    request.responseType = 'blob';
+    request.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        root.style.setProperty('--art-hidden', 100 * (1 - event.loaded / event.total) + '%');
+      }
+    };
+    const blob = await new Promise((resolve, reject) => {
+      request.onload = () => (request.status === 200 ? resolve(request.response) : reject());
+      request.onerror = request.onabort = request.ontimeout = reject;
+      request.send();
+    });
+    objectURL = URL.createObjectURL(blob);
+    const full = new Image();
+    full.src = objectURL;
+    await full.decode();
+    img.src = objectURL;
+    document.body.style.setProperty('--art', `url("${objectURL}")`);
+  } catch {
+    // Keep the inline preview usable if the full artwork cannot be loaded.
+    if (objectURL) {
+      URL.revokeObjectURL(objectURL);
+    }
+  } finally {
+    if (!reduced.matches) {
+      root.style.setProperty('--art-hidden', '0%');
+      await finishArtTransition();
+      root.classList.add('art-opening');
+      await finishArtTransition();
+    }
+    if (document.readyState !== 'complete') {
+      await new Promise((resolve) => window.addEventListener('load', resolve, { once: true }));
+    }
+    root.classList.remove('loading-art', 'art-opening');
+    root.classList.add('logo-ready');
+    root.style.removeProperty('--art-hidden');
+  }
+}
+
+loadArtwork();
+
+const collapsedHeight = parseFloat(getComputedStyle(pin).getPropertyValue('--strip-height'));
+
+crop?.addEventListener('input', () => {
+  crop.closest('figure')?.style.setProperty('--crop', `${crop.value}%`);
+});
+
+// Sample the CSS token for scroll effects driven by JavaScript.
+const standardCurve = new Animation(
+  new KeyframeEffect(null, [], {
+    duration: 1,
+    fill: 'both',
+    easing: getComputedStyle(document.documentElement).getPropertyValue('--md-easing-standard').trim(),
+  })
+);
+
+function standardProgress(progress) {
+  standardCurve.currentTime = progress;
+  return standardCurve.effect.getComputedTiming().progress;
+}
+
+const nativeCollapse =
+  CSS.supports('animation-timeline:scroll(root)') && CSS.supports('animation-range:1px 2px');
+
+let pendingFrame = 0;
+let geometry;
+
+function measure() {
+  document.documentElement.style.setProperty('--device-pixel', `${1 / devicePixelRatio}px`);
+  const restHeight = header.getBoundingClientRect().height;
+  const collapseStart = workNav.getBoundingClientRect().top + scrollY - restHeight;
+  pin.style.setProperty('--collapse-start', `${collapseStart}px`);
+  geometry = {
+    restHeight,
+    collapseStart,
+    maxScroll: Math.max(0, document.documentElement.scrollHeight - innerHeight),
+    available: Math.max(0, img.offsetHeight - innerHeight),
+    originX: (frame.clientWidth - img.offsetWidth) / 2,
+    headings: windows.map((element) => {
+      const rect = element.getBoundingClientRect();
+      return {
+        element,
+        left: rect.left,
+        top: rect.top + scrollY,
+        bottom: rect.bottom + scrollY,
+      };
+    }),
+  };
+  scheduleDraw();
+}
+
+function scheduleDraw() {
+  if (!pendingFrame) {
+    pendingFrame = requestAnimationFrame(draw);
+  }
+}
+
+function draw() {
+  pendingFrame = 0;
+  const { restHeight, collapseStart, maxScroll, available, originX, headings } = geometry;
+  const minimum = Math.min(collapsedHeight, restHeight);
+  const pageY = Math.min(maxScroll, Math.max(0, scrollY));
+  const fixed = pageY >= restHeight;
+  const distance = Math.max(0, pageY - restHeight);
+  const travel = Math.max(1, maxScroll - restHeight);
+  const progress = reduced.matches ? 0 : Math.min(1, distance / travel);
+  const frameTop = fixed ? 0 : restHeight - pageY;
+  const originY = -available * progress;
+  if (!nativeCollapse) {
+    pin.style.setProperty('--banner-top', `${frameTop}px`);
+    surface.style.transform = `translate3d(-50%, ${originY}px, 0)`;
+    img.style.transform = `translate3d(-50%, ${originY - frameTop}px, 0)`;
+    const t = Math.min(1, Math.max(0, pageY - collapseStart) / Math.max(1, restHeight - minimum));
+    pin.style.setProperty('--trim', `${(restHeight - minimum) * standardProgress(t)}px`);
+  }
+  for (const { element, left, top, bottom } of headings) {
+    if (bottom < pageY || top > pageY + innerHeight) {
+      continue;
+    }
+    element.style.backgroundPosition = `${originX - left}px ${originY + pageY - top}px`;
+  }
+}
+
+const refreshLabel = pin.querySelector('.refresh-label');
+const refreshText = refreshLabel.querySelector('[role="status"]');
+const pullThreshold = 96;
+let pullStart = null;
+let pulling = false;
+let armed = false;
+let refreshing = false;
+
+function endPull() {
+  document.removeEventListener('touchmove', movePull);
+  pullStart = null;
+  pulling = armed = false;
+  if (pin.style.getPropertyValue('--pull-distance')) {
+    pin.classList.add('returning');
+    pin.style.removeProperty('--pull-distance');
+  }
+  refreshLabel.classList.remove('visible');
+}
+
+function movePull(event) {
+  if (event.touches.length !== 1 || scrollY > 0 || !event.cancelable) {
+    return endPull();
+  }
+  const touch = event.touches[0];
+  const dy = touch.clientY - pullStart.clientY;
+  const dx = touch.clientX - pullStart.clientX;
+  if (!pulling) {
+    if (dy < 0 || Math.abs(dx) > Math.max(4, dy)) {
+      return endPull();
+    }
+    if (dy === 0) {
+      return;
+    }
+    pulling = true;
+  }
+  event.preventDefault();
+  armed = dy >= pullThreshold;
+  pin.classList.remove('returning');
+  const extra = Math.max(0, dy - pullThreshold);
+  const stretch = Math.max(0, Math.min(dy, pullThreshold)) + 32 * Math.log1p(extra / 32);
+  pin.style.setProperty('--pull-distance', `${stretch}px`);
+  refreshLabel.classList.toggle('visible', dy >= 8);
+  refreshLabel.classList.toggle('ready', armed);
+  const label = armed ? 'Release to refresh' : 'Pull down';
+  if (refreshText.textContent !== label) {
+    refreshText.textContent = label;
+  }
+}
+
+document.addEventListener(
+  'touchstart',
+  (event) => {
+    if (refreshing) {
+      return;
+    }
+    endPull();
+    if (
+      scrollY > 0 ||
+      event.touches.length !== 1 ||
+      event.target.closest('a, button, input, textarea, select, summary, [contenteditable]')
+    ) {
+      return;
+    }
+    pullStart = event.touches[0];
+    document.addEventListener('touchmove', movePull, { passive: false });
+  },
+  { passive: true }
+);
+
+pin.addEventListener('transitionend', (event) => {
+  if (event.propertyName === 'height') {
+    pin.classList.remove('returning');
+  }
+});
+
+document.addEventListener('touchcancel', endPull, { passive: true });
+
+document.addEventListener(
+  'touchend',
+  async (event) => {
+    if (refreshing) {
+      return;
+    }
+    refreshing = armed && !event.touches.length && scrollY <= 0;
+    endPull();
+    if (!refreshing) {
+      return;
+    }
+    const returning = pin.getAnimations().find((animation) => animation.transitionProperty === 'height');
+    if (returning) {
+      await Promise.allSettled([returning.finished]);
+    }
+    // Let the restored banner paint before navigation starts.
+    requestAnimationFrame(() => requestAnimationFrame(() => location.reload()));
+  },
+  { passive: true }
+);
+
+let topFrame = 0;
+
+function cancelTopScroll() {
+  cancelAnimationFrame(topFrame);
+  topFrame = 0;
+}
+
+for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+  addEventListener(type, cancelTopScroll, { passive: true });
+}
+
+topLink?.addEventListener('click', (event) => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return;
+  }
+  event.preventDefault();
+  if (location.hash !== '#top') {
+    history.pushState(null, '', '#top');
+  }
+  const heading = document.querySelector('h1');
+  heading?.focus({ preventScroll: true });
+  cancelTopScroll();
+  const from = scrollY;
+  if (!from || reduced.matches) {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    return;
+  }
+  const durationMs = parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue('--md-sys-motion-duration-medium4')
+  );
+  const start = performance.now();
+  function step(now) {
+    const progress = Math.min(1, Math.max(0, (now - start) / durationMs));
+    window.scrollTo({ top: from * (1 - standardProgress(progress)), behavior: 'instant' });
+    topFrame = progress < 1 ? requestAnimationFrame(step) : 0;
+  }
+  topFrame = requestAnimationFrame(step);
+});
+
+addEventListener('scroll', scheduleDraw, { passive: true });
+new ResizeObserver(measure).observe(document.body);
+addEventListener('resize', measure);
+document.fonts.ready.then(measure);
+img.addEventListener('load', measure);
+reduced.addEventListener('change', scheduleDraw);
+measure();

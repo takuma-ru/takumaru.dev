@@ -1,0 +1,18 @@
+import { FOOTER_COPY } from '../data/portfolio';
+
+export function SiteFooter() {
+  return (
+    <footer class="site-footer">
+      <div>
+        <h2>{FOOTER_COPY.heading}</h2>
+        <ul aria-label={FOOTER_COPY.profilesAriaLabel}>
+          {FOOTER_COPY.profiles.map((profile) => (
+            <li key={profile}>{profile}</li>
+          ))}
+        </ul>
+        <small>{FOOTER_COPY.note}</small>
+      </div>
+      <a href="#top">{FOOTER_COPY.backToTopLabel}</a>
+    </footer>
+  );
+}
