@@ -8,6 +8,7 @@ export interface WorkItem {
   readonly title: string;
   readonly discipline: string | null;
   readonly year: string;
+  readonly thumbnailPath: string | null;
   readonly hasBody: boolean;
   readonly safeBodyHtml: string;
 }
@@ -32,6 +33,7 @@ interface WorkRow {
   title: string;
   discipline: string | null;
   year: string;
+  thumbnail_path: string | null;
   body_html: string | null;
 }
 
@@ -67,6 +69,17 @@ export function formatNoteDateLabel(publishedDate: string, dateLabel: string | n
   return publishedDate;
 }
 
+export function normalizeThumbnailPath(raw: string | null | undefined): string | null {
+  if (!raw) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (trimmed.length === 0 || trimmed.startsWith('//') || /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed)) {
+    return null;
+  }
+  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+}
+
 function mapWorkRow(row: WorkRow): WorkItem {
   const safeBodyHtml = sanitizeRichHtml(row.body_html);
   return {
@@ -75,6 +88,7 @@ function mapWorkRow(row: WorkRow): WorkItem {
     title: row.title,
     discipline: row.discipline && row.discipline.trim().length > 0 ? row.discipline.trim() : null,
     year: row.year,
+    thumbnailPath: normalizeThumbnailPath(row.thumbnail_path),
     hasBody: safeBodyHtml.length > 0,
     safeBodyHtml,
   };
@@ -93,10 +107,10 @@ function mapNoteRow(row: NoteRow): NoteItem {
 export async function getPortfolioContent(db: D1Database): Promise<PortfolioContent> {
   const [selectedResult, archiveResult, notesResult] = await db.batch([
     db.prepare(
-      "SELECT slug, kind, title, discipline, year, body_html FROM works WHERE published = 1 AND kind = 'selected' ORDER BY sort_order ASC, id ASC"
+      "SELECT slug, kind, title, discipline, year, thumbnail_path, body_html FROM works WHERE published = 1 AND kind = 'selected' ORDER BY sort_order ASC, id ASC"
     ),
     db.prepare(
-      "SELECT slug, kind, title, discipline, year, body_html FROM works WHERE published = 1 AND kind = 'archive' ORDER BY sort_order ASC, id ASC"
+      "SELECT slug, kind, title, discipline, year, thumbnail_path, body_html FROM works WHERE published = 1 AND kind = 'archive' ORDER BY sort_order ASC, id ASC"
     ),
     db.prepare(
       'SELECT slug, published_date, date_label, title, body_html FROM notes WHERE published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC'
@@ -117,7 +131,7 @@ export async function getPortfolioContent(db: D1Database): Promise<PortfolioCont
 export async function getWorkBySlug(db: D1Database, slug: string): Promise<WorkItem | null> {
   const row = await db
     .prepare(
-      'SELECT slug, kind, title, discipline, year, body_html FROM works WHERE slug = ?1 AND published = 1 LIMIT 1'
+      'SELECT slug, kind, title, discipline, year, thumbnail_path, body_html FROM works WHERE slug = ?1 AND published = 1 LIMIT 1'
     )
     .bind(slug)
     .first<WorkRow>();

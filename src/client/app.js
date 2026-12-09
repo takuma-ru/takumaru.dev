@@ -290,6 +290,111 @@ topLink?.addEventListener('click', (event) => {
   topFrame = requestAnimationFrame(step);
 });
 
+function initThumbnailFallbacks() {
+  for (const thumbImg of document.querySelectorAll('.preview-box img, .archive-thumb img')) {
+    const box = thumbImg.closest('.preview-box, .archive-thumb');
+    const showFallback = () => {
+      box?.classList.add('is-fallback');
+      thumbImg.remove();
+    };
+    if (thumbImg.complete && thumbImg.naturalWidth === 0) {
+      showFallback();
+    } else {
+      thumbImg.addEventListener('error', showFallback, { once: true });
+    }
+  }
+}
+
+function initWorkCarousel() {
+  const carousel = document.querySelector('#selected-work-track');
+  const list = carousel?.querySelector('.work-list');
+  const prevBtn = document.querySelector('[data-carousel-prev]');
+  const nextBtn = document.querySelector('[data-carousel-next]');
+  if (!carousel || !list || !prevBtn || !nextBtn) {
+    return;
+  }
+
+  const getScrollBehavior = () => (reduced.matches ? 'instant' : 'smooth');
+
+  function getBounds() {
+    const maxScroll = Math.max(0, carousel.scrollWidth - carousel.clientWidth);
+    return {
+      current: carousel.scrollLeft,
+      maxScroll,
+    };
+  }
+
+  function updateControls() {
+    const { current, maxScroll } = getBounds();
+    prevBtn.disabled = current <= 2;
+    nextBtn.disabled = maxScroll <= 2 || current >= maxScroll - 2;
+  }
+
+  function getSnapPositions(maxScroll) {
+    const listLeft = list.getBoundingClientRect().left;
+    const positions = [];
+    for (const item of list.children) {
+      const offset = Math.min(
+        maxScroll,
+        Math.max(0, Math.round(item.getBoundingClientRect().left - listLeft))
+      );
+      if (positions.length === 0 || offset > positions[positions.length - 1] + 2) {
+        positions.push(offset);
+      }
+    }
+    return positions;
+  }
+
+  function step(direction) {
+    const { current, maxScroll } = getBounds();
+    if (maxScroll <= 2) {
+      return;
+    }
+    const positions = getSnapPositions(maxScroll);
+    let target = direction > 0 ? maxScroll : 0;
+    if (direction > 0) {
+      target = positions.find((pos) => pos > current + 2) ?? maxScroll;
+    } else {
+      for (let i = positions.length - 1; i >= 0; i -= 1) {
+        if (positions[i] < current - 2) {
+          target = positions[i];
+          break;
+        }
+      }
+    }
+    carousel.scrollTo({ left: target, behavior: getScrollBehavior() });
+  }
+
+  prevBtn.addEventListener('click', () => step(-1));
+  nextBtn.addEventListener('click', () => step(1));
+
+  carousel.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      step(1);
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      step(-1);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      carousel.scrollTo({ left: 0, behavior: getScrollBehavior() });
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      const { maxScroll } = getBounds();
+      carousel.scrollTo({ left: maxScroll, behavior: getScrollBehavior() });
+    }
+  });
+
+  carousel.addEventListener('scroll', updateControls, { passive: true });
+  new ResizeObserver(updateControls).observe(carousel);
+  new ResizeObserver(updateControls).observe(list);
+  addEventListener('resize', updateControls);
+  updateControls();
+}
+
+initThumbnailFallbacks();
+initWorkCarousel();
+
 addEventListener('scroll', scheduleDraw, { passive: true });
 new ResizeObserver(measure).observe(document.body);
 addEventListener('resize', measure);
