@@ -11,6 +11,10 @@ body{--art:url('data:image/webp;base64,UklGRnREBABXRUJQVlA4IGhEBADwwhadASqgBQAKP
 .banner-slot{height:var(--rest-height)}
 .pinned.is-fixed{position:fixed;top:0;left:0;right:0}
 .pinned{position:relative;z-index:1;clip-path:inset(0 0 var(--trim,0px));will-change:clip-path}
+@keyframes collapse-banner{from{clip-path:inset(0)}to{clip-path:inset(0 0 max(0px,calc(var(--rest-height) - 16px)))}}
+@supports (animation-timeline:scroll(root)) and (animation-range:1px 2px){
+  .pinned{animation:collapse-banner 1s cubic-bezier(.333,0,.667,1) both;animation-timeline:scroll(root);animation-range:var(--rest-height) calc(var(--rest-height) * 2.5)}
+}
 .window{position:relative;height:var(--rest-height);overflow:hidden;isolation:isolate}
 .texture{position:absolute;width:100vmax;height:auto;max-width:none;left:50%;top:0;transform:translate(-50%,var(--offset,0px));will-change:transform}
 .work-nav{padding:8px var(--gutter) 0}
@@ -73,51 +77,42 @@ const crop = document.querySelector('#crop');
 crop.addEventListener('input', () => crop.closest('figure').style.setProperty('--crop', crop.value + '%'));
 const header = document.querySelector('header');
 const windows = [...document.querySelectorAll('.wordmark, h2, .now h3')];
-let renderedHeight = header.getBoundingClientRect().height;
-let previousTime = 0;
+const nativeCollapse = CSS.supports('animation-timeline:scroll(root)') && CSS.supports('animation-range:1px 2px');
 let pendingFrame = 0;
 
 function scheduleDraw() {
   if (!pendingFrame) pendingFrame = requestAnimationFrame(draw);
 }
 
-function draw(time) {
+function draw() {
   pendingFrame = 0;
   const restHeight = header.getBoundingClientRect().height;
   const minimum = Math.min(collapsedHeight, restHeight);
   const maxScroll = Math.max(0, document.documentElement.scrollHeight - innerHeight);
   const pageY = Math.min(maxScroll, Math.max(0, scrollY));
-  pin.classList.toggle('is-fixed', pageY >= restHeight);
+  const fixed = pageY >= restHeight;
   const distance = Math.max(0, pageY - restHeight);
-  const travel = Math.max(1, document.documentElement.scrollHeight - innerHeight - restHeight);
-  const durationInPixels = Math.min(Math.max(1, restHeight * 1.5), travel);
-  const t = Math.min(1, distance / durationInPixels);
-  const eased = t * t * (3 - 2 * t);
-  const target = restHeight + (minimum - restHeight) * eased;
-  const elapsed = previousTime ? Math.min(64, time - previousTime) : 16;
-  previousTime = time;
-  const follow = reduced.matches ? 1 : 1 - Math.exp(-elapsed / 64);
-  renderedHeight += (target - renderedHeight) * follow;
-  if (Math.abs(target - renderedHeight) < 0.1) renderedHeight = target;
-
+  const travel = Math.max(1, maxScroll - restHeight);
   const progress = reduced.matches ? 0 : Math.min(1, distance / travel);
-  const frameTop = frame.getBoundingClientRect().top;
+  const frameTop = fixed ? 0 : pin.parentElement.getBoundingClientRect().top;
   const available = Math.max(0, img.offsetHeight - innerHeight);
   const originY = -available * progress;
-  document.body.style.setProperty('--surface-y', originY + 'px');
   const originX = (frame.clientWidth - img.offsetWidth) / 2;
   const visible = [];
   for (const element of windows) {
     const rect = element.getBoundingClientRect();
     if (rect.bottom >= 0 && rect.top <= innerHeight) visible.push({element, rect});
   }
-  pin.style.setProperty('--trim', (restHeight - renderedHeight) + 'px');
+  pin.classList.toggle('is-fixed', fixed);
+  document.body.style.setProperty('--surface-y', originY + 'px');
+  if (!nativeCollapse) {
+    const t = Math.min(1, distance / Math.max(1, restHeight * 1.5));
+    pin.style.setProperty('--trim', (restHeight - minimum) * t * t * (3 - 2 * t) + 'px');
+  }
   img.style.setProperty('--offset', (originY - frameTop) + 'px');
   for (const {element, rect} of visible) {
     element.style.backgroundPosition = (originX - rect.left) + 'px ' + (originY - rect.top) + 'px';
   }
-  if (renderedHeight !== target) scheduleDraw();
-  else previousTime = 0;
 }
 document.querySelector('a[href="#top"]').addEventListener('click', event => {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
