@@ -45,6 +45,8 @@
 
 html {
   color-scheme: dark;
+  scrollbar-color: var(--color-card-icon) var(--color-background);
+  scrollbar-width: thin;
   background: var(--color-background);
   color: var(--color-text);
   font: 500 16px/24px Allo, sans-serif;
