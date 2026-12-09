@@ -30,8 +30,8 @@ body{--art:url('data:image/webp;base64,UklGRnREBABXRUJQVlA4IGhEBADwwhadASqgBQAKP
 @keyframes align-window{from{translate:0 calc(-1 * var(--rest-height))}to{translate:0 0}}
 @keyframes pan-art{from{transform:translate3d(-50%,0,0)}to{transform:translate3d(-50%,min(0px,calc(100dvh - 100%)),0)}}
 @supports (animation-timeline:scroll(root)) and (animation-range:1px 2px){
-  .pinned,.window{animation:collapse-banner auto var(--md-easing-standard) both;animation-timeline:scroll(root);animation-range:var(--rest-height) calc(var(--rest-height) * 2.5)}
-  .pinned{animation-name:collapse-banner,approach-top;animation-timing-function:var(--md-easing-standard),var(--md-easing-linear);animation-range:var(--rest-height) calc(var(--rest-height) * 2.5),0px var(--rest-height)}
+  .pinned,.window{animation:collapse-banner auto var(--md-easing-standard) both;animation-timeline:scroll(root);animation-range:var(--collapse-start,calc(var(--rest-height) * 2)) calc(var(--collapse-start,calc(var(--rest-height) * 2)) + var(--rest-height) - 16px)}
+  .pinned{animation-name:collapse-banner,approach-top;animation-timing-function:var(--md-easing-standard),var(--md-easing-linear);animation-range:var(--collapse-start,calc(var(--rest-height) * 2)) calc(var(--collapse-start,calc(var(--rest-height) * 2)) + var(--rest-height) - 16px),0px var(--rest-height)}
   .window{animation-name:hold-art}
   .surface,.texture{animation:pan-art auto var(--md-easing-linear) both;animation-timeline:scroll(root);animation-range:var(--rest-height) 100%}
   .texture{animation-name:pan-art,align-window;animation-range:var(--rest-height) 100%,0px var(--rest-height)}
@@ -133,11 +133,15 @@ function standardProgress(progress) {
   return standardCurve.effect.getComputedTiming().progress;
 }
 const nativeCollapse = CSS.supports('animation-timeline:scroll(root)') && CSS.supports('animation-range:1px 2px');
+const workNav = document.querySelector('.work-nav');
 let pendingFrame = 0;
 let geometry;
 function measure() {
+  const restHeight = header.getBoundingClientRect().height;
+  const collapseStart = workNav.getBoundingClientRect().top + scrollY - restHeight;
+  pin.style.setProperty('--collapse-start', collapseStart + 'px');
   geometry = {
-    restHeight: header.offsetHeight,
+    restHeight, collapseStart,
     maxScroll: Math.max(0, document.documentElement.scrollHeight - innerHeight),
     available: Math.max(0, img.offsetHeight - innerHeight),
     originX: (frame.clientWidth - img.offsetWidth) / 2,
@@ -155,7 +159,7 @@ function scheduleDraw() {
 
 function draw() {
   pendingFrame = 0;
-  const {restHeight, maxScroll, available, originX, headings} = geometry;
+  const {restHeight, collapseStart, maxScroll, available, originX, headings} = geometry;
   const minimum = Math.min(collapsedHeight, restHeight);
   const pageY = Math.min(maxScroll, Math.max(0, scrollY));
   const fixed = pageY >= restHeight;
@@ -168,7 +172,7 @@ function draw() {
     pin.style.setProperty('--banner-top', frameTop + 'px');
     surface.style.transform = `translate3d(-50%, ${originY}px, 0)`;
     img.style.transform = `translate3d(-50%, ${originY - frameTop}px, 0)`;
-    const t = Math.min(1, distance / Math.max(1, restHeight * 1.5));
+    const t = Math.min(1, Math.max(0, pageY - collapseStart) / Math.max(1, restHeight - minimum));
     pin.style.setProperty('--trim', (restHeight - minimum) * standardProgress(t) + 'px');
   }
   for (const {element, left, top, bottom} of headings) {
