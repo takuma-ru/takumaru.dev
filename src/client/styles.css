@@ -34,7 +34,8 @@
   --strip-height: 8px;
   --rest-height: calc(100dvh / 3);
   --gutter: clamp(24px, round(nearest, 5.6vw, 8px), 96px);
-  --label: clamp(16px, round(nearest, 1.7vw, 8px), 24px);
+  --display-size: 57px;
+  --display-line-height: 64px;
 }
 
 @supports (height: round(nearest, 1px, 1px)) {
@@ -277,8 +278,8 @@ a {
   text-decoration: none;
   border-bottom: 4px solid;
   padding-bottom: 4px;
-  font-size: var(--label);
-  line-height: calc(var(--label) + 8px);
+  font-size: 14px;
+  line-height: 20px;
 }
 
 #work {
@@ -290,17 +291,14 @@ a {
 
 h2 {
   font-weight: 600;
-  font-size: clamp(32px, round(nearest, 3vw, 8px), 40px);
+  font-size: 32px;
+  line-height: 40px;
 }
 
 h3 {
   font-weight: 500;
-  font-size: clamp(24px, round(nearest, 2vw, 8px), 32px);
-}
-
-h2,
-h3 {
-  line-height: calc(1em + 8px);
+  font-size: 24px;
+  line-height: 32px;
 }
 
 .work-header {
@@ -335,8 +333,8 @@ h3 {
   background: var(--color-card);
   color: var(--color-text);
   font: inherit;
-  font-size: 18px;
-  line-height: 1;
+  font-size: 22px;
+  line-height: 28px;
   cursor: pointer;
 }
 
@@ -474,8 +472,8 @@ h3 {
 }
 
 #about .about-lead {
-  font-size: clamp(32px, round(nearest, 5.8vw, 8px), 88px);
-  line-height: calc(1em + 8px);
+  font-size: var(--display-size);
+  line-height: var(--display-line-height);
   font-weight: 600;
 }
 
@@ -496,7 +494,8 @@ h3 {
 
 #about .about-body code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.9em;
+  font-size: 14px;
+  line-height: 20px;
 }
 
 footer {
@@ -511,6 +510,10 @@ footer {
 }
 
 @media (max-width: 704px) {
+  :root {
+    --display-size: 36px;
+    --display-line-height: 44px;
+  }
   .work-list {
     --visible-cards: 1;
   }
@@ -646,7 +649,8 @@ footer {
 .rich-html pre,
 .rich-html code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.9em;
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .rich-html pre {
@@ -683,8 +687,8 @@ footer {
 .work-detail-header h1 {
   margin: 0;
   font-weight: 600;
-  font-size: clamp(32px, round(nearest, 3vw, 8px), 40px);
-  line-height: calc(1em + 8px);
+  font-size: 32px;
+  line-height: 40px;
 }
 
 .work-detail-meta {
@@ -729,6 +733,8 @@ footer {
 }
 
 .site-footer small {
+  font-size: 12px;
+  line-height: 16px;
   color: var(--color-text-muted);
 }
 
@@ -787,10 +793,10 @@ body {
   width: 208px;
   text-align: left;
   bottom: 16px;
-  padding: 4px 12px 4px 40px;
+  padding: 8px 12px 8px 40px;
   font-size: 12px;
   font-weight: 700;
-  line-height: 24px;
+  line-height: 16px;
   letter-spacing: .08em;
   text-transform: uppercase;
   white-space: nowrap;
