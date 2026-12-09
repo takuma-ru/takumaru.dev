@@ -57,29 +57,103 @@ export const WORDMARK_GLYPHS: readonly WordmarkGlyph[] = [
   },
 ];
 
+export interface ExperimentStudy {
+  readonly id: string;
+  readonly title: string;
+  readonly context: string;
+  readonly takeaway: string;
+  readonly sourceLabel: string;
+  readonly sourceUrl: string;
+}
+
+export interface ProjectLink {
+  readonly label: string;
+  readonly href: string;
+}
+
+export interface ProfileLink {
+  readonly label: string;
+  readonly href: string;
+}
+
 export const EXPERIMENT_STUDY = {
   heading: 'Experiments',
   title: 'Moving aperture',
-  description: 'Slide the window along the image to find a different colour pairing.',
+  description:
+    'Slide the 96 px crop through the shared 1440 × 2560 gradient behind the hero band, headings, and backdrop—moving from indigo and cyan at 0% into yellow-green and teal at 100%.',
   label: 'Window position',
   min: 0,
   max: 100,
   defaultValue: 40,
 } as const;
 
+export const EXPERIMENT_STUDIES: readonly ExperimentStudy[] = [
+  {
+    id: 'next-anim-lib-comparison',
+    title: 'next-anim-lib-comparison',
+    context: 'Next.js App Router · June 2023',
+    takeaway:
+      'How much DOM bookkeeping does a native <details> accordion need across libraries? Framer Motion animates straight to height: "auto", while Web Animations API and React Spring require measuring offsetHeight and deferring close cleanup.',
+    sourceLabel: 'Compare the four implementations on GitHub',
+    sourceUrl: 'https://github.com/takuma-ru/next-anim-lib-comparison',
+  },
+  {
+    id: 'unplugin-lit-sass',
+    title: 'unplugin-lit-sass',
+    context: 'unplugin & Lit · July 2024',
+    takeaway:
+      'Imports compressed SCSS directly into Lit Shadow DOM components as static css tagged templates without runtime style injection, sharing one ?litSass plugin across Vite, Rollup, webpack, and esbuild.',
+    sourceLabel: 'View unplugin-lit-sass source on GitHub',
+    sourceUrl: 'https://github.com/takuma-ru/unplugin-lit-sass',
+  },
+];
+
+export interface WritingLink {
+  readonly label: string;
+  readonly href: string;
+}
+
 export const ABOUT_COPY = {
   heading: 'About',
-  intro: 'I’m takuma-ru.',
+  intro: 'I’m takumaru, a web engineer who likes Vue.',
+  interfaceLead: 'I build UI components and developer tools. On the interface side, ',
+  interfaceDetail:
+    ' is a Vue bottom sheet you can close with a swipe or the Escape key. When you press Escape, the sheet updates ',
+  interfaceEnd: ' so parent state stays in sync.',
+  toolingLead: 'For developer tooling, ',
+  toolingMiddle: ' generates Storybook stories as component files change, and ',
+  toolingEnd: ' runs TypeScript npm release workflows with dry-run and safety steps.',
+  bioProjects: [
+    { label: 'vue-swipe-modal', href: '/works/vue-swipe-modal' },
+    { label: 'auto-story-generator', href: '/works/auto-story-generator' },
+    { label: 'rlse.ts', href: '/works/rlse-ts' },
+  ] as readonly ProjectLink[],
+  writingLead: 'I also write technical articles in Japanese, including ',
+  writingMiddle: ' and ',
+  writingLinks: [
+    {
+      label: 'reading W3C APG accordion accessibility requirements for React',
+      href: 'https://zenn.dev/takuma_ru/articles/11a63962c4f514',
+    },
+    {
+      label: 'comparing Web Animations API, Framer Motion, and react-spring in React',
+      href: 'https://zenn.dev/takuma_ru/articles/e8b6a0df7a72cd',
+    },
+  ] as readonly WritingLink[],
   nowHeading: 'Now',
-  nowDateTime: '2026-12',
-  nowDateLabel: 'December 2026',
-  nowBody: 'Exploring small interactions and putting together the first collection of work for this site.',
+  nowDateTime: '2026-12-09',
+  nowDateLabel: 'Dec 09, 2026',
+  nowBody:
+    'Rebuilt takumaru.dev with Hono on Cloudflare Workers and D1, retiring the GitHub Pages site. Added the scroll-linked hero banner, custom-glyph wordmark masking, Allo typography, and the Selected work carousel.',
 } as const;
 
 export const FOOTER_COPY = {
   heading: 'Elsewhere',
-  profilesAriaLabel: 'Sample profile names',
-  profiles: ['GitHub', 'Are.na'] as readonly string[],
-  note: 'Sample profiles',
+  profilesAriaLabel: 'Public profiles',
+  profiles: [
+    { label: 'GitHub (@takuma-ru)', href: 'https://github.com/takuma-ru' },
+    { label: 'Bluesky (@takuma-ru.bsky.social)', href: 'https://bsky.app/profile/takuma-ru.bsky.social' },
+    { label: 'X (@takumaru_2222)', href: 'https://twitter.com/takumaru_2222' },
+  ] as readonly ProfileLink[],
   backToTopLabel: 'Back to top ↑',
 } as const;

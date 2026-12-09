@@ -11,7 +11,7 @@ const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 
 // Share the decoded full-size artwork between the banner and all masked surfaces.
 async function finishArtTransition() {
-  const transition = frame.getAnimations().find((effect) => effect.transitionProperty === 'clip-path');
+  const transition = frame?.getAnimations().find((effect) => effect.transitionProperty === 'clip-path');
   if (transition) {
     await Promise.allSettled([transition.finished]);
   }
@@ -25,7 +25,9 @@ async function loadArtwork() {
       const local = new Image();
       local.src = 'background.webp';
       await local.decode();
-      img.src = local.src;
+      if (img) {
+        img.src = local.src;
+      }
       document.body.style.setProperty('--art', 'url("background.webp")');
       return;
     }
@@ -46,7 +48,9 @@ async function loadArtwork() {
     const full = new Image();
     full.src = objectURL;
     await full.decode();
-    img.src = objectURL;
+    if (img) {
+      img.src = objectURL;
+    }
     document.body.style.setProperty('--art', `url("${objectURL}")`);
   } catch {
     // Keep the inline preview usable if the full artwork cannot be loaded.
@@ -54,7 +58,7 @@ async function loadArtwork() {
       URL.revokeObjectURL(objectURL);
     }
   } finally {
-    if (!reduced.matches) {
+    if (!reduced.matches && frame) {
       root.style.setProperty('--art-hidden', '0%');
       await finishArtTransition();
       root.classList.add('art-opening');
@@ -71,7 +75,9 @@ async function loadArtwork() {
 
 loadArtwork();
 
-const collapsedHeight = parseFloat(getComputedStyle(pin).getPropertyValue('--strip-height'));
+const collapsedHeight = pin
+  ? parseFloat(getComputedStyle(pin).getPropertyValue('--strip-height'))
+  : 0;
 
 crop?.addEventListener('input', () => {
   crop.closest('figure')?.style.setProperty('--crop', `${crop.value}%`);
@@ -99,15 +105,18 @@ let geometry;
 
 function measure() {
   document.documentElement.style.setProperty('--device-pixel', `${1 / devicePixelRatio}px`);
-  const restHeight = header.getBoundingClientRect().height;
-  const collapseStart = workNav.getBoundingClientRect().top + scrollY - restHeight;
-  pin.style.setProperty('--collapse-start', `${collapseStart}px`);
+  const restHeight = header ? header.getBoundingClientRect().height : 0;
+  const collapseStart = workNav ? workNav.getBoundingClientRect().top + scrollY - restHeight : 0;
+  pin?.style.setProperty('--collapse-start', `${collapseStart}px`);
+  const artHeight = img?.offsetHeight || surface?.offsetHeight || 0;
+  const artWidth = img?.offsetWidth || surface?.offsetWidth || 0;
+  const containerWidth = frame ? frame.clientWidth : document.documentElement.clientWidth;
   geometry = {
     restHeight,
     collapseStart,
     maxScroll: Math.max(0, document.documentElement.scrollHeight - innerHeight),
-    available: Math.max(0, img.offsetHeight - innerHeight),
-    originX: (frame.clientWidth - img.offsetWidth) / 2,
+    available: Math.max(0, artHeight - innerHeight),
+    originX: (containerWidth - artWidth) / 2,
     headings: windows.map((element) => {
       const rect = element.getBoundingClientRect();
       return {
@@ -139,11 +148,17 @@ function draw() {
   const frameTop = fixed ? 0 : restHeight - pageY;
   const originY = -available * progress;
   if (!nativeCollapse) {
-    pin.style.setProperty('--banner-top', `${frameTop}px`);
-    surface.style.transform = `translate3d(-50%, ${originY}px, 0)`;
-    img.style.transform = `translate3d(-50%, ${originY - frameTop}px, 0)`;
-    const t = Math.min(1, Math.max(0, pageY - collapseStart) / Math.max(1, restHeight - minimum));
-    pin.style.setProperty('--trim', `${(restHeight - minimum) * standardProgress(t)}px`);
+    pin?.style.setProperty('--banner-top', `${frameTop}px`);
+    if (surface) {
+      surface.style.transform = `translate3d(-50%, ${originY}px, 0)`;
+    }
+    if (img) {
+      img.style.transform = `translate3d(-50%, ${originY - frameTop}px, 0)`;
+    }
+    if (pin) {
+      const t = Math.min(1, Math.max(0, pageY - collapseStart) / Math.max(1, restHeight - minimum));
+      pin.style.setProperty('--trim', `${(restHeight - minimum) * standardProgress(t)}px`);
+    }
   }
   for (const { element, left, top, bottom } of headings) {
     if (bottom < pageY || top > pageY + innerHeight) {
@@ -153,8 +168,8 @@ function draw() {
   }
 }
 
-const refreshLabel = pin.querySelector('.refresh-label');
-const refreshText = refreshLabel.querySelector('[role="status"]');
+const refreshLabel = pin?.querySelector('.refresh-label');
+const refreshText = refreshLabel?.querySelector('[role="status"]');
 const pullThreshold = 96;
 let pullStart = null;
 let pulling = false;
@@ -165,11 +180,11 @@ function endPull() {
   document.removeEventListener('touchmove', movePull);
   pullStart = null;
   pulling = armed = false;
-  if (pin.style.getPropertyValue('--pull-distance')) {
+  if (pin?.style.getPropertyValue('--pull-distance')) {
     pin.classList.add('returning');
     pin.style.removeProperty('--pull-distance');
   }
-  refreshLabel.classList.remove('visible');
+  refreshLabel?.classList.remove('visible');
 }
 
 function movePull(event) {
@@ -202,54 +217,56 @@ function movePull(event) {
   }
 }
 
-document.addEventListener(
-  'touchstart',
-  (event) => {
-    if (refreshing) {
-      return;
-    }
-    endPull();
-    if (
-      scrollY > 0 ||
-      event.touches.length !== 1 ||
-      event.target.closest('a, button, input, textarea, select, summary, [contenteditable]')
-    ) {
-      return;
-    }
-    pullStart = event.touches[0];
-    document.addEventListener('touchmove', movePull, { passive: false });
-  },
-  { passive: true }
-);
+if (pin && refreshLabel && refreshText) {
+  document.addEventListener(
+    'touchstart',
+    (event) => {
+      if (refreshing) {
+        return;
+      }
+      endPull();
+      if (
+        scrollY > 0 ||
+        event.touches.length !== 1 ||
+        event.target.closest('a, button, input, textarea, select, summary, [contenteditable]')
+      ) {
+        return;
+      }
+      pullStart = event.touches[0];
+      document.addEventListener('touchmove', movePull, { passive: false });
+    },
+    { passive: true }
+  );
 
-pin.addEventListener('transitionend', (event) => {
-  if (event.propertyName === 'height') {
-    pin.classList.remove('returning');
-  }
-});
+  pin.addEventListener('transitionend', (event) => {
+    if (event.propertyName === 'height') {
+      pin.classList.remove('returning');
+    }
+  });
 
-document.addEventListener('touchcancel', endPull, { passive: true });
+  document.addEventListener('touchcancel', endPull, { passive: true });
 
-document.addEventListener(
-  'touchend',
-  async (event) => {
-    if (refreshing) {
-      return;
-    }
-    refreshing = armed && !event.touches.length && scrollY <= 0;
-    endPull();
-    if (!refreshing) {
-      return;
-    }
-    const returning = pin.getAnimations().find((animation) => animation.transitionProperty === 'height');
-    if (returning) {
-      await Promise.allSettled([returning.finished]);
-    }
-    // Let the restored banner paint before navigation starts.
-    requestAnimationFrame(() => requestAnimationFrame(() => location.reload()));
-  },
-  { passive: true }
-);
+  document.addEventListener(
+    'touchend',
+    async (event) => {
+      if (refreshing) {
+        return;
+      }
+      refreshing = armed && !event.touches.length && scrollY <= 0;
+      endPull();
+      if (!refreshing) {
+        return;
+      }
+      const returning = pin.getAnimations().find((animation) => animation.transitionProperty === 'height');
+      if (returning) {
+        await Promise.allSettled([returning.finished]);
+      }
+      // Let the restored banner paint before navigation starts.
+      requestAnimationFrame(() => requestAnimationFrame(() => location.reload()));
+    },
+    { passive: true }
+  );
+}
 
 let topFrame = 0;
 
@@ -399,6 +416,6 @@ addEventListener('scroll', scheduleDraw, { passive: true });
 new ResizeObserver(measure).observe(document.body);
 addEventListener('resize', measure);
 document.fonts.ready.then(measure);
-img.addEventListener('load', measure);
+img?.addEventListener('load', measure);
 reduced.addEventListener('change', scheduleDraw);
 measure();

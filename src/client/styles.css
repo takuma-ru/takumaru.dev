@@ -469,10 +469,34 @@ h3 {
   align-items: baseline;
 }
 
-#about p {
+.about-content {
+  min-width: 0;
+}
+
+#about .about-lead {
   font-size: clamp(32px, round(nearest, 5.8vw, 8px), 88px);
   line-height: calc(1em + 8px);
   font-weight: 600;
+}
+
+#about .about-body {
+  margin-top: 24px;
+  max-width: 54ch;
+}
+
+#about .about-body p {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+}
+
+#about .about-body p + p {
+  margin-top: 12px;
+}
+
+#about .about-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
 }
 
 footer {
@@ -672,15 +696,34 @@ footer {
   margin-top: 32px;
 }
 
+.experiment-list {
+  min-width: 0;
+}
+
 .study {
   margin: 0;
   max-width: 640px;
 }
 
-.study figcaption {
+.study + .study {
+  margin-top: 32px;
+}
+
+.study figcaption,
+.study-entry h3 {
   font-size: 24px;
   font-weight: 600;
+  line-height: 32px;
   margin-bottom: 8px;
+}
+
+.study-meta {
+  color: var(--color-text-muted);
+  margin-bottom: 8px;
+}
+
+.study-links {
+  margin-top: 8px;
 }
 
 .study .strip {

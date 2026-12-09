@@ -16,7 +16,7 @@ export function WorkDetailPage({ work }: WorkDetailPageProps) {
         </nav>
         <article>
           <div class="work-detail-header">
-            <h1>{work.title}</h1>
+            <h1 tabindex={-1}>{work.title}</h1>
             <p class="work-detail-meta">{meta}</p>
           </div>
           <div
