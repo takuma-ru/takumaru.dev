@@ -32,8 +32,15 @@ body{--art:url('data:image/webp;base64,UklGRpYBAABXRUJQVlA4IIoBAADwDACdASpIAIAAP
 .window{position:relative;height:100%;transform:translateY(var(--trim,0px));will-change:transform}
 .texture,.surface{position:absolute;width:100vmax;left:50%;top:0;transform:translate3d(-50%,0,0);will-change:transform}
 .texture,.surface{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.loading-art .window{clip-path:inset(0 var(--art-hidden,100%) 0 0)}
-@media(prefers-reduced-motion:reduce){.loading-art .window{clip-path:none}}
+.loading-art .window{
+  clip-path:inset(0 var(--art-hidden,100%) max(0px,calc(var(--rest-height) - 16px)) 0);
+  transition:clip-path var(--md-sys-motion-duration-short3) var(--md-easing-standard);
+}
+.loading-art.art-opening .window{
+  clip-path:inset(0);
+  transition-duration:var(--md-sys-motion-duration-medium4);
+}
+@media(prefers-reduced-motion:reduce){.loading-art .window,.loading-art.art-opening .window{clip-path:none;transition:none}}
 .texture{height:auto;max-width:none;-webkit-user-drag:none}
 .surface{position:fixed;z-index:-1;pointer-events:none;aspect-ratio:1440/2560;background:var(--art) center/cover;opacity:var(--background-art-opacity)}
 @keyframes collapse-banner{from{transform:translateY(0)}to{transform:translateY(min(0px,calc(16px - 100%)))}}
@@ -130,6 +137,10 @@ body{isolation:isolate}
 <script>
 const pin=document.querySelector('.pinned'),frame=document.querySelector('.window'),img=document.querySelector('.texture'),reduced=matchMedia('(prefers-reduced-motion:reduce)');
 // Share the decoded full-size artwork between the banner and all masked surfaces.
+async function finishArtTransition() {
+  const transition = frame.getAnimations().find(effect => effect.transitionProperty === 'clip-path');
+  if (transition) await Promise.allSettled([transition.finished]);
+}
 async function loadArtwork() {
   const root = document.documentElement;
   let objectURL;
@@ -165,7 +176,13 @@ async function loadArtwork() {
     // Keep the inline preview usable if the full artwork cannot be loaded.
     if (objectURL) URL.revokeObjectURL(objectURL);
   } finally {
-    root.classList.remove('loading-art');
+    if (!reduced.matches) {
+      frame.style.setProperty('--art-hidden', '0%');
+      await finishArtTransition();
+      root.classList.add('art-opening');
+      await finishArtTransition();
+    }
+    root.classList.remove('loading-art', 'art-opening');
     frame.style.removeProperty('--art-hidden');
   }
 }
