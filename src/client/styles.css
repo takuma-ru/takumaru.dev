@@ -466,9 +466,7 @@ h3 {
 
 #about {
   padding: 64px var(--gutter) 24px;
-  display: grid;
-  grid-template-columns: 36% 1fr;
-  align-items: baseline;
+  align-items: start;
 }
 
 .about-content {
@@ -521,16 +519,12 @@ footer {
   }
   #about {
     padding-top: 48px;
-    gap: 8px;
   }
 }
 
 @media (max-width: 600px) {
   .wordmark {
     width: min(100%, round(down, 82vw, 8px));
-  }
-  #about {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -578,6 +572,10 @@ footer {
 
 .editorial {
   padding: 48px var(--gutter) 0;
+}
+
+#about,
+.editorial {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: 24px;
@@ -735,9 +733,12 @@ footer {
 }
 
 @media (max-width: 704px) {
+  #about,
   .editorial {
     grid-template-columns: 1fr;
     gap: 16px;
+  }
+  .editorial {
     padding-top: 32px;
   }
   .site-footer {
