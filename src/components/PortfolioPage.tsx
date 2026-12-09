@@ -1,6 +1,5 @@
 import type { NoteItem, WorkItem } from '../lib/content';
 import { AboutSection } from './AboutSection';
-import { ExperimentsSection } from './ExperimentsSection';
 import { HeroBanner } from './HeroBanner';
 import { NotesSection } from './NotesSection';
 import { SiteFooter } from './SiteFooter';
@@ -17,7 +16,6 @@ export function PortfolioPage({ selectedWorks, archiveWorks, notes }: PortfolioP
     <>
       <HeroBanner />
       <WorkSection selectedWorks={selectedWorks} archiveWorks={archiveWorks} />
-      <ExperimentsSection />
       <NotesSection notes={notes} />
       <AboutSection />
       <SiteFooter />

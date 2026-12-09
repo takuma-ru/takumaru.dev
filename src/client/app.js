@@ -4,7 +4,6 @@ const img = document.querySelector('.texture');
 const surface = document.querySelector('.surface');
 const header = document.querySelector('header');
 const workNav = document.querySelector('.work-nav');
-const crop = document.querySelector('#crop');
 const topLink = document.querySelector('a[href="#top"]');
 const windows = [...document.querySelectorAll('.wordmark, h2, .now h3')];
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
@@ -78,10 +77,6 @@ loadArtwork();
 const collapsedHeight = pin
   ? parseFloat(getComputedStyle(pin).getPropertyValue('--strip-height'))
   : 0;
-
-crop?.addEventListener('input', () => {
-  crop.closest('figure')?.style.setProperty('--crop', `${crop.value}%`);
-});
 
 // Sample the CSS token for scroll effects driven by JavaScript.
 const standardCurve = new Animation(

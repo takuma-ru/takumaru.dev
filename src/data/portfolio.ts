@@ -57,15 +57,6 @@ export const WORDMARK_GLYPHS: readonly WordmarkGlyph[] = [
   },
 ];
 
-export interface ExperimentStudy {
-  readonly id: string;
-  readonly title: string;
-  readonly context: string;
-  readonly takeaway: string;
-  readonly sourceLabel: string;
-  readonly sourceUrl: string;
-}
-
 export interface ProjectLink {
   readonly label: string;
   readonly href: string;
@@ -75,38 +66,6 @@ export interface ProfileLink {
   readonly label: string;
   readonly href: string;
 }
-
-export const EXPERIMENT_STUDY = {
-  heading: 'Experiments',
-  title: 'Moving aperture',
-  description:
-    'Slide the 96 px crop through the shared 1440 × 2560 gradient behind the hero band, headings, and backdrop—moving from indigo and cyan at 0% into yellow-green and teal at 100%.',
-  label: 'Window position',
-  min: 0,
-  max: 100,
-  defaultValue: 40,
-} as const;
-
-export const EXPERIMENT_STUDIES: readonly ExperimentStudy[] = [
-  {
-    id: 'next-anim-lib-comparison',
-    title: 'next-anim-lib-comparison',
-    context: 'Next.js App Router · June 2023',
-    takeaway:
-      'How much DOM bookkeeping does a native <details> accordion need across libraries? Framer Motion animates straight to height: "auto", while Web Animations API and React Spring require measuring offsetHeight and deferring close cleanup.',
-    sourceLabel: 'Compare the four implementations on GitHub',
-    sourceUrl: 'https://github.com/takuma-ru/next-anim-lib-comparison',
-  },
-  {
-    id: 'unplugin-lit-sass',
-    title: 'unplugin-lit-sass',
-    context: 'unplugin & Lit · July 2024',
-    takeaway:
-      'Imports compressed SCSS directly into Lit Shadow DOM components as static css tagged templates without runtime style injection, sharing one ?litSass plugin across Vite, Rollup, webpack, and esbuild.',
-    sourceLabel: 'View unplugin-lit-sass source on GitHub',
-    sourceUrl: 'https://github.com/takuma-ru/unplugin-lit-sass',
-  },
-];
 
 export interface WritingLink {
   readonly label: string;

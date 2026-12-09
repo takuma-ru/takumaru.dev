@@ -696,51 +696,6 @@ footer {
   margin-top: 32px;
 }
 
-.experiment-list {
-  min-width: 0;
-}
-
-.study {
-  margin: 0;
-  max-width: 640px;
-}
-
-.study + .study {
-  margin-top: 32px;
-}
-
-.study figcaption,
-.study-entry h3 {
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 32px;
-  margin-bottom: 8px;
-}
-
-.study-meta {
-  color: var(--color-text-muted);
-  margin-bottom: 8px;
-}
-
-.study-links {
-  margin-top: 8px;
-}
-
-.study .strip {
-  height: 96px;
-  background-image: var(--art);
-  background-size: 100% auto;
-  background-position: center var(--crop, 40%);
-  margin-block: 16px;
-}
-
-.study input {
-  display: block;
-  width: 100%;
-  margin: 8px 0 0;
-  accent-color: var(--color-accent);
-}
-
 .now {
   margin-top: 24px;
   max-width: 48ch;
