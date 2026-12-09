@@ -404,6 +404,7 @@ h3 {
   background: var(--color-card);
   aspect-ratio: 2 / 1;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   overflow: hidden;
 }
