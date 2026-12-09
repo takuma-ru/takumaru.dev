@@ -35,17 +35,20 @@ body{--art:url('data:image/webp;base64,UklGRpYBAABXRUJQVlA4IIoBAADwDACdASpIAIAAP
 .window{position:relative;height:100%;transform:translateY(var(--trim,0px));will-change:transform}
 .texture,.surface{position:absolute;width:100vmax;left:50%;top:0;transform:translate3d(-50%,0,0);will-change:transform}
 .texture,.surface{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.loading-art .wordmark{--strip-inset:calc(50% - var(--strip-height) / 2)}
 .loading-art .window{
   --strip-inset:max(0px,calc((var(--rest-height) - var(--strip-height)) / 2));
+}
+.loading-art :is(.wordmark,.window){
   clip-path:inset(var(--strip-inset) var(--art-hidden,100%) var(--strip-inset) 0);
   transition:clip-path var(--md-sys-motion-duration-short3) var(--md-easing-standard);
 }
-.loading-art.art-opening .window{
+.loading-art.art-opening :is(.wordmark,.window){
   clip-path:inset(0);
   transition-duration:var(--md-sys-motion-duration-medium4);
   transition-delay:var(--md-sys-motion-duration-short3);
 }
-@media(prefers-reduced-motion:reduce){.loading-art .window,.loading-art.art-opening .window{clip-path:none;transition:none}}
+@media(prefers-reduced-motion:reduce){.loading-art :is(.wordmark,.window),.loading-art.art-opening :is(.wordmark,.window){clip-path:none;transition:none}}
 .texture{height:auto;max-width:none;-webkit-user-drag:none}
 .surface{position:fixed;z-index:-1;pointer-events:none;aspect-ratio:1440/2560;background:var(--art) center/cover;opacity:var(--background-art-opacity)}
 @keyframes collapse-banner{from{transform:translateY(0)}to{transform:translateY(min(0px,calc(var(--strip-height) - 100%)))}}
@@ -163,7 +166,7 @@ async function loadArtwork() {
     request.responseType = 'blob';
     request.onprogress = event => {
       if (event.lengthComputable && event.total > 0) {
-        frame.style.setProperty('--art-hidden', (100 * (1 - event.loaded / event.total)) + '%');
+        root.style.setProperty('--art-hidden', (100 * (1 - event.loaded / event.total)) + '%');
       }
     };
     const blob = await new Promise((resolve, reject) => {
@@ -182,13 +185,13 @@ async function loadArtwork() {
     if (objectURL) URL.revokeObjectURL(objectURL);
   } finally {
     if (!reduced.matches) {
-      frame.style.setProperty('--art-hidden', '0%');
+      root.style.setProperty('--art-hidden', '0%');
       await finishArtTransition();
       root.classList.add('art-opening');
       await finishArtTransition();
     }
     root.classList.remove('loading-art', 'art-opening');
-    frame.style.removeProperty('--art-hidden');
+    root.style.removeProperty('--art-hidden');
   }
 }
 loadArtwork();
