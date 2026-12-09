@@ -36,6 +36,7 @@
   --gutter: clamp(24px, round(nearest, 5.6vw, 8px), 96px);
   --display-size: 57px;
   --display-line-height: 64px;
+  --display-tracking: -0.25px;
 }
 
 @supports (height: round(nearest, 1px, 1px)) {
@@ -50,7 +51,8 @@ html {
   scrollbar-width: thin;
   background: var(--color-background);
   color: var(--color-text);
-  font: 500 16px/24px Allo, sans-serif;
+  font: 400 16px/24px Allo, sans-serif;
+  letter-spacing: 0.5px;
   font-variation-settings: "ROND" 64;
   overflow-anchor: none;
   overscroll-behavior: none;
@@ -278,6 +280,8 @@ a {
   text-decoration: none;
   border-bottom: 4px solid;
   padding-bottom: 4px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
   font-size: 14px;
   line-height: 20px;
 }
@@ -290,13 +294,15 @@ a {
 }
 
 h2 {
-  font-weight: 600;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 32px;
   line-height: 40px;
 }
 
 h3 {
-  font-weight: 500;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 24px;
   line-height: 32px;
 }
@@ -333,6 +339,7 @@ h3 {
   background: var(--color-card);
   color: var(--color-text);
   font: inherit;
+  letter-spacing: 0;
   font-size: 22px;
   line-height: 28px;
   cursor: pointer;
@@ -474,7 +481,8 @@ h3 {
 #about .about-lead {
   font-size: var(--display-size);
   line-height: var(--display-line-height);
-  font-weight: 600;
+  letter-spacing: var(--display-tracking);
+  font-weight: 400;
 }
 
 #about .about-body {
@@ -485,7 +493,6 @@ h3 {
 #about .about-body p {
   font-size: 16px;
   line-height: 24px;
-  font-weight: 500;
 }
 
 #about .about-body p + p {
@@ -494,6 +501,7 @@ h3 {
 
 #about .about-body code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.25px;
   font-size: 14px;
   line-height: 20px;
 }
@@ -513,6 +521,7 @@ footer {
   :root {
     --display-size: 36px;
     --display-line-height: 44px;
+    --display-tracking: 0;
   }
   .work-list {
     --visible-cards: 1;
@@ -539,7 +548,8 @@ footer {
 .editorial summary {
   cursor: pointer;
   padding-block: 8px;
-  font-weight: 600;
+  font-weight: 500;
+  letter-spacing: 0.15px;
 }
 
 .archive ul,
@@ -589,7 +599,6 @@ footer {
 .site-footer p {
   font-size: 16px;
   line-height: 24px;
-  font-weight: 500;
 }
 
 .note-index li + li {
@@ -615,6 +624,8 @@ footer {
   display: inline;
   font-size: inherit;
   line-height: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
   border-bottom: 2px solid;
   padding-bottom: 1px;
 }
@@ -627,6 +638,11 @@ footer {
 .rich-html h3,
 .rich-html h4 {
   margin-top: 24px;
+}
+
+.rich-html h4 {
+  font-weight: 500;
+  letter-spacing: 0.15px;
 }
 
 .rich-html ul,
@@ -649,6 +665,7 @@ footer {
 .rich-html pre,
 .rich-html code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.25px;
   font-size: 14px;
   line-height: 20px;
 }
@@ -664,6 +681,8 @@ footer {
   display: inline;
   font-size: inherit;
   line-height: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
   border-bottom: 1px solid;
   padding-bottom: 1px;
 }
@@ -686,7 +705,8 @@ footer {
 
 .work-detail-header h1 {
   margin: 0;
-  font-weight: 600;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: 32px;
   line-height: 40px;
 }
@@ -713,7 +733,6 @@ footer {
 #about .now p {
   font-size: 16px;
   line-height: 24px;
-  font-weight: 500;
 }
 
 .site-footer {
@@ -733,6 +752,7 @@ footer {
 }
 
 .site-footer small {
+  letter-spacing: 0.4px;
   font-size: 12px;
   line-height: 16px;
   color: var(--color-text-muted);
@@ -795,9 +815,9 @@ body {
   bottom: 16px;
   padding: 8px 12px 8px 40px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 16px;
-  letter-spacing: .08em;
+  letter-spacing: 0.5px;
   text-transform: uppercase;
   white-space: nowrap;
   visibility: hidden;
