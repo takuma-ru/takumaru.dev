@@ -139,6 +139,7 @@ const pullThreshold = 96;
 let pullStart = null;
 let pulling = false;
 let armed = false;
+let refreshing = false;
 
 function endPull() {
   document.removeEventListener('touchmove', movePull);
@@ -164,13 +165,16 @@ function movePull(event) {
   event.preventDefault();
   armed = dy >= pullThreshold;
   pin.classList.remove('returning');
-  pin.style.setProperty('--pull-distance', Math.max(0, Math.min(dy, pullThreshold)) + 'px');
+  const extra = Math.max(0, dy - pullThreshold);
+  const stretch = Math.max(0, Math.min(dy, pullThreshold)) + 32 * Math.log1p(extra / 32);
+  pin.style.setProperty('--pull-distance', stretch + 'px');
   refreshLabel.hidden = dy < 8;
   const label = armed ? 'Release to refresh' : 'Pull to refresh';
   if (refreshLabel.textContent !== label) refreshLabel.textContent = label;
 }
 
 document.addEventListener('touchstart', event => {
+  if (refreshing) return;
   endPull();
   if (scrollY > 0 || event.touches.length !== 1 ||
       event.target.closest('a, button, input, textarea, select, summary, [contenteditable]')) return;
@@ -181,14 +185,15 @@ pin.addEventListener('transitionend', event => {
   if (event.propertyName === 'height') pin.classList.remove('returning');
 });
 document.addEventListener('touchcancel', endPull, {passive:true});
-document.addEventListener('touchend', event => {
-  const refresh = armed && !event.touches.length && scrollY <= 0;
-  if (refresh) {
-    refreshLabel.textContent = 'Refreshing…';
-    location.reload();
-  } else {
-    endPull();
-  }
+document.addEventListener('touchend', async event => {
+  if (refreshing) return;
+  refreshing = armed && !event.touches.length && scrollY <= 0;
+  endPull();
+  if (!refreshing) return;
+  const returning = pin.getAnimations().find(animation => animation.transitionProperty === 'height');
+  if (returning) await Promise.allSettled([returning.finished]);
+  // Let the restored banner paint before navigation starts.
+  requestAnimationFrame(() => requestAnimationFrame(() => location.reload()));
 }, {passive:true});
 
 document.querySelector('a[href="#top"]').addEventListener('click', event => {
