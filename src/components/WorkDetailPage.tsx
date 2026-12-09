@@ -1,0 +1,31 @@
+import type { WorkItem } from '../lib/content';
+import { SiteFooter } from './SiteFooter';
+
+export interface WorkDetailPageProps {
+  readonly work: WorkItem;
+}
+
+export function WorkDetailPage({ work }: WorkDetailPageProps) {
+  const meta = work.discipline ? `${work.discipline} · ${work.year}` : work.year;
+  return (
+    <>
+      <div class="surface" aria-hidden="true" />
+      <main class="work-detail">
+        <nav class="work-detail-nav">
+          <a href="/#work">← Back to work</a>
+        </nav>
+        <article>
+          <div class="work-detail-header">
+            <h1>{work.title}</h1>
+            <p class="work-detail-meta">{meta}</p>
+          </div>
+          <div
+            class="rich-html work-detail-body"
+            dangerouslySetInnerHTML={{ __html: work.safeBodyHtml }}
+          />
+        </article>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

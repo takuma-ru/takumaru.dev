@@ -4,25 +4,6 @@ export interface WordmarkGlyph {
   readonly uri: string;
 }
 
-export interface WorkCard {
-  readonly id: string;
-  readonly title: string;
-  readonly discipline: string;
-  readonly year: string;
-}
-
-export interface ArchiveEntry {
-  readonly year: string;
-  readonly title: string;
-}
-
-export interface NoteEntry {
-  readonly dateTime: string;
-  readonly dateLabel: string;
-  readonly title: string;
-  readonly body: string;
-}
-
 export const SITE_TITLE = 'takuma-ru — Portfolio';
 
 export const ART_PREVIEW_DATA_URI =
@@ -76,18 +57,6 @@ export const WORDMARK_GLYPHS: readonly WordmarkGlyph[] = [
   },
 ];
 
-export const WORK_CARDS: readonly WorkCard[] = [
-  { id: 'project-1', title: 'Project title', discipline: 'Discipline', year: 'Year' },
-  { id: 'project-2', title: 'Project title', discipline: 'Discipline', year: 'Year' },
-  { id: 'project-3', title: 'Project title', discipline: 'Discipline', year: 'Year' },
-];
-
-export const ARCHIVE_ENTRIES: readonly ArchiveEntry[] = [
-  { year: '2025', title: 'Field Index' },
-  { year: '2024', title: 'Interval Clock' },
-  { year: '2023', title: 'Type Studies' },
-];
-
 export const EXPERIMENT_STUDY = {
   heading: 'Experiments',
   title: 'Moving aperture',
@@ -97,21 +66,6 @@ export const EXPERIMENT_STUDY = {
   max: 100,
   defaultValue: 40,
 } as const;
-
-export const NOTES: readonly NoteEntry[] = [
-  {
-    dateTime: '2026-12-08',
-    dateLabel: 'Dec 08, 2026',
-    title: 'One image, two windows',
-    body: 'The wordmark and the band borrow colour from the same image. The space between them gives the eye a moment to recognise the gradient in both places.',
-  },
-  {
-    dateTime: '2026-12-04',
-    dateLabel: 'Dec 04, 2026',
-    title: 'Choosing a rounded typeface',
-    body: 'I paired the wordmark with Allo. Its rounded strokes echo the curves of the logo.',
-  },
-];
 
 export const ABOUT_COPY = {
   heading: 'About',

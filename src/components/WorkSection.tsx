@@ -1,35 +1,53 @@
-import { ARCHIVE_ENTRIES, WORK_CARDS, type WorkCard } from '../data/portfolio';
+import type { WorkItem } from '../lib/content';
 
-function WorkCardItem({ card }: { readonly card: WorkCard }) {
+export interface WorkSectionProps {
+  readonly selectedWorks: readonly WorkItem[];
+  readonly archiveWorks: readonly WorkItem[];
+}
+
+function WorkCardItem({ card }: { readonly card: WorkItem }) {
+  const meta = card.discipline ? `${card.discipline} · ${card.year}` : card.year;
   return (
     <li>
       <div class="preview-box" aria-hidden="true">
         <i />
       </div>
-      <h3>{card.title}</h3>
-      <p>
-        {card.discipline} · {card.year}
-      </p>
+      <h3>
+        {card.hasBody ? (
+          <a class="work-link" href={`/works/${encodeURIComponent(card.slug)}`}>
+            {card.title}
+          </a>
+        ) : (
+          card.title
+        )}
+      </h3>
+      <p>{meta}</p>
     </li>
   );
 }
 
-export function WorkSection() {
+export function WorkSection({ selectedWorks, archiveWorks }: WorkSectionProps) {
   return (
     <section id="work" aria-labelledby="work-title">
       <h2 id="work-title">Selected work</h2>
       <ul class="work-list">
-        {WORK_CARDS.map((card) => (
-          <WorkCardItem key={card.id} card={card} />
+        {selectedWorks.map((card) => (
+          <WorkCardItem key={card.slug} card={card} />
         ))}
       </ul>
       <details class="archive">
         <summary>Archive</summary>
         <ul>
-          {ARCHIVE_ENTRIES.map((entry) => (
-            <li key={`${entry.year}-${entry.title}`}>
+          {archiveWorks.map((entry) => (
+            <li key={entry.slug}>
               <time datetime={entry.year}>{entry.year}</time>
-              {entry.title}
+              {entry.hasBody ? (
+                <a class="work-link" href={`/works/${encodeURIComponent(entry.slug)}`}>
+                  {entry.title}
+                </a>
+              ) : (
+                entry.title
+              )}
             </li>
           ))}
         </ul>

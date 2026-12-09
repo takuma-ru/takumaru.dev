@@ -8,6 +8,14 @@
     "directory": "./dist/assets",
     "binding": "ASSETS"
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "takumaru-dev-content",
+      "database_id": "c5ec1d7e-225d-409d-82d3-2767c4f15f39",
+      "migrations_dir": "migrations"
+    }
+  ],
   "build": {
     "command": "node scripts/build-assets.mjs",
     "watch_dir": ["src/client", "scripts"]
