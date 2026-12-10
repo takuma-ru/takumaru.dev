@@ -34,8 +34,8 @@
   --strip-height: 8px;
   --rest-height: calc(100dvh / 3);
   --opening-height: calc(100svh / 3);
-  --gutter: 16px;
-  --section-space: 32px;
+  --gutter: 24px;
+  --section-space: 56px;
   --display-size: 57px;
   --display-line-height: 64px;
   --display-tracking: -0.25px;
@@ -43,8 +43,8 @@
 
 @media (min-width: 600px) {
   :root {
-    --gutter: 24px;
-    --section-space: 48px;
+    --gutter: clamp(32px, 5vw, 80px);
+    --section-space: clamp(64px, 6vw, 96px);
   }
 }
 
@@ -302,7 +302,7 @@ a {
 #work {
   position: relative;
   min-width: 0;
-  padding: 24px var(--gutter) 0;
+  padding: 40px var(--gutter) 0;
   scroll-margin-top: var(--strip-height);
 }
 
@@ -326,7 +326,7 @@ h3 {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 16px;
+  margin-bottom: 24px;
 }
 
 #work h2 {
@@ -403,7 +403,7 @@ h3 {
 }
 
 .work-list {
-  --carousel-gap: var(--gutter);
+  --carousel-gap: min(var(--gutter), 32px);
   --visible-cards: 3;
   list-style: none;
   padding: 0;
@@ -474,7 +474,7 @@ h3 {
 }
 
 .work-list h3 {
-  margin: 8px 0 4px;
+  margin: 16px 0 8px;
   overflow-wrap: break-word;
 }
 
@@ -509,7 +509,7 @@ h3 {
 }
 
 #about .about-body p + p {
-  margin-top: 12px;
+  margin-top: 16px;
 }
 
 #about .about-body code {
@@ -540,7 +540,7 @@ footer {
     --visible-cards: 1;
   }
   #work {
-    padding-top: 16px;
+    padding-top: 32px;
   }
 }
 
@@ -551,7 +551,7 @@ footer {
 }
 
 .archive {
-  margin-top: 24px;
+  margin-top: 32px;
 }
 
 .archive summary,
@@ -612,7 +612,7 @@ footer {
 }
 
 .note-index li + li {
-  margin-top: 16px;
+  margin-top: 24px;
 }
 
 .editorial time,
@@ -640,7 +640,7 @@ footer {
 }
 
 .rich-html > * + * {
-  margin-top: 12px;
+  margin-top: 16px;
 }
 
 .rich-html h2,
@@ -729,11 +729,11 @@ footer {
 }
 
 .work-detail-body {
-  margin-top: 32px;
+  margin-top: 40px;
 }
 
 .now {
-  margin-top: 24px;
+  margin-top: 40px;
   max-width: 48ch;
 }
 
