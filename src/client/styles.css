@@ -866,9 +866,9 @@ body {
   transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
   max-width: calc(100vw - 2 * var(--gutter) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
-  padding: 6px 14px 6px 10px;
+  padding: 6px 0;
   width: 184px;
   border-radius: 999px;
   background-image: var(--art);
@@ -960,7 +960,8 @@ body {
 }
 
 .detail-refresh-arrow {
-  flex-shrink: 0;
+  position: absolute;
+  left: 10px;
   width: 16px;
   height: 16px;
   display: block;
