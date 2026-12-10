@@ -33,6 +33,7 @@
 :root {
   --strip-height: 8px;
   --rest-height: calc(100dvh / 3);
+  --opening-height: calc(100svh / 3);
   --gutter: 16px;
   --section-space: 32px;
   --display-size: 57px;
@@ -50,6 +51,7 @@
 @supports (height: round(nearest, 1px, 1px)) {
   :root {
     --rest-height: round(nearest, calc(100dvh / 3), var(--device-pixel, 1px));
+    --opening-height: round(nearest, calc(100svh / 3), var(--device-pixel, 1px));
   }
 }
 
@@ -263,6 +265,9 @@ body {
     animation: pan-art auto var(--md-easing-linear) both;
     animation-timeline: scroll(root);
     animation-range: var(--rest-height) 100%;
+  }
+  body:not(:has(.pinned)) .surface {
+    animation-range: 0px 100%;
   }
   .texture {
     animation-name: pan-art, align-window;
@@ -765,6 +770,16 @@ footer {
   color: var(--color-text-muted);
 }
 
+.footer-opening {
+  height: var(--opening-height);
+  background-image: var(--art);
+  background-size: 100vmax auto;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 @media (max-width: 704px) {
   #about,
   .editorial {
@@ -793,7 +808,8 @@ footer {
     text-decoration: underline dotted 2px;
   }
   h2,
-  .now h3 {
+  .now h3,
+  .footer-opening {
     background: none;
     color: CanvasText;
   }
@@ -823,11 +839,6 @@ body {
 
 .refresh-label,
 .detail-refresh {
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 16px;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
   white-space: nowrap;
   visibility: hidden;
   opacity: 0;
@@ -840,6 +851,11 @@ body {
   text-align: left;
   bottom: 16px;
   padding: 8px 12px 8px 40px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
   transform: translateY(8px);
 }
 
@@ -857,11 +873,16 @@ body {
   border-radius: 999px;
   background: var(--color-card);
   color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0.1px;
 }
 
 .detail-refresh.ready {
+  background: var(--color-accent);
   border-color: var(--color-accent);
-  color: var(--color-accent);
+  color: var(--color-background);
 }
 
 .refresh-label.visible,
@@ -884,6 +905,7 @@ body {
   }
   .detail-refresh {
     transition: opacity var(--md-sys-motion-duration-short3) var(--label-easing),
+      background-color var(--md-sys-motion-duration-short3) var(--md-easing-standard),
       color var(--md-sys-motion-duration-short3) var(--md-easing-standard),
       border-color var(--md-sys-motion-duration-short3) var(--md-easing-standard),
       visibility 0s var(--md-easing-linear) var(--md-sys-motion-duration-short3);
@@ -958,14 +980,14 @@ body {
 
 @media (forced-colors: active) {
   .refresh-label,
-  .detail-refresh {
+  .detail-refresh,
+  .detail-refresh.ready {
     background: Canvas;
     color: CanvasText;
   }
   .detail-refresh,
   .detail-refresh.ready {
     border-color: CanvasText;
-    color: CanvasText;
   }
   .refresh-label [role="status"] {
     opacity: 1;

@@ -5,7 +5,7 @@ const surface = document.querySelector('.surface');
 const header = document.querySelector('header');
 const workNav = document.querySelector('.work-nav');
 const topLink = document.querySelector('a[href="#top"]');
-const windows = [...document.querySelectorAll('.wordmark, h2, .now h3')];
+const windows = [...document.querySelectorAll('.wordmark, h2, .now h3, .footer-opening')];
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 
 // Share the decoded full-size artwork between the banner and all masked surfaces.
@@ -228,7 +228,8 @@ function movePull(event) {
   }
   refreshLabel.classList.toggle('visible', dy >= 8);
   refreshLabel.classList.toggle('ready', armed);
-  const label = armed ? 'Release to refresh' : 'Pull down';
+  const idleLabel = detailSlot ? 'Pull to refresh' : 'Pull down';
+  const label = armed ? 'Release to refresh' : idleLabel;
   if (refreshText.textContent !== label) {
     refreshText.textContent = label;
   }
