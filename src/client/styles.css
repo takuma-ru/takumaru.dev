@@ -392,7 +392,7 @@ h3 {
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--color-text-muted) 35%, transparent);
+  border: 0;
   border-radius: 12px;
   background: var(--color-card);
   color: var(--color-text);
@@ -417,7 +417,8 @@ h3 {
 }
 
 .carousel-btn:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid transparent;
+  filter: invert(1);
   outline-offset: 2px;
 }
 
