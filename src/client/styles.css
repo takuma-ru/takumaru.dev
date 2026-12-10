@@ -150,7 +150,7 @@ body {
 .window {
   position: relative;
   height: 100%;
-  transform: translateY(calc(var(--trim, 0px) / 2));
+  transform: translateY(var(--trim, 0px));
   will-change: transform;
 }
 
@@ -247,7 +247,7 @@ body {
     transform: translateY(0);
   }
   to {
-    transform: translateY(max(0px, calc((100% - var(--strip-height)) / 2)));
+    transform: translateY(max(0px, calc(100% - var(--strip-height))));
   }
 }
 
