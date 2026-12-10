@@ -17,20 +17,22 @@ export function SiteFooter() {
           </ul>
         </div>
         <div class="footer-meta">
-          <div class="theme-control" role="group" aria-label={FOOTER_COPY.themeGroupLabel}>
-            <span class="theme-label" aria-hidden="true">
+          <div class="theme-control">
+            <span class="theme-label" id="theme-control-label">
               {FOOTER_COPY.themeGroupLabel}
             </span>
-            {FOOTER_COPY.themeOptions.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                data-theme-value={option.value}
-                aria-pressed={option.value === 'system' ? 'true' : 'false'}
-              >
-                {option.label}
-              </button>
-            ))}
+            <div class="theme-segments" role="group" aria-labelledby="theme-control-label">
+              {FOOTER_COPY.themeOptions.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  data-theme-value={option.value}
+                  aria-pressed={option.value === 'system' ? 'true' : 'false'}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
           </div>
           <a href="#top">{FOOTER_COPY.backToTopLabel}</a>
         </div>
