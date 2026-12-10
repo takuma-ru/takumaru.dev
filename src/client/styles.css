@@ -881,7 +881,8 @@ body {
   bottom: 8px;
   transform: translateX(-50%);
   display: inline-grid;
-  grid-template-columns: minmax(16px, 1fr) auto minmax(16px, 1fr);
+  grid-template-columns: 16px minmax(0, 9em) 16px;
+  width: max-content;
   align-items: center;
   column-gap: 8px;
   max-width: calc(100vw - 2 * var(--gutter) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
@@ -973,6 +974,7 @@ body {
 }
 
 .detail-refresh [role="status"] {
+  text-align: center;
   grid-column: 2;
 }
 
