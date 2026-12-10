@@ -10,26 +10,28 @@ export function WorkDetailPage({ work }: WorkDetailPageProps) {
   return (
     <>
       <div class="surface" aria-hidden="true" />
-      <span class="detail-refresh">
-        <svg
-          class="detail-refresh-arrow"
-          aria-hidden="true"
-          focusable="false"
-          viewBox="0 0 16 16"
-          width="16"
-          height="16"
-        >
-          <path
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.75"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            d="M8 3v10m-4-4 4 4 4-4"
-          />
-        </svg>
-        <span role="status" />
-      </span>
+      <div class="detail-refresh-slot">
+        <span class="detail-refresh">
+          <svg
+            class="detail-refresh-arrow"
+            aria-hidden="true"
+            focusable="false"
+            viewBox="0 0 16 16"
+            width="16"
+            height="16"
+          >
+            <path
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M8 3v10m-4-4 4 4 4-4"
+            />
+          </svg>
+          <span role="status" />
+        </span>
+      </div>
       <main class="work-detail">
         <nav class="work-detail-nav">
           <a href="/#work">← Back to work</a>
