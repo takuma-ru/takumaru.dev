@@ -1,12 +1,12 @@
 @keyframes text-arrive {
-  from { opacity: .3; transform: translateY(4px); }
+  from { opacity: .2; transform: translateY(8px); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .work-nav a,
   .work-detail-header, .work-detail-body, details[open] > .note-body, .archive[open] .archive-meta, .text-reveal.is-revealed {
     animation: text-arrive var(--text-arrive-duration) var(--md-easing-enter); }
   .text-reveal:not(.is-revealed) {
-    opacity: .3; }
+    opacity: .2; }
   @view-transition {
     navigation: auto;
   }
