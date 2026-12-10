@@ -813,13 +813,9 @@ body {
   }
 }
 
-.refresh-label {
-  position: absolute;
+.refresh-label,
+.detail-refresh {
   left: var(--gutter);
-  width: 208px;
-  text-align: left;
-  bottom: 16px;
-  padding: 8px 12px 8px 40px;
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
@@ -828,23 +824,53 @@ body {
   white-space: nowrap;
   visibility: hidden;
   opacity: 0;
+}
+
+.refresh-label {
+  position: absolute;
+  width: 208px;
+  text-align: left;
+  bottom: 16px;
+  padding: 8px 12px 8px 40px;
   transform: translateY(8px);
 }
 
-.refresh-label.visible {
+.detail-refresh {
+  position: fixed;
+  top: 8px;
+  z-index: 1;
+  pointer-events: none;
+  color: var(--color-text-muted);
+  transform: translateY(-4px);
+}
+
+.detail-refresh.ready {
+  color: var(--color-text);
+}
+
+.refresh-label.visible,
+.detail-refresh.visible {
   visibility: visible;
   opacity: 1;
   transform: translateY(0);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .refresh-label {
+  .refresh-label,
+  .detail-refresh {
     --label-easing: var(--md-easing-exit);
     transition: opacity var(--md-sys-motion-duration-short3) var(--label-easing),
       transform var(--md-sys-motion-duration-short3) var(--label-easing),
       visibility 0s var(--md-easing-linear) var(--md-sys-motion-duration-short3);
   }
-  .refresh-label.visible {
+  .detail-refresh {
+    transition: opacity var(--md-sys-motion-duration-short3) var(--label-easing),
+      transform var(--md-sys-motion-duration-short3) var(--label-easing),
+      color var(--md-sys-motion-duration-short3) var(--md-easing-standard),
+      visibility 0s var(--md-easing-linear) var(--md-sys-motion-duration-short3);
+  }
+  .refresh-label.visible,
+  .detail-refresh.visible {
     --label-easing: var(--md-easing-enter);
     transition-delay: 0s;
   }
@@ -902,7 +928,8 @@ body {
 }
 
 @media (forced-colors: active) {
-  .refresh-label {
+  .refresh-label,
+  .detail-refresh {
     background: Canvas;
     color: CanvasText;
   }

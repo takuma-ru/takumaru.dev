@@ -10,6 +10,9 @@ export function WorkDetailPage({ work }: WorkDetailPageProps) {
   return (
     <>
       <div class="surface" aria-hidden="true" />
+      <span class="detail-refresh">
+        <span role="status" />
+      </span>
       <main class="work-detail">
         <nav class="work-detail-nav">
           <a href="/#work">← Back to work</a>

@@ -163,7 +163,8 @@ function draw() {
   }
 }
 
-const refreshLabel = pin?.querySelector('.refresh-label');
+const detailRefresh = document.querySelector('.detail-refresh');
+const refreshLabel = pin?.querySelector('.refresh-label') ?? detailRefresh;
 const refreshText = refreshLabel?.querySelector('[role="status"]');
 const pullThreshold = 96;
 let pullStart = null;
@@ -206,10 +207,12 @@ function movePull(event) {
   if (armed && !wasArmed && !pullVibrationSent) {
     pullVibrationSent = navigator.vibrate?.(15) === true;
   }
-  pin.classList.remove('returning');
-  const extra = Math.max(0, dy - pullThreshold);
-  const stretch = Math.max(0, Math.min(dy, pullThreshold)) + 32 * Math.log1p(extra / 32);
-  pin.style.setProperty('--pull-distance', `${stretch}px`);
+  if (pin) {
+    pin.classList.remove('returning');
+    const extra = Math.max(0, dy - pullThreshold);
+    const stretch = Math.max(0, Math.min(dy, pullThreshold)) + 32 * Math.log1p(extra / 32);
+    pin.style.setProperty('--pull-distance', `${stretch}px`);
+  }
   refreshLabel.classList.toggle('visible', dy >= 8);
   refreshLabel.classList.toggle('ready', armed);
   const label = armed ? 'Release to refresh' : 'Pull down';
@@ -218,7 +221,7 @@ function movePull(event) {
   }
 }
 
-if (pin && refreshLabel && refreshText) {
+if (refreshLabel && refreshText) {
   document.addEventListener(
     'touchstart',
     (event) => {
@@ -239,7 +242,7 @@ if (pin && refreshLabel && refreshText) {
     { passive: true }
   );
 
-  pin.addEventListener('transitionend', (event) => {
+  pin?.addEventListener('transitionend', (event) => {
     if (event.propertyName === 'height') {
       pin.classList.remove('returning');
     }
@@ -262,9 +265,11 @@ if (pin && refreshLabel && refreshText) {
       if (!refreshing) {
         return;
       }
-      const returning = pin.getAnimations().find((animation) => animation.transitionProperty === 'height');
-      if (returning) {
-        await Promise.allSettled([returning.finished]);
+      if (pin) {
+        const returning = pin.getAnimations().find((animation) => animation.transitionProperty === 'height');
+        if (returning) {
+          await Promise.allSettled([returning.finished]);
+        }
       }
       // Let the restored banner paint before navigation starts.
       requestAnimationFrame(() => requestAnimationFrame(() => location.reload()));
