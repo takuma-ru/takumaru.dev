@@ -72,6 +72,11 @@ export interface WritingLink {
   readonly href: string;
 }
 
+export interface SkillGroup {
+  readonly range: string;
+  readonly skills: readonly string[];
+}
+
 export const ABOUT_COPY = {
   heading: 'About',
   intro: 'I’m takumaru, a web engineer who likes Vue.',
@@ -110,6 +115,28 @@ export const ABOUT_COPY = {
       href: 'https://zenn.dev/takuma_ru/articles/e8b6a0df7a72cd',
     },
   ] as readonly WritingLink[],
+} as const;
+
+export const SKILLS_COPY = {
+  heading: 'Skills',
+  groups: [
+    {
+      range: '3 to under 5 years',
+      skills: ['React', 'Vue.js', 'Next.js', 'TypeScript', 'CI/CD', 'Nuxt'],
+    },
+    {
+      range: '2 to under 3 years',
+      skills: ['AWS', 'AWS Lambda', 'Cloudflare'],
+    },
+    {
+      range: '1 to under 2 years',
+      skills: ['Firebase'],
+    },
+  ] as readonly SkillGroup[],
+  asOfPrefix: 'Self-reported experience as of ',
+  asOfDateTime: '2026-04-21',
+  asOfDateLabel: 'April 21, 2026',
+  asOfSuffix: '.',
 } as const;
 
 export const FOOTER_COPY = {

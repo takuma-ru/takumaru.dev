@@ -649,6 +649,52 @@ a.archive-thumb:focus-visible {
   line-height: 20px;
 }
 
+#skills {
+  align-items: start;
+  scroll-margin-top: var(--strip-height);
+}
+
+#skills .skills-content {
+  min-width: 0;
+  max-width: 54ch;
+}
+
+#skills .skills-list,
+#skills .skills-list dd {
+  margin: 0;
+}
+
+#skills .skills-group + .skills-group {
+  margin-top: 24px;
+}
+
+#skills .skills-list dt {
+  color: var(--color-text-muted);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+#skills .skills-list dd {
+  margin-top: 4px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+#skills .skills-note {
+  margin-top: 24px;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.4px;
+  color: var(--color-text-muted);
+}
+
+#skills .skills-note small,
+#skills .skills-note time {
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+
 footer {
   text-align: right;
   padding: var(--section-space) var(--gutter);
