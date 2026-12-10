@@ -10,6 +10,66 @@ const HEAD_BOOT_SCRIPT = `(() => {
   const root = document.documentElement;
   root.classList.add('loading-art');
 
+  const THEME_KEY = 'theme-preference';
+  const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+  const darkThemeMeta = document.querySelector('meta[name="theme-color"][data-theme-hint="dark"]');
+  const lightThemeMeta = document.querySelector('meta[name="theme-color"][data-theme-hint="light"]');
+
+  function normalizeTheme(value) {
+    return value === 'light' || value === 'dark' ? value : 'system';
+  }
+
+  function readStoredTheme() {
+    try {
+      return { value: normalizeTheme(localStorage.getItem(THEME_KEY)), ok: true };
+    } catch {
+      return { value: 'system', ok: false };
+    }
+  }
+
+  let currentTheme = readStoredTheme().value;
+
+  function applyTheme(pref) {
+    currentTheme = normalizeTheme(pref);
+    root.dataset.theme = currentTheme;
+    if (colorSchemeMeta) {
+      colorSchemeMeta.content = currentTheme === 'system' ? 'dark light' : currentTheme;
+    }
+    if (darkThemeMeta) {
+      darkThemeMeta.media =
+        currentTheme === 'dark' ? 'all' : currentTheme === 'light' ? 'not all' : '(prefers-color-scheme: dark)';
+    }
+    if (lightThemeMeta) {
+      lightThemeMeta.media =
+        currentTheme === 'light' ? 'all' : currentTheme === 'dark' ? 'not all' : '(prefers-color-scheme: light)';
+    }
+    return currentTheme;
+  }
+
+  function setTheme(pref) {
+    const next = applyTheme(pref);
+    try {
+      if (next === 'system') {
+        localStorage.removeItem(THEME_KEY);
+      } else {
+        localStorage.setItem(THEME_KEY, next);
+      }
+    } catch {}
+    return next;
+  }
+
+  function syncTheme() {
+    const stored = readStoredTheme();
+    return applyTheme(stored.ok ? stored.value : currentTheme);
+  }
+
+  applyTheme(currentTheme);
+  window.__theme = {
+    get: () => currentTheme,
+    set: setTheme,
+    sync: syncTheme,
+  };
+
   const STORAGE_KEY = 'work-return-state';
   const GATE_TIMEOUT_MS = 700;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -117,6 +177,9 @@ export function Layout({ title = SITE_TITLE, preloadImage, children }: PropsWith
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+        <meta name="color-scheme" content="dark light" />
+        <meta name="theme-color" data-theme-hint="dark" media="(prefers-color-scheme: dark)" content="#080808" />
+        <meta name="theme-color" data-theme-hint="light" media="(prefers-color-scheme: light)" content="#f3f6f4" />
         <title>{title}</title>
         <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
         <style

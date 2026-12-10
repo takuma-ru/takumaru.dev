@@ -970,7 +970,7 @@ function initTextReveal() {
     '#skills .skills-note',
     '.site-footer h2',
     '.site-footer li',
-    '.site-footer > a',
+    '.site-footer .footer-meta',
   ].join(', ');
 
   const targets = [...document.querySelectorAll(targetSelector)];
@@ -1020,9 +1020,44 @@ function initTextReveal() {
   });
 }
 
+function initThemeControl() {
+  const buttons = [...document.querySelectorAll('.theme-control [data-theme-value]')];
+  const controller = window.__theme;
+  if (!buttons.length || !controller) {
+    return;
+  }
+
+  function renderSelected(activeTheme) {
+    for (const button of buttons) {
+      const pressed = button.dataset.themeValue === activeTheme;
+      button.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+    }
+  }
+
+  renderSelected(controller.get());
+
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      const next = controller.set(button.dataset.themeValue);
+      renderSelected(next);
+    });
+  }
+
+  addEventListener('pageshow', () => {
+    renderSelected(controller.sync());
+  });
+
+  addEventListener('storage', (event) => {
+    if (event.key === null || event.key === 'theme-preference') {
+      renderSelected(controller.sync());
+    }
+  });
+}
+
 initThumbnailFallbacks();
 initWorkCarousel();
 initWorkTransitions();
+initThemeControl();
 initTextReveal();
 
 addEventListener('scroll', scheduleDraw, { passive: true });

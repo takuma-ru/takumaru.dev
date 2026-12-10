@@ -163,6 +163,11 @@ export const SKILLS_COPY = {
   asOfSuffix: '.',
 } as const;
 
+export interface ThemeOption {
+  readonly value: 'system' | 'light' | 'dark';
+  readonly label: string;
+}
+
 export const FOOTER_COPY = {
   heading: 'Elsewhere',
   profilesAriaLabel: 'Public profiles',
@@ -171,5 +176,11 @@ export const FOOTER_COPY = {
     { label: 'Bluesky (@takuma-ru.bsky.social)', href: 'https://bsky.app/profile/takuma-ru.bsky.social' },
     { label: 'X (@takumaru_2222)', href: 'https://twitter.com/takumaru_2222' },
   ] as readonly ProfileLink[],
+  themeGroupLabel: 'Theme',
+  themeOptions: [
+    { value: 'system', label: 'System' },
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+  ] as readonly ThemeOption[],
   backToTopLabel: 'Back to top ↑',
 } as const;

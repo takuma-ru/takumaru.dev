@@ -16,7 +16,24 @@ export function SiteFooter() {
             ))}
           </ul>
         </div>
-        <a href="#top">{FOOTER_COPY.backToTopLabel}</a>
+        <div class="footer-meta">
+          <div class="theme-control" role="group" aria-label={FOOTER_COPY.themeGroupLabel}>
+            <span class="theme-label" aria-hidden="true">
+              {FOOTER_COPY.themeGroupLabel}
+            </span>
+            {FOOTER_COPY.themeOptions.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                data-theme-value={option.value}
+                aria-pressed={option.value === 'system' ? 'true' : 'false'}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <a href="#top">{FOOTER_COPY.backToTopLabel}</a>
+        </div>
       </footer>
       <div class="footer-opening" aria-hidden="true" />
     </>
