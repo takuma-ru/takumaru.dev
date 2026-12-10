@@ -609,12 +609,16 @@ a.archive-thumb:focus-visible {
   max-width: 54ch;
 }
 
-#about .about-body h3 {
-  margin: 32px 0 8px;
+#about .about-subsection {
+  scroll-margin-top: var(--strip-height);
 }
 
-#about .about-body h3:first-child {
-  margin-top: 0;
+#about .about-subsection + .about-subsection {
+  margin-top: 32px;
+}
+
+#about .about-body h3 {
+  margin: 0 0 8px;
 }
 
 #about .about-body p {
@@ -622,8 +626,20 @@ a.archive-thumb:focus-visible {
   line-height: 24px;
 }
 
+#about .about-role {
+  color: var(--color-text-muted);
+}
+
+#about .about-role span {
+  white-space: nowrap;
+}
+
 #about .about-body p + p {
   margin-top: 16px;
+}
+
+#about .about-body .about-role + p {
+  margin-top: 8px;
 }
 
 #about .about-body code {

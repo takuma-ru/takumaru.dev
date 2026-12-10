@@ -75,11 +75,16 @@ export interface WritingLink {
 export const ABOUT_COPY = {
   heading: 'About',
   intro: 'I’m takumaru, a web engineer who likes Vue.',
-  teamLabHeading: 'At teamLab',
-  teamLabParagraphs: [
-    'I joined teamLab in April 2023 and now work as a frontend specialist. I’ve worked on client projects with teams ranging from about 10 to 200 people, from early planning and requirements through implementation, integration testing and release. As the frontend lead on one project, I help define requirements for the whole project.',
-    'I support three engineers in planning their careers and help match their project assignments to the work they want to do. Across the engineering team, I’m helping introduce architecture decision records (ADRs) and set up a place to keep them, so people can revisit why a design was chosen.',
+  summaryHeading: 'Professional summary',
+  summaryParagraphs: [
+    'I’ve worked on client projects with teams ranging from about 10 to 200 people, covering everything from early planning and requirements through implementation, integration testing and release.',
+    'Across the engineering team, I’m helping introduce architecture decision records (ADRs) and set up a place to keep them, so people can revisit why a design was chosen.',
   ] as readonly string[],
+  experienceHeading: 'Work experience',
+  experienceRole: 'teamLab · Frontend specialist',
+  experiencePeriod: 'April 2023–present',
+  experienceParagraph:
+    'As the frontend lead on a client project, I help define requirements for the whole project. I also support three engineers in planning their careers and help match their project assignments to the work they want to do.',
   independentHeading: 'Independent work',
   interfaceLead: 'I build UI components and developer tools. On the interface side, ',
   interfaceDetail:
