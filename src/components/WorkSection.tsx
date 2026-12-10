@@ -6,20 +6,41 @@ export interface WorkSectionProps {
 }
 
 function WorkThumbnail({
-  thumbnailPath,
+  item,
   className,
   loading,
 }: {
-  readonly thumbnailPath: string | null;
+  readonly item: WorkItem;
   readonly className: string;
   readonly loading: 'eager' | 'lazy';
 }) {
-  return (
-    <div class={thumbnailPath ? `${className} has-thumb` : className} aria-hidden="true">
+  const thumbClass = item.thumbnailPath ? `${className} has-thumb` : className;
+  const thumbAttr = item.hasBody && item.thumbnailPath ? item.slug : undefined;
+  const content = (
+    <>
       <i />
-      {thumbnailPath ? (
-        <img src={thumbnailPath} alt="" loading={loading} decoding="async" />
+      {item.thumbnailPath ? (
+        <img src={item.thumbnailPath} alt="" loading={loading} decoding="async" />
       ) : null}
+    </>
+  );
+
+  if (item.hasBody) {
+    return (
+      <a
+        class={thumbClass}
+        href={`/works/${encodeURIComponent(item.slug)}`}
+        aria-label={item.title}
+        data-work-thumb={thumbAttr}
+      >
+        {content}
+      </a>
+    );
+  }
+
+  return (
+    <div class={thumbClass} aria-hidden="true">
+      {content}
     </div>
   );
 }
@@ -39,7 +60,7 @@ function WorkCardItem({ card }: { readonly card: WorkItem }) {
   const meta = card.discipline ? `${card.discipline} · ${card.year}` : card.year;
   return (
     <li>
-      <WorkThumbnail thumbnailPath={card.thumbnailPath} className="preview-box" loading="eager" />
+      <WorkThumbnail item={card} className="preview-box" loading="eager" />
       <h3>
         <WorkTitle item={card} />
       </h3>
@@ -52,7 +73,7 @@ export function WorkSection({ selectedWorks, archiveWorks }: WorkSectionProps) {
   return (
     <section id="work" aria-labelledby="work-title">
       <div class="work-header">
-        <h2 id="work-title">Selected work</h2>
+        <h2 id="work-title" tabindex={-1}>Selected work</h2>
         <div class="carousel-controls" role="group" aria-label="Selected work navigation">
           <button
             type="button"
@@ -96,7 +117,7 @@ export function WorkSection({ selectedWorks, archiveWorks }: WorkSectionProps) {
           {archiveWorks.map((entry) => (
             <li key={entry.slug}>
               <WorkThumbnail
-                thumbnailPath={entry.thumbnailPath}
+                item={entry}
                 className="archive-thumb"
                 loading="lazy"
               />

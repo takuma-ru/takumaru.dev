@@ -42,8 +42,13 @@ export function WorkDetailPage({ work }: WorkDetailPageProps) {
             <p class="work-detail-meta">{meta}</p>
           </div>
           {work.thumbnailPath && (
-            <div class="preview-box has-thumb" style={{ marginTop: '24px' }} aria-hidden="true">
-              <img src={work.thumbnailPath} alt="" /><i />
+            <div
+              class="preview-box has-thumb"
+              style={{ marginTop: '24px' }}
+              aria-hidden="true"
+              data-work-thumb={work.slug}
+            >
+              <img src={work.thumbnailPath} alt="" decoding="sync" /><i />
             </div>
           )}
           <div

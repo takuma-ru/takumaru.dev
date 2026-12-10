@@ -2,6 +2,15 @@
   @view-transition {
     navigation: auto;
   }
+  ::view-transition-group(.work-thumb) {
+    animation-duration: var(--md-sys-motion-duration-medium1);
+    animation-timing-function: var(--md-easing-standard);
+  }
+  ::view-transition-old(.work-thumb),
+  ::view-transition-new(.work-thumb) {
+    animation-duration: var(--md-sys-motion-duration-medium1);
+    animation-timing-function: var(--md-easing-standard);
+  }
 }
 
 @font-face {
@@ -445,6 +454,18 @@ h3 {
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   overflow: hidden;
+  padding-bottom: 0;
+  text-decoration: none;
+}
+
+[data-work-thumb] {
+  view-transition-class: work-thumb;
+}
+
+a.preview-box:focus-visible,
+a.archive-thumb:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 .preview-box {
@@ -470,7 +491,8 @@ h3 {
   display: block;
 }
 
-.preview-box img[src="/thumbnails/rlse-ts.webp"] {
+.preview-box img[src="/thumbnails/rlse-ts.webp"],
+.archive-thumb img[src="/thumbnails/rlse-ts.webp"] {
   object-position: center bottom;
 }
 
@@ -824,6 +846,10 @@ footer {
 @media (forced-colors: active) {
   a {
     text-decoration: underline dotted 2px;
+  }
+  a.preview-box,
+  a.archive-thumb {
+    text-decoration: none;
   }
   h2,
   .now h3,

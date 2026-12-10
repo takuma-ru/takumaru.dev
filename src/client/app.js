@@ -299,31 +299,23 @@ if (refreshLabel && refreshText) {
   );
 }
 
-let topFrame = 0;
+const exploreWorkLink = workNav?.querySelector('a[href="#work"]');
+let scrollFrame = 0;
 
-function cancelTopScroll() {
-  cancelAnimationFrame(topFrame);
-  topFrame = 0;
+function cancelScrollAnimation() {
+  cancelAnimationFrame(scrollFrame);
+  scrollFrame = 0;
 }
 
 for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
-  addEventListener(type, cancelTopScroll, { passive: true });
+  addEventListener(type, cancelScrollAnimation, { passive: true });
 }
 
-topLink?.addEventListener('click', (event) => {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-    return;
-  }
-  event.preventDefault();
-  if (location.hash !== '#top') {
-    history.pushState(null, '', '#top');
-  }
-  const heading = document.querySelector('h1');
-  heading?.focus({ preventScroll: true });
-  cancelTopScroll();
+function scrollSmoothlyTo(targetTop) {
+  cancelScrollAnimation();
   const from = scrollY;
-  if (!from || reduced.matches) {
-    window.scrollTo({ top: 0, behavior: 'instant' });
+  if (from === targetTop || reduced.matches) {
+    window.scrollTo({ top: targetTop, behavior: 'instant' });
     return;
   }
   const durationMs = parseFloat(
@@ -332,10 +324,42 @@ topLink?.addEventListener('click', (event) => {
   const start = performance.now();
   function step(now) {
     const progress = Math.min(1, Math.max(0, (now - start) / durationMs));
-    window.scrollTo({ top: from * (1 - standardProgress(progress)), behavior: 'instant' });
-    topFrame = progress < 1 ? requestAnimationFrame(step) : 0;
+    window.scrollTo({
+      top: from + (targetTop - from) * standardProgress(progress),
+      behavior: 'instant',
+    });
+    scrollFrame = progress < 1 ? requestAnimationFrame(step) : 0;
   }
-  topFrame = requestAnimationFrame(step);
+  scrollFrame = requestAnimationFrame(step);
+}
+
+function handleInPageAnchor(link, hash, focusSelector, getTargetTop) {
+  link?.addEventListener('click', (event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    const targetTop = getTargetTop();
+    if (targetTop === null) {
+      return;
+    }
+    event.preventDefault();
+    if (location.hash !== hash) {
+      history.pushState(null, '', hash);
+    }
+    document.querySelector(focusSelector)?.focus({ preventScroll: true });
+    scrollSmoothlyTo(targetTop);
+  });
+}
+
+handleInPageAnchor(topLink, '#top', 'h1', () => 0);
+handleInPageAnchor(exploreWorkLink, '#work', '#work-title', () => {
+  const workSection = document.querySelector('#work');
+  if (!workSection) {
+    return null;
+  }
+  const marginTop = parseFloat(getComputedStyle(workSection).scrollMarginTop) || 0;
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+  return Math.min(maxScroll, Math.max(0, workSection.getBoundingClientRect().top + scrollY - marginTop));
 });
 
 function initThumbnailFallbacks() {
@@ -440,8 +464,198 @@ function initWorkCarousel() {
   updateControls();
 }
 
+function parseWorkSlug(urlString) {
+  if (!urlString) {
+    return null;
+  }
+  try {
+    const url = new URL(urlString, location.href);
+    if (url.origin !== location.origin) {
+      return null;
+    }
+    const match = /^\/works\/([^/]+)$/.exec(url.pathname);
+    return match ? decodeURIComponent(match[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+function isHomeUrl(urlString) {
+  if (!urlString) {
+    return false;
+  }
+  try {
+    const url = new URL(urlString, location.href);
+    return url.origin === location.origin && url.pathname === '/';
+  } catch {
+    return false;
+  }
+}
+
+function toWorkTransitionName(slug) {
+  return `work-thumb-${slug.replace(/[^a-zA-Z0-9-]/g, (ch) => `_${ch.codePointAt(0).toString(16)}_`)}`;
+}
+
+function isThumbReady(thumb) {
+  if (!thumb || thumb.classList.contains('is-fallback')) {
+    return false;
+  }
+  const thumbImg = thumb.querySelector('img');
+  return Boolean(thumbImg && thumbImg.complete && thumbImg.naturalWidth > 0);
+}
+
+function isThumbVisible(thumb) {
+  if (!thumb || thumb.closest('details:not([open])')) {
+    return false;
+  }
+  const rect = thumb.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) {
+    return false;
+  }
+  if (rect.bottom <= 0 || rect.top >= innerHeight || rect.right <= 0 || rect.left >= innerWidth) {
+    return false;
+  }
+  const carousel = thumb.closest('.work-carousel');
+  if (carousel) {
+    const clip = carousel.getBoundingClientRect();
+    const visibleWidth = Math.min(rect.right, clip.right) - Math.max(rect.left, clip.left);
+    if (visibleWidth < rect.width * 0.25) {
+      return false;
+    }
+  }
+  return true;
+}
+
+let activeTransitionThumbs = [];
+let clickedWorkThumb = null;
+
+function clearTransitionNames() {
+  for (const el of activeTransitionThumbs) {
+    el.style.viewTransitionName = '';
+  }
+  activeTransitionThumbs = [];
+}
+
+function setThumbTransitionName(thumb, slug) {
+  clearTransitionNames();
+  if (!thumb || !slug) {
+    return;
+  }
+  thumb.style.viewTransitionName = toWorkTransitionName(slug);
+  activeTransitionThumbs.push(thumb);
+}
+
+function initWorkTransitions() {
+  if (!CSS.supports('view-transition-name: test')) {
+    return;
+  }
+
+  document.addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    const link = event.target.closest('a[href]');
+    if (!link) {
+      clickedWorkThumb = null;
+      return;
+    }
+    const slug = parseWorkSlug(link.getAttribute('href'));
+    if (!slug) {
+      clickedWorkThumb = null;
+      return;
+    }
+    const cardThumb = link.matches('[data-work-thumb]')
+      ? link
+      : link.closest('li')?.querySelector('[data-work-thumb]');
+    clickedWorkThumb = cardThumb?.dataset.workThumb === slug ? cardThumb : null;
+  });
+
+  window.addEventListener('pageswap', (event) => {
+    clearTransitionNames();
+    if (!event.viewTransition || reduced.matches) {
+      clickedWorkThumb = null;
+      return;
+    }
+    const entryUrl = event.activation?.entry?.url;
+    const navType = event.activation?.navigationType;
+    if (navType === 'reload') {
+      clickedWorkThumb = null;
+      return;
+    }
+
+    const targetSlug = parseWorkSlug(entryUrl);
+    if (targetSlug) {
+      const candidates = [...document.querySelectorAll('[data-work-thumb]')].filter(
+        (el) => el.dataset.workThumb === targetSlug && isThumbVisible(el) && isThumbReady(el)
+      );
+      const chosen = clickedWorkThumb && candidates.includes(clickedWorkThumb)
+        ? clickedWorkThumb
+        : candidates[0];
+      if (chosen) {
+        setThumbTransitionName(chosen, targetSlug);
+      }
+      clickedWorkThumb = null;
+      return;
+    }
+
+    clickedWorkThumb = null;
+    const currentSlug = parseWorkSlug(location.href);
+    if (currentSlug && isHomeUrl(entryUrl)) {
+      const parsedEntry = new URL(entryUrl, location.href);
+      if (parsedEntry.hash !== '#work' && navType !== 'traverse') {
+        return;
+      }
+      const detailThumb = document.querySelector('[data-work-thumb]');
+      if (detailThumb?.dataset.workThumb === currentSlug && isThumbVisible(detailThumb) && isThumbReady(detailThumb)) {
+        setThumbTransitionName(detailThumb, currentSlug);
+      }
+    }
+  });
+
+  window.addEventListener('pagereveal', (event) => {
+    clearTransitionNames();
+    if (!event.viewTransition || reduced.matches) {
+      return;
+    }
+    const activation = window.navigation?.activation;
+    if (!activation || activation.navigationType === 'reload') {
+      return;
+    }
+    const fromUrl = activation.from?.url;
+    const currentSlug = parseWorkSlug(location.href);
+
+    if (currentSlug && isHomeUrl(fromUrl)) {
+      const detailThumb = document.querySelector('[data-work-thumb]');
+      if (detailThumb?.dataset.workThumb === currentSlug && isThumbVisible(detailThumb) && isThumbReady(detailThumb)) {
+        setThumbTransitionName(detailThumb, currentSlug);
+      }
+    } else if (isHomeUrl(location.href)) {
+      if (location.hash && scrollY === 0) {
+        const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+        if (target) {
+          target.scrollIntoView({ behavior: 'instant' });
+          measure();
+          draw();
+        }
+      }
+      const fromSlug = parseWorkSlug(fromUrl);
+      if (fromSlug) {
+        const match = [...document.querySelectorAll('[data-work-thumb]')].find(
+          (el) => el.dataset.workThumb === fromSlug && isThumbVisible(el) && isThumbReady(el)
+        );
+        if (match) {
+          setThumbTransitionName(match, fromSlug);
+        }
+      }
+    }
+
+    event.viewTransition.finished.finally(clearTransitionNames);
+  });
+}
+
 initThumbnailFallbacks();
 initWorkCarousel();
+initWorkTransitions();
 
 addEventListener('scroll', scheduleDraw, { passive: true });
 new ResizeObserver(measure).observe(document.body);
