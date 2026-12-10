@@ -1,3 +1,9 @@
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
 @font-face {
   font-family: Allo;
   src: url('/fonts/allo.woff2') format('woff2');
