@@ -19,6 +19,11 @@ export function WorkDetailPage({ work }: WorkDetailPageProps) {
             <h1 tabindex={-1}>{work.title}</h1>
             <p class="work-detail-meta">{meta}</p>
           </div>
+          {work.thumbnailPath && (
+            <div class="preview-box has-thumb" style={{ marginTop: '24px' }} aria-hidden="true">
+              <img src={work.thumbnailPath} alt="" /><i />
+            </div>
+          )}
           <div
             class="rich-html work-detail-body"
             dangerouslySetInnerHTML={{ __html: work.safeBodyHtml }}
