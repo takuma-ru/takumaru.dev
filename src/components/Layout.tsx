@@ -118,6 +118,7 @@ export function Layout({ title = SITE_TITLE, preloadImage, children }: PropsWith
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
         <title>{title}</title>
+        <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
         <style
           dangerouslySetInnerHTML={{
             __html: '@media (prefers-reduced-motion: no-preference){@view-transition{navigation:auto;}}',
