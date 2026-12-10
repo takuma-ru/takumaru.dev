@@ -65,7 +65,6 @@
 
 :root {
   --strip-height: 8px;
-  --collapse-hold: 32px;
   --rest-height: calc(100dvh / 3);
   --opening-height: calc(100svh / 3);
   --gutter: 24px;
@@ -284,12 +283,12 @@ body {
   .window {
     animation: collapse-banner auto var(--md-easing-linear) both;
     animation-timeline: scroll(root);
-    animation-range: calc(var(--rest-height) + var(--collapse-hold)) calc(var(--rest-height) * 2 + var(--collapse-hold) - var(--strip-height));
+    animation-range: calc(var(--rest-height) * 2) calc(var(--rest-height) * 3 - var(--strip-height));
   }
   .pinned {
     animation-name: collapse-banner, approach-top;
     animation-timing-function: var(--md-easing-linear);
-    animation-range: calc(var(--rest-height) + var(--collapse-hold)) calc(var(--rest-height) * 2 + var(--collapse-hold) - var(--strip-height)), 0px var(--rest-height);
+    animation-range: calc(var(--rest-height) * 2) calc(var(--rest-height) * 3 - var(--strip-height)), 0px var(--rest-height);
   }
   .window {
     animation-name: hold-art;
