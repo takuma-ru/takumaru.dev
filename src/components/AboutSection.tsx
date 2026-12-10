@@ -69,11 +69,6 @@ export function AboutSection() {
             </p>
           </section>
         </div>
-        <aside class="now" id="now" aria-labelledby="now-heading">
-          <h3 id="now-heading">{ABOUT_COPY.nowHeading}</h3>
-          <time datetime={ABOUT_COPY.nowDateTime}>{ABOUT_COPY.nowDateLabel}</time>
-          <p>{ABOUT_COPY.nowBody}</p>
-        </aside>
       </div>
     </section>
   );

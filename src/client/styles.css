@@ -735,7 +735,6 @@ footer {
 }
 
 .editorial p,
-.now p,
 .site-footer p {
   font-size: 16px;
   line-height: 24px;
@@ -745,8 +744,7 @@ footer {
   margin-top: 24px;
 }
 
-.editorial time,
-.now time {
+.editorial time {
   color: var(--color-text-muted);
   font-size: 16px;
 }
@@ -866,19 +864,8 @@ footer {
   margin-top: 40px;
 }
 
-.now {
-  margin-top: 40px;
-  max-width: 48ch;
-}
-
-.now h3,
 .site-footer h2 {
   margin-bottom: 8px;
-}
-
-#about .now p {
-  font-size: 16px;
-  line-height: 24px;
 }
 
 .site-footer {

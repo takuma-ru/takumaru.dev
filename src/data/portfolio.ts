@@ -110,11 +110,6 @@ export const ABOUT_COPY = {
       href: 'https://zenn.dev/takuma_ru/articles/e8b6a0df7a72cd',
     },
   ] as readonly WritingLink[],
-  nowHeading: 'Now',
-  nowDateTime: '2026-12-09',
-  nowDateLabel: 'Dec 09, 2026',
-  nowBody:
-    'Rebuilt takumaru.dev with Hono on Cloudflare Workers and D1, retiring the GitHub Pages site. Added the scroll-linked hero banner, custom-glyph wordmark masking, Allo typography, and the Selected work carousel.',
 } as const;
 
 export const FOOTER_COPY = {
