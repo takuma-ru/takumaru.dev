@@ -1,4 +1,9 @@
+@keyframes text-arrive {
+  from { opacity: .65; transform: translateY(3px); }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .work-detail-header, .work-detail-body, details[open] > .note-body, .archive[open] .archive-meta {
+    animation: text-arrive var(--md-sys-motion-duration-medium1) var(--md-easing-enter); }
   @view-transition {
     navigation: auto;
   }
