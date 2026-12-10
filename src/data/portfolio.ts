@@ -72,9 +72,15 @@ export interface WritingLink {
   readonly href: string;
 }
 
+export interface SkillItem {
+  readonly name: string;
+  readonly duration: string;
+}
+
 export interface SkillGroup {
-  readonly range: string;
-  readonly skills: readonly string[];
+  readonly id: string;
+  readonly category: string;
+  readonly items: readonly SkillItem[];
 }
 
 export const ABOUT_COPY = {
@@ -121,16 +127,34 @@ export const SKILLS_COPY = {
   heading: 'Skills',
   groups: [
     {
-      range: '3 to under 5 years',
-      skills: ['React', 'Vue.js', 'Next.js', 'TypeScript', 'CI/CD', 'Nuxt'],
+      id: 'skills-languages',
+      category: 'Languages',
+      items: [{ name: 'TypeScript', duration: '3 to under 5 years' }],
     },
     {
-      range: '2 to under 3 years',
-      skills: ['AWS', 'AWS Lambda', 'Cloudflare'],
+      id: 'skills-frontend',
+      category: 'Frontend libraries and frameworks',
+      items: [
+        { name: 'React', duration: '3 to under 5 years' },
+        { name: 'Vue.js', duration: '3 to under 5 years' },
+        { name: 'Next.js', duration: '3 to under 5 years' },
+        { name: 'Nuxt', duration: '3 to under 5 years' },
+      ],
     },
     {
-      range: '1 to under 2 years',
-      skills: ['Firebase'],
+      id: 'skills-cloud',
+      category: 'Cloud platforms and services',
+      items: [
+        { name: 'AWS', duration: '2 to under 3 years' },
+        { name: 'AWS Lambda', duration: '2 to under 3 years' },
+        { name: 'Cloudflare', duration: '2 to under 3 years' },
+        { name: 'Firebase', duration: '1 to under 2 years' },
+      ],
+    },
+    {
+      id: 'skills-workflows',
+      category: 'Development workflows',
+      items: [{ name: 'CI/CD', duration: '3 to under 5 years' }],
     },
   ] as readonly SkillGroup[],
   asOfPrefix: 'Self-reported experience as of ',

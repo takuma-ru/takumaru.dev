@@ -659,25 +659,45 @@ a.archive-thumb:focus-visible {
   max-width: 54ch;
 }
 
-#skills .skills-list,
-#skills .skills-list dd {
-  margin: 0;
+#skills .skills-group {
+  scroll-margin-top: var(--strip-height);
 }
 
 #skills .skills-group + .skills-group {
-  margin-top: 24px;
+  margin-top: 32px;
 }
 
-#skills .skills-list dt {
+#skills .skills-group h3 {
+  margin: 0 0 8px;
+}
+
+#skills .skills-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 42ch;
+}
+
+#skills .skills-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 16px;
+  row-gap: 2px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+#skills .skills-item + .skills-item {
+  margin-top: 8px;
+}
+
+#skills .skill-duration {
   color: var(--color-text-muted);
-  font-size: 16px;
-  line-height: 24px;
-}
-
-#skills .skills-list dd {
-  margin-top: 4px;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
 }
 
 #skills .skills-note {
@@ -960,7 +980,8 @@ footer {
 
 @supports (background-clip: text) or (-webkit-background-clip: text) {
   h2,
-  #about h3 {
+  #about h3,
+  #skills h3 {
     background-image: var(--art);
     background-size: 100vmax auto;
     background-repeat: no-repeat;
@@ -980,6 +1001,7 @@ footer {
   }
   h2,
   #about h3,
+  #skills h3,
   .footer-opening {
     background: none;
     color: CanvasText;

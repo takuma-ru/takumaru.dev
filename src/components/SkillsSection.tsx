@@ -5,14 +5,22 @@ export function SkillsSection() {
     <section class="editorial" id="skills" aria-labelledby="skills-heading">
       <h2 id="skills-heading">{SKILLS_COPY.heading}</h2>
       <div class="skills-content">
-        <dl class="skills-list">
-          {SKILLS_COPY.groups.map((group) => (
-            <div class="skills-group" key={group.range}>
-              <dt>{group.range}</dt>
-              <dd>{group.skills.join(', ')}</dd>
-            </div>
-          ))}
-        </dl>
+        {SKILLS_COPY.groups.map((group) => {
+          const headingId = `${group.id}-heading`;
+          return (
+            <section class="skills-group" id={group.id} aria-labelledby={headingId} key={group.id}>
+              <h3 id={headingId}>{group.category}</h3>
+              <ul class="skills-items" aria-labelledby={headingId}>
+                {group.items.map((item) => (
+                  <li class="skills-item" key={item.name}>
+                    <span class="skill-name">{item.name}</span>{' '}
+                    <span class="skill-duration">{item.duration}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
         <p class="skills-note">
           <small>
             {SKILLS_COPY.asOfPrefix}
