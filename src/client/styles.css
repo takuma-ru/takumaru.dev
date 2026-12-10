@@ -59,7 +59,6 @@
   --detail-scrim-idle: 38%;
   --detail-scrim-ready: 25%;
   --detail-shadow-strength: 65%;
-  --art-text-filter: none;
 }
 
 :root[data-theme="light"] {
@@ -74,7 +73,6 @@
   --detail-scrim-idle: 52%;
   --detail-scrim-ready: 36%;
   --detail-shadow-strength: 80%;
-  --art-text-filter: saturate(1.35) brightness(0.42);
 }
 
 @media (prefers-color-scheme: light) {
@@ -90,7 +88,6 @@
     --detail-scrim-idle: 52%;
     --detail-scrim-ready: 36%;
     --detail-shadow-strength: 80%;
-    --art-text-filter: saturate(1.35) brightness(0.42);
   }
 }
 
@@ -232,7 +229,6 @@ body {
   background-size: 100vmax auto;
   background-repeat: no-repeat;
   background-position: inherit;
-  filter: var(--art-text-filter);
 }
 
 .loading-art .wordmark span {
@@ -1092,7 +1088,6 @@ footer {
     background-clip: text;
     -webkit-background-clip: text;
     color: transparent;
-    filter: var(--art-text-filter);
   }
 }
 
@@ -1106,7 +1101,6 @@ footer {
   }
   .wordmark span {
     background: CanvasText;
-    filter: none;
   }
   h2,
   #about h3,
@@ -1114,7 +1108,6 @@ footer {
   .footer-opening {
     background: none;
     color: CanvasText;
-    filter: none;
   }
   .theme-control button[aria-pressed="true"] {
     background: none;
