@@ -5,7 +5,7 @@ const surface = document.querySelector('.surface');
 const header = document.querySelector('header');
 const workNav = document.querySelector('.work-nav');
 const topLink = document.querySelector('a[href="#top"]');
-const windows = [...document.querySelectorAll('.wordmark, h2, .now h3, .footer-opening')];
+const windows = [...document.querySelectorAll('.wordmark, h2, .now h3, .footer-opening, .detail-refresh-slot')];
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 
 // Share the decoded full-size artwork between the banner and all masked surfaces.
@@ -131,34 +131,17 @@ function scheduleDraw() {
   }
 }
 
-function currentOriginY() {
-  if (!geometry) {
-    return 0;
-  }
-  const { restHeight, maxScroll, available } = geometry;
-  const pageY = Math.min(maxScroll, Math.max(0, scrollY));
-  const distance = Math.max(0, pageY - restHeight);
-  const travel = Math.max(1, maxScroll - restHeight);
-  const progress = reduced.matches ? 0 : Math.min(1, distance / travel);
-  return -available * progress;
-}
-
-function alignDetailRefresh() {
-  if (!detailRefresh || !geometry) {
-    return;
-  }
-  const rect = detailRefresh.getBoundingClientRect();
-  detailRefresh.style.backgroundPosition = `${geometry.originX - rect.left}px ${currentOriginY() - rect.top}px`;
-}
-
 function draw() {
   pendingFrame = 0;
-  const { restHeight, collapseStart, maxScroll, originX, headings } = geometry;
+  const { restHeight, collapseStart, maxScroll, available, originX, headings } = geometry;
   const minimum = Math.min(collapsedHeight, restHeight);
   const pageY = Math.min(maxScroll, Math.max(0, scrollY));
   const fixed = pageY >= restHeight;
+  const distance = Math.max(0, pageY - restHeight);
+  const travel = Math.max(1, maxScroll - restHeight);
+  const progress = reduced.matches ? 0 : Math.min(1, distance / travel);
   const frameTop = fixed ? 0 : restHeight - pageY;
-  const originY = currentOriginY();
+  const originY = -available * progress;
   if (!nativeCollapse) {
     pin?.style.setProperty('--banner-top', `${frameTop}px`);
     if (surface) {
@@ -178,7 +161,6 @@ function draw() {
     }
     element.style.backgroundPosition = `${originX - left}px ${originY + pageY - top}px`;
   }
-  alignDetailRefresh();
 }
 
 const detailSlot = document.querySelector('.detail-refresh-slot');
@@ -192,14 +174,6 @@ let armed = false;
 let pullVibrationSent = false;
 let refreshing = false;
 
-function trackDetailReturn() {
-  if (reduced.matches || !detailSlot?.classList.contains('returning') || detailSlot.offsetHeight === 0) {
-    return;
-  }
-  alignDetailRefresh();
-  requestAnimationFrame(trackDetailReturn);
-}
-
 function endPull() {
   document.removeEventListener('touchmove', movePull);
   pullStart = null;
@@ -210,16 +184,11 @@ function endPull() {
     pin.style.removeProperty('--pull-distance');
   }
   if (detailSlot?.style.getPropertyValue('--detail-pull')) {
-    const hadPull = parseFloat(detailSlot.style.getPropertyValue('--detail-pull')) > 0;
+    if (parseFloat(detailSlot.style.getPropertyValue('--detail-pull')) > 0) {
+      detailSlot.classList.add('returning');
+    }
     detailSlot.style.removeProperty('--detail-pull');
     detailSlot.style.removeProperty('--detail-pull-progress');
-    if (hadPull && !reduced.matches) {
-      detailSlot.classList.add('returning');
-      trackDetailReturn();
-    } else {
-      detailSlot.classList.remove('returning');
-      alignDetailRefresh();
-    }
   }
   refreshLabel?.classList.remove('visible');
 }
@@ -264,7 +233,6 @@ function movePull(event) {
   if (refreshText.textContent !== label) {
     refreshText.textContent = label;
   }
-  alignDetailRefresh();
 }
 
 if (refreshLabel && refreshText) {
