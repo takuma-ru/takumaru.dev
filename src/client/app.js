@@ -167,6 +167,7 @@ const detailRefresh = document.querySelector('.detail-refresh');
 const refreshLabel = pin?.querySelector('.refresh-label') ?? detailRefresh;
 const refreshText = refreshLabel?.querySelector('[role="status"]');
 const pullThreshold = 96;
+const detailOvershootCap = 8;
 let pullStart = null;
 let pulling = false;
 let armed = false;
@@ -181,6 +182,14 @@ function endPull() {
   if (pin?.style.getPropertyValue('--pull-distance')) {
     pin.classList.add('returning');
     pin.style.removeProperty('--pull-distance');
+  }
+  if (detailRefresh) {
+    const progress = parseFloat(detailRefresh.style.getPropertyValue('--pull-progress'));
+    if (progress > 0) {
+      detailRefresh.classList.add('returning');
+    }
+    detailRefresh.style.removeProperty('--pull-progress');
+    detailRefresh.style.removeProperty('--pull-overshoot');
   }
   refreshLabel?.classList.remove('visible');
 }
@@ -207,11 +216,18 @@ function movePull(event) {
   if (armed && !wasArmed && !pullVibrationSent) {
     pullVibrationSent = navigator.vibrate?.(15) === true;
   }
+  const extra = Math.max(0, dy - pullThreshold);
   if (pin) {
     pin.classList.remove('returning');
-    const extra = Math.max(0, dy - pullThreshold);
     const stretch = Math.max(0, Math.min(dy, pullThreshold)) + 32 * Math.log1p(extra / 32);
     pin.style.setProperty('--pull-distance', `${stretch}px`);
+  }
+  if (detailRefresh) {
+    detailRefresh.classList.remove('returning');
+    const progress = Math.max(0, Math.min(1, dy / pullThreshold));
+    const overshoot = Math.min(detailOvershootCap, detailOvershootCap * Math.log1p(extra / 32));
+    detailRefresh.style.setProperty('--pull-progress', `${progress}`);
+    detailRefresh.style.setProperty('--pull-overshoot', `${overshoot}px`);
   }
   refreshLabel.classList.toggle('visible', dy >= 8);
   refreshLabel.classList.toggle('ready', armed);
@@ -248,6 +264,12 @@ if (refreshLabel && refreshText) {
     }
   });
 
+  detailRefresh?.addEventListener('transitionend', (event) => {
+    if (event.propertyName === 'transform') {
+      detailRefresh.classList.remove('returning');
+    }
+  });
+
   document.addEventListener('touchcancel', endPull, { passive: true });
 
   document.addEventListener(
@@ -265,13 +287,15 @@ if (refreshLabel && refreshText) {
       if (!refreshing) {
         return;
       }
-      if (pin) {
-        const returning = pin.getAnimations().find((animation) => animation.transitionProperty === 'height');
-        if (returning) {
-          await Promise.allSettled([returning.finished]);
-        }
+      const returningTarget = pin ?? detailRefresh;
+      const returningProp = pin ? 'height' : 'transform';
+      const returning = returningTarget
+        ?.getAnimations()
+        .find((animation) => animation.transitionProperty === returningProp);
+      if (returning) {
+        await Promise.allSettled([returning.finished]);
       }
-      // Let the restored banner paint before navigation starts.
+      // Let the restored banner or tucked pill paint before navigation starts.
       requestAnimationFrame(() => requestAnimationFrame(() => location.reload()));
     },
     { passive: true }

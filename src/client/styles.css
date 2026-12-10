@@ -815,7 +815,6 @@ body {
 
 .refresh-label,
 .detail-refresh {
-  left: var(--gutter);
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
@@ -828,6 +827,7 @@ body {
 
 .refresh-label {
   position: absolute;
+  left: var(--gutter);
   width: 208px;
   text-align: left;
   bottom: 16px;
@@ -837,21 +837,38 @@ body {
 
 .detail-refresh {
   position: fixed;
-  top: 8px;
+  top: 0;
+  left: 50%;
   z-index: 1;
   pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 2 * var(--gutter) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  padding: 6px 14px 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--color-text-muted) 35%, transparent);
+  border-radius: 999px;
+  background: var(--color-card);
   color: var(--color-text-muted);
-  transform: translateY(-4px);
+  transform: translate3d(
+    -50%,
+    calc((-100% - 8px) * (1 - var(--pull-progress, 0)) + (env(safe-area-inset-top, 0px) + 16px) * var(--pull-progress, 0) + var(--pull-overshoot, 0px)),
+    0
+  );
 }
 
 .detail-refresh.ready {
-  color: var(--color-text);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
 }
 
 .refresh-label.visible,
 .detail-refresh.visible {
   visibility: visible;
   opacity: 1;
+}
+
+.refresh-label.visible {
   transform: translateY(0);
 }
 
@@ -865,8 +882,15 @@ body {
   }
   .detail-refresh {
     transition: opacity var(--md-sys-motion-duration-short3) var(--label-easing),
-      transform var(--md-sys-motion-duration-short3) var(--label-easing),
       color var(--md-sys-motion-duration-short3) var(--md-easing-standard),
+      border-color var(--md-sys-motion-duration-short3) var(--md-easing-standard),
+      visibility 0s var(--md-easing-linear) var(--md-sys-motion-duration-short3);
+  }
+  .detail-refresh.returning {
+    transition: transform var(--md-sys-motion-duration-medium1) var(--md-easing-standard),
+      opacity var(--md-sys-motion-duration-short3) var(--label-easing),
+      color var(--md-sys-motion-duration-short3) var(--md-easing-standard),
+      border-color var(--md-sys-motion-duration-short3) var(--md-easing-standard),
       visibility 0s var(--md-easing-linear) var(--md-sys-motion-duration-short3);
   }
   .refresh-label.visible,
@@ -917,12 +941,22 @@ body {
   transform-origin: 20px 16px;
 }
 
-.refresh-label.ready .refresh-arrow {
+.detail-refresh-arrow {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  display: block;
+  transform-origin: center;
+}
+
+.refresh-label.ready .refresh-arrow,
+.detail-refresh.ready .detail-refresh-arrow {
   transform: rotate(180deg);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .refresh-arrow {
+  .refresh-arrow,
+  .detail-refresh-arrow {
     transition: transform var(--md-sys-motion-duration-short3) var(--md-easing-standard);
   }
 }
@@ -931,6 +965,11 @@ body {
   .refresh-label,
   .detail-refresh {
     background: Canvas;
+    color: CanvasText;
+  }
+  .detail-refresh,
+  .detail-refresh.ready {
+    border-color: CanvasText;
     color: CanvasText;
   }
   .refresh-label [role="status"] {
