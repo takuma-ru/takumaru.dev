@@ -58,6 +58,11 @@
   --background-art-opacity: .1;
 }
 
+::selection {
+  background-color: var(--color-accent);
+  color: var(--color-background);
+}
+
 :root {
   --md-sys-motion-duration-short3: 150ms;
   --md-sys-motion-duration-medium1: 250ms;
