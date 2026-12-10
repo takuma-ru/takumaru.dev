@@ -169,12 +169,14 @@ const pullThreshold = 96;
 let pullStart = null;
 let pulling = false;
 let armed = false;
+let pullVibrationSent = false;
 let refreshing = false;
 
 function endPull() {
   document.removeEventListener('touchmove', movePull);
   pullStart = null;
   pulling = armed = false;
+  pullVibrationSent = false;
   if (pin?.style.getPropertyValue('--pull-distance')) {
     pin.classList.add('returning');
     pin.style.removeProperty('--pull-distance');
@@ -199,7 +201,11 @@ function movePull(event) {
     pulling = true;
   }
   event.preventDefault();
+  const wasArmed = armed;
   armed = dy >= pullThreshold;
+  if (armed && !wasArmed && !pullVibrationSent) {
+    pullVibrationSent = navigator.vibrate?.(15) === true;
+  }
   pin.classList.remove('returning');
   const extra = Math.max(0, dy - pullThreshold);
   const stretch = Math.max(0, Math.min(dy, pullThreshold)) + 32 * Math.log1p(extra / 32);
@@ -248,6 +254,10 @@ if (pin && refreshLabel && refreshText) {
         return;
       }
       refreshing = armed && !event.touches.length && scrollY <= 0;
+      if (refreshing && !pullVibrationSent) {
+        // The first touch may only grant user activation on release.
+        navigator.vibrate?.(15);
+      }
       endPull();
       if (!refreshing) {
         return;
