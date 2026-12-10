@@ -9,7 +9,10 @@ import { getPortfolioContent, getWorkBySlug } from './lib/content';
 
 declare module 'hono' {
   interface ContextRenderer {
-    (content: string | Promise<string>, props?: { title?: string }): Response | Promise<Response>;
+    (
+      content: string | Promise<string>,
+      props?: { title?: string; preloadImage?: string | null }
+    ): Response | Promise<Response>;
   }
 }
 
@@ -17,9 +20,16 @@ const app = new Hono<{ Bindings: Env }>();
 
 app.use(
   '*',
-  jsxRenderer(({ children, title }) => <Layout title={title ?? SITE_TITLE}>{children}</Layout>, {
-    docType: true,
-  })
+  jsxRenderer(
+    ({ children, title, preloadImage }) => (
+      <Layout title={title ?? SITE_TITLE} preloadImage={preloadImage}>
+        {children}
+      </Layout>
+    ),
+    {
+      docType: true,
+    }
+  )
 );
 
 app.get('/', async (c) => {
@@ -31,6 +41,14 @@ app.get('/', async (c) => {
       notes={content.notes}
     />
   );
+});
+
+app.get('/vt-gate.css', async (c) => {
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  return c.body('', 200, {
+    'Content-Type': 'text/css; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
 });
 
 app.get('/works/:slug', async (c) => {
@@ -46,6 +64,7 @@ app.get('/works/:slug', async (c) => {
 
   return c.render(<WorkDetailPage work={work} />, {
     title: `${work.title} — ${SITE_TITLE}`,
+    preloadImage: work.thumbnailPath,
   });
 });
 

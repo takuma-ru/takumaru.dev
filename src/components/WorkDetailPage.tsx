@@ -48,7 +48,7 @@ export function WorkDetailPage({ work }: WorkDetailPageProps) {
               aria-hidden="true"
               data-work-thumb={work.slug}
             >
-              <img src={work.thumbnailPath} alt="" decoding="sync" /><i />
+              <img src={work.thumbnailPath} alt="" decoding="sync" fetchpriority="high" /><i />
             </div>
           )}
           <div

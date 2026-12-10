@@ -504,6 +504,46 @@ function isThumbReady(thumb) {
   return Boolean(thumbImg && thumbImg.complete && thumbImg.naturalWidth > 0);
 }
 
+function canPairIncomingThumb(thumb) {
+  if (!thumb || thumb.classList.contains('is-fallback')) {
+    return false;
+  }
+  const thumbImg = thumb.querySelector('img');
+  if (!thumbImg) {
+    return false;
+  }
+  return !(thumbImg.complete && thumbImg.naturalWidth === 0);
+}
+
+function releaseVtGate() {
+  window.__vtGateRelease?.();
+}
+
+function releaseVtGateAfterThumb(thumb) {
+  const release = window.__vtGateRelease;
+  if (!release) {
+    return;
+  }
+  const thumbImg = thumb && !thumb.classList.contains('is-fallback') ? thumb.querySelector('img') : null;
+  if (!thumbImg || (thumbImg.complete && thumbImg.naturalWidth === 0)) {
+    release();
+    return;
+  }
+  const finish = () => {
+    if (thumbImg.complete && thumbImg.naturalWidth > 0 && typeof thumbImg.decode === 'function') {
+      thumbImg.decode().catch(() => {}).finally(release);
+      return;
+    }
+    release();
+  };
+  if (thumbImg.complete) {
+    finish();
+    return;
+  }
+  thumbImg.addEventListener('load', finish, { once: true });
+  thumbImg.addEventListener('error', release, { once: true });
+}
+
 function isThumbVisible(thumb) {
   if (!thumb || thumb.closest('details:not([open])')) {
     return false;
@@ -545,9 +585,139 @@ function setThumbTransitionName(thumb, slug) {
   activeTransitionThumbs.push(thumb);
 }
 
+const RETURN_STATE_KEY = 'work-return-state';
+
+function readReturnState() {
+  try {
+    const raw = sessionStorage.getItem(RETURN_STATE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeReturnState(state) {
+  try {
+    sessionStorage.setItem(RETURN_STATE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+}
+
+function clearReturnState() {
+  try {
+    sessionStorage.removeItem(RETURN_STATE_KEY);
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+}
+
+function restoreHomeWorkTarget(fromSlug, navType) {
+  const saved = readReturnState();
+  const matchedSaved = saved?.slug === fromSlug ? saved : null;
+  clearReturnState();
+
+  const match =
+    document.querySelector(`[data-work-thumb="${CSS.escape(fromSlug)}"]`) ??
+    document.querySelector(`#work a[href="/works/${encodeURIComponent(fromSlug)}"]`);
+
+  const archiveDetails = document.querySelector('.archive');
+  if (archiveDetails) {
+    const inArchive = Boolean(match?.closest('.archive'));
+    if (inArchive || matchedSaved?.archiveOpen) {
+      archiveDetails.open = true;
+    }
+  }
+
+  if (match) {
+    const thumbImg = match.querySelector('img');
+    if (thumbImg) {
+      if (thumbImg.loading === 'lazy') {
+        thumbImg.loading = 'eager';
+      }
+      thumbImg.decoding = 'sync';
+      thumbImg.fetchPriority = 'high';
+    }
+  }
+
+  const carousel = document.querySelector('#selected-work-track');
+  if (carousel) {
+    if (matchedSaved && matchedSaved.carouselScrollLeft > 0) {
+      carousel.scrollTo({ left: matchedSaved.carouselScrollLeft, behavior: 'instant' });
+    } else if (match?.closest('.work-carousel')) {
+      const card = match.closest('li');
+      if (card) {
+        const cardLeft = card.offsetLeft;
+        const cardWidth = card.offsetWidth;
+        const viewWidth = carousel.clientWidth;
+        if (cardLeft < carousel.scrollLeft || cardLeft + cardWidth > carousel.scrollLeft + viewWidth) {
+          carousel.scrollTo({ left: Math.max(0, cardLeft - (viewWidth - cardWidth) / 2), behavior: 'instant' });
+        }
+      }
+    }
+    carousel.dispatchEvent(new Event('scroll'));
+  }
+
+  if (navType === 'traverse' && matchedSaved && matchedSaved.scrollY > 0 && scrollY === 0) {
+    window.scrollTo({ top: matchedSaved.scrollY, behavior: 'instant' });
+  } else if (location.hash && scrollY === 0) {
+    const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    target?.scrollIntoView({ behavior: 'instant' });
+  }
+
+  if (match) {
+    const rect = match.getBoundingClientRect();
+    if (rect.bottom > innerHeight || rect.top < 0) {
+      match.closest('li')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+  }
+
+  measure();
+  draw();
+  return match?.hasAttribute('data-work-thumb') ? match : null;
+}
+
+let preparedHomeReturn = false;
+
+function prepareHomeReturn(fromSlug, navType) {
+  if (preparedHomeReturn) {
+    return document.querySelector(`[data-work-thumb="${CSS.escape(fromSlug)}"]`);
+  }
+  preparedHomeReturn = true;
+  return restoreHomeWorkTarget(fromSlug, navType);
+}
+
+function isValidWorkReturn(fromSlug, navType) {
+  return Boolean(fromSlug) && navType !== 'reload' && (navType === 'traverse' || location.hash === '#work');
+}
+
 function initWorkTransitions() {
   if (!CSS.supports('view-transition-name: test')) {
+    releaseVtGate();
     return;
+  }
+
+  const initialActivation = window.navigation?.activation;
+  const initialNavType = initialActivation?.navigationType ?? 'push';
+  if (isHomeUrl(location.href)) {
+    const initialFromUrl =
+      initialActivation?.from?.url || (location.hash === '#work' ? document.referrer : '');
+    const initialFromSlug = parseWorkSlug(initialFromUrl);
+    if (isValidWorkReturn(initialFromSlug, initialNavType)) {
+      const match = prepareHomeReturn(initialFromSlug, initialNavType);
+      releaseVtGateAfterThumb(match);
+    } else {
+      clearReturnState();
+      releaseVtGate();
+    }
+  } else {
+    const initialSlug = parseWorkSlug(location.href);
+    const initialFromUrl = initialActivation?.from?.url || document.referrer;
+    if (initialSlug && initialNavType !== 'reload' && isHomeUrl(initialFromUrl)) {
+      releaseVtGateAfterThumb(document.querySelector('[data-work-thumb]'));
+    } else {
+      releaseVtGate();
+    }
   }
 
   document.addEventListener('click', (event) => {
@@ -570,8 +740,21 @@ function initWorkTransitions() {
     clickedWorkThumb = cardThumb?.dataset.workThumb === slug ? cardThumb : null;
   });
 
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) {
+      return;
+    }
+    clearTransitionNames();
+    preparedHomeReturn = false;
+    clickedWorkThumb = null;
+    endPull();
+    measure();
+    draw();
+  });
+
   window.addEventListener('pageswap', (event) => {
     clearTransitionNames();
+    preparedHomeReturn = false;
     if (!event.viewTransition || reduced.matches) {
       clickedWorkThumb = null;
       return;
@@ -591,6 +774,13 @@ function initWorkTransitions() {
       const chosen = clickedWorkThumb && candidates.includes(clickedWorkThumb)
         ? clickedWorkThumb
         : candidates[0];
+      writeReturnState({
+        slug: targetSlug,
+        thumbSrc: chosen?.querySelector('img')?.getAttribute('src') ?? null,
+        archiveOpen: Boolean(document.querySelector('.archive')?.open),
+        carouselScrollLeft: document.querySelector('#selected-work-track')?.scrollLeft ?? 0,
+        scrollY,
+      });
       if (chosen) {
         setThumbTransitionName(chosen, targetSlug);
       }
@@ -603,9 +793,20 @@ function initWorkTransitions() {
     if (currentSlug && isHomeUrl(entryUrl)) {
       const parsedEntry = new URL(entryUrl, location.href);
       if (parsedEntry.hash !== '#work' && navType !== 'traverse') {
+        clearReturnState();
         return;
       }
       const detailThumb = document.querySelector('[data-work-thumb]');
+      const existing = readReturnState();
+      if (existing?.slug !== currentSlug) {
+        writeReturnState({
+          slug: currentSlug,
+          thumbSrc: detailThumb?.querySelector('img')?.getAttribute('src') ?? null,
+          archiveOpen: false,
+          carouselScrollLeft: 0,
+          scrollY: 0,
+        });
+      }
       if (detailThumb?.dataset.workThumb === currentSlug && isThumbVisible(detailThumb) && isThumbReady(detailThumb)) {
         setThumbTransitionName(detailThumb, currentSlug);
       }
@@ -614,11 +815,11 @@ function initWorkTransitions() {
 
   window.addEventListener('pagereveal', (event) => {
     clearTransitionNames();
-    if (!event.viewTransition || reduced.matches) {
-      return;
-    }
     const activation = window.navigation?.activation;
-    if (!activation || activation.navigationType === 'reload') {
+    if (!event.viewTransition || reduced.matches || !activation || activation.navigationType === 'reload') {
+      if (isHomeUrl(location.href)) {
+        clearReturnState();
+      }
       return;
     }
     const fromUrl = activation.from?.url;
@@ -626,25 +827,25 @@ function initWorkTransitions() {
 
     if (currentSlug && isHomeUrl(fromUrl)) {
       const detailThumb = document.querySelector('[data-work-thumb]');
-      if (detailThumb?.dataset.workThumb === currentSlug && isThumbVisible(detailThumb) && isThumbReady(detailThumb)) {
+      if (detailThumb?.dataset.workThumb === currentSlug && isThumbVisible(detailThumb) && canPairIncomingThumb(detailThumb)) {
         setThumbTransitionName(detailThumb, currentSlug);
       }
     } else if (isHomeUrl(location.href)) {
-      if (location.hash && scrollY === 0) {
-        const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-        if (target) {
-          target.scrollIntoView({ behavior: 'instant' });
-          measure();
-          draw();
-        }
-      }
       const fromSlug = parseWorkSlug(fromUrl);
-      if (fromSlug) {
-        const match = [...document.querySelectorAll('[data-work-thumb]')].find(
-          (el) => el.dataset.workThumb === fromSlug && isThumbVisible(el) && isThumbReady(el)
-        );
-        if (match) {
+      if (isValidWorkReturn(fromSlug, activation.navigationType)) {
+        const match = prepareHomeReturn(fromSlug, activation.navigationType);
+        if (match && isThumbVisible(match) && canPairIncomingThumb(match)) {
           setThumbTransitionName(match, fromSlug);
+        }
+      } else {
+        clearReturnState();
+        if (location.hash && scrollY === 0) {
+          const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+          if (target) {
+            target.scrollIntoView({ behavior: 'instant' });
+            measure();
+            draw();
+          }
         }
       }
     }
