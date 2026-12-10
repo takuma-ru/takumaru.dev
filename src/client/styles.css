@@ -89,7 +89,7 @@ html {
   letter-spacing: 0.5px;
   font-variation-settings: "ROND" 64;
   overflow-anchor: none;
-  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 
 body,
