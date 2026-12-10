@@ -9,6 +9,11 @@ export function AboutSection() {
       <div class="about-content">
         <p class="about-lead">{ABOUT_COPY.intro}</p>
         <div class="about-body">
+          <h3>{ABOUT_COPY.teamLabHeading}</h3>
+          {ABOUT_COPY.teamLabParagraphs.map((paragraph) => (
+            <p>{paragraph}</p>
+          ))}
+          <h3>{ABOUT_COPY.independentHeading}</h3>
           <p>
             {ABOUT_COPY.interfaceLead}
             <a class="work-link" href={swipeModal.href}>

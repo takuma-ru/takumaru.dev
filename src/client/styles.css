@@ -605,8 +605,16 @@ a.archive-thumb:focus-visible {
 }
 
 #about .about-body {
-  margin-top: 24px;
+  margin-top: 32px;
   max-width: 54ch;
+}
+
+#about .about-body h3 {
+  margin: 32px 0 8px;
+}
+
+#about .about-body h3:first-child {
+  margin-top: 0;
 }
 
 #about .about-body p {
@@ -903,7 +911,7 @@ footer {
 
 @supports (background-clip: text) or (-webkit-background-clip: text) {
   h2,
-  .now h3 {
+  #about h3 {
     background-image: var(--art);
     background-size: 100vmax auto;
     background-repeat: no-repeat;
@@ -922,7 +930,7 @@ footer {
     text-decoration: none;
   }
   h2,
-  .now h3,
+  #about h3,
   .footer-opening {
     background: none;
     color: CanvasText;
