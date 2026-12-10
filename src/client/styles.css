@@ -290,7 +290,13 @@ body {
 }
 
 .work-nav {
-  padding: 8px var(--gutter) 0;
+  position: relative;
+}
+
+.work-nav a {
+  position: absolute;
+  left: var(--gutter);
+  bottom: max(24px, env(safe-area-inset-bottom));
 }
 
 a {
