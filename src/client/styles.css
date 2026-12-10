@@ -127,7 +127,7 @@ body {
 }
 
 .hero-space {
-  height: calc(100dvh - 2 * var(--rest-height));
+  height: calc(100svh - 2 * var(--rest-height));
 }
 
 .banner-slot {
@@ -328,7 +328,7 @@ body {
 .work-nav a {
   position: absolute;
   left: var(--gutter);
-  bottom: max(24px, env(safe-area-inset-bottom));
+  bottom: max(24px, env(safe-area-max-inset-bottom, 0px));
 }
 
 a {
