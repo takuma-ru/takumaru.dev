@@ -77,6 +77,9 @@ loadArtwork();
 const collapsedHeight = pin
   ? parseFloat(getComputedStyle(pin).getPropertyValue('--strip-height'))
   : 0;
+const collapseHold = pin
+  ? parseFloat(getComputedStyle(pin).getPropertyValue('--collapse-hold')) || 0
+  : 0;
 
 // Sample the CSS token for scroll effects driven by JavaScript.
 const standardCurve = new Animation(
@@ -148,7 +151,7 @@ function draw() {
       img.style.transform = `translate3d(-50%, ${originY - frameTop}px, 0)`;
     }
     if (pin) {
-      const trim = Math.min(restHeight - minimum, distance);
+      const trim = Math.min(restHeight - minimum, Math.max(0, distance - collapseHold));
       pin.style.setProperty('--trim', `${trim}px`);
     }
   }
