@@ -4,7 +4,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .work-nav a,
   .work-detail-header, .work-detail-body, details[open] > .note-body, .archive[open] .archive-meta, .text-reveal.is-revealed {
-    animation: text-arrive var(--md-sys-motion-duration-long1) var(--md-easing-enter); }
+    animation: text-arrive var(--text-arrive-duration) var(--md-easing-enter); }
   .text-reveal:not(.is-revealed) {
     opacity: .65; }
   @view-transition {
@@ -56,7 +56,7 @@
   --md-sys-motion-duration-short3: 150ms;
   --md-sys-motion-duration-medium1: 250ms;
   --md-sys-motion-duration-medium4: 400ms;
-  --md-sys-motion-duration-long1: 450ms;
+  --text-arrive-duration: 650ms;
   --md-easing-standard: cubic-bezier(.2, 0, 0, 1);
   --md-easing-enter: cubic-bezier(0, 0, 0, 1);
   --md-easing-exit: cubic-bezier(.3, 0, 1, 1);
