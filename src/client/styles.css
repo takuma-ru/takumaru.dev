@@ -68,7 +68,7 @@
   --color-card: #e2e9e5;
   --color-card-icon: #52665c;
   --color-accent: #1d6352;
-  --color-refresh-label: var(--color-text);
+  --color-refresh-label: #fff;
   --background-art-opacity: .1;
   --detail-scrim-idle: 52%;
   --detail-scrim-ready: 36%;
@@ -83,7 +83,7 @@
     --color-card: #e2e9e5;
     --color-card-icon: #52665c;
     --color-accent: #1d6352;
-    --color-refresh-label: var(--color-text);
+    --color-refresh-label: #fff;
     --background-art-opacity: .1;
     --detail-scrim-idle: 52%;
     --detail-scrim-ready: 36%;
