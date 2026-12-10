@@ -288,7 +288,7 @@ a {
   text-decoration: none;
   border-bottom: 4px solid;
   padding-bottom: 4px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.1px;
   font-size: 14px;
   line-height: 20px;
@@ -302,14 +302,14 @@ a {
 }
 
 h2 {
-  font-weight: 400;
+  font-weight: 700;
   letter-spacing: 0;
   font-size: 32px;
   line-height: 40px;
 }
 
 h3 {
-  font-weight: 400;
+  font-weight: 600;
   letter-spacing: 0;
   font-size: 24px;
   line-height: 32px;
@@ -490,7 +490,7 @@ h3 {
   font-size: var(--display-size);
   line-height: var(--display-line-height);
   letter-spacing: var(--display-tracking);
-  font-weight: 400;
+  font-weight: 750;
 }
 
 #about .about-body {
@@ -553,7 +553,7 @@ footer {
 .editorial summary {
   cursor: pointer;
   padding-block: 8px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.15px;
 }
 
@@ -646,7 +646,7 @@ footer {
 }
 
 .rich-html h4 {
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.15px;
 }
 
@@ -710,7 +710,7 @@ footer {
 
 .work-detail-header h1 {
   margin: 0;
-  font-weight: 400;
+  font-weight: 700;
   letter-spacing: 0;
   font-size: 32px;
   line-height: 40px;
