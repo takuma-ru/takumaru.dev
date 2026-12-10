@@ -281,14 +281,14 @@ body {
 @supports (animation-timeline: scroll(root)) and (animation-range: 1px 2px) {
   .pinned,
   .window {
-    animation: collapse-banner auto var(--md-easing-standard) both;
+    animation: collapse-banner auto var(--md-easing-linear) both;
     animation-timeline: scroll(root);
-    animation-range: var(--collapse-start, calc(var(--rest-height) * 2)) calc(var(--collapse-start, calc(var(--rest-height) * 2)) + var(--rest-height) - var(--strip-height));
+    animation-range: var(--rest-height) calc(var(--rest-height) * 2 - var(--strip-height));
   }
   .pinned {
     animation-name: collapse-banner, approach-top;
-    animation-timing-function: var(--md-easing-standard), var(--md-easing-linear);
-    animation-range: var(--collapse-start, calc(var(--rest-height) * 2)) calc(var(--collapse-start, calc(var(--rest-height) * 2)) + var(--rest-height) - var(--strip-height)), 0px var(--rest-height);
+    animation-timing-function: var(--md-easing-linear);
+    animation-range: var(--rest-height) calc(var(--rest-height) * 2 - var(--strip-height)), 0px var(--rest-height);
   }
   .window {
     animation-name: hold-art;

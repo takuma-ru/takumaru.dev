@@ -101,14 +101,11 @@ let geometry;
 function measure() {
   document.documentElement.style.setProperty('--device-pixel', `${1 / devicePixelRatio}px`);
   const restHeight = header ? header.getBoundingClientRect().height : 0;
-  const collapseStart = workNav ? workNav.getBoundingClientRect().top + scrollY - restHeight : 0;
-  pin?.style.setProperty('--collapse-start', `${collapseStart}px`);
   const artHeight = img?.offsetHeight || surface?.offsetHeight || 0;
   const artWidth = img?.offsetWidth || surface?.offsetWidth || 0;
   const containerWidth = frame ? frame.clientWidth : document.documentElement.clientWidth;
   geometry = {
     restHeight,
-    collapseStart,
     maxScroll: Math.max(0, document.documentElement.scrollHeight - innerHeight),
     available: Math.max(0, artHeight - innerHeight),
     originX: (containerWidth - artWidth) / 2,
@@ -133,7 +130,7 @@ function scheduleDraw() {
 
 function draw() {
   pendingFrame = 0;
-  const { restHeight, collapseStart, maxScroll, available, originX, headings } = geometry;
+  const { restHeight, maxScroll, available, originX, headings } = geometry;
   const minimum = Math.min(collapsedHeight, restHeight);
   const pageY = Math.min(maxScroll, Math.max(0, scrollY));
   const fixed = pageY >= restHeight;
@@ -151,8 +148,8 @@ function draw() {
       img.style.transform = `translate3d(-50%, ${originY - frameTop}px, 0)`;
     }
     if (pin) {
-      const t = Math.min(1, Math.max(0, pageY - collapseStart) / Math.max(1, restHeight - minimum));
-      pin.style.setProperty('--trim', `${(restHeight - minimum) * standardProgress(t)}px`);
+      const trim = Math.min(restHeight - minimum, distance);
+      pin.style.setProperty('--trim', `${trim}px`);
     }
   }
   for (const { element, left, top, bottom } of headings) {
