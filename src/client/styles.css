@@ -704,6 +704,10 @@ footer {
   max-width: calc(64ch + 2 * var(--gutter));
 }
 
+.work-detail:has(> article) {
+  min-height: 100dvh;
+}
+
 .work-detail-nav {
   margin-bottom: 32px;
 }
