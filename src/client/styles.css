@@ -33,10 +33,18 @@
 :root {
   --strip-height: 8px;
   --rest-height: calc(100dvh / 3);
-  --gutter: clamp(24px, round(nearest, 5.6vw, 8px), 96px);
+  --gutter: 16px;
+  --section-space: 32px;
   --display-size: 57px;
   --display-line-height: 64px;
   --display-tracking: -0.25px;
+}
+
+@media (min-width: 600px) {
+  :root {
+    --gutter: 24px;
+    --section-space: 48px;
+  }
 }
 
 @supports (height: round(nearest, 1px, 1px)) {
@@ -390,7 +398,7 @@ h3 {
 }
 
 .work-list {
-  --carousel-gap: clamp(16px, round(nearest, 1.4vw, 8px), 24px);
+  --carousel-gap: var(--gutter);
   --visible-cards: 3;
   list-style: none;
   padding: 0;
@@ -470,7 +478,7 @@ h3 {
 }
 
 #about {
-  padding: 64px var(--gutter) 24px;
+  padding: var(--section-space) var(--gutter) 0;
   align-items: start;
 }
 
@@ -508,7 +516,7 @@ h3 {
 
 footer {
   text-align: right;
-  padding: 24px var(--gutter) 48px;
+  padding: var(--section-space) var(--gutter);
 }
 
 @media (max-width: 1024px) {
@@ -528,9 +536,6 @@ footer {
   }
   #work {
     padding-top: 16px;
-  }
-  #about {
-    padding-top: 48px;
   }
 }
 
@@ -584,14 +589,14 @@ footer {
 }
 
 .editorial {
-  padding: 48px var(--gutter) 0;
+  padding: var(--section-space) var(--gutter) 0;
 }
 
 #about,
 .editorial {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 24px;
+  gap: var(--gutter);
 }
 
 .editorial p,
@@ -695,7 +700,7 @@ footer {
 }
 
 .work-detail {
-  padding: 48px var(--gutter) 48px;
+  padding: var(--section-space) var(--gutter);
   max-width: calc(64ch + 2 * var(--gutter));
 }
 
@@ -762,10 +767,6 @@ footer {
   #about,
   .editorial {
     grid-template-columns: 1fr;
-    gap: 16px;
-  }
-  .editorial {
-    padding-top: 32px;
   }
   .site-footer {
     align-items: flex-start;
