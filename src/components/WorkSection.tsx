@@ -58,13 +58,14 @@ function WorkTitle({ item }: { readonly item: WorkItem }) {
 
 function WorkCardItem({ card }: { readonly card: WorkItem }) {
   const meta = card.discipline ? `${card.discipline} · ${card.year}` : card.year;
+  const slugAttr = card.hasBody ? card.slug : undefined;
   return (
     <li>
-      <WorkThumbnail item={card} className="preview-box" loading="eager" />
-      <h3>
+      <h3 data-work-title={slugAttr}>
         <WorkTitle item={card} />
       </h3>
-      <p>{meta}</p>
+      <WorkThumbnail item={card} className="preview-box" loading="eager" />
+      <p data-work-meta={slugAttr}>{meta}</p>
     </li>
   );
 }

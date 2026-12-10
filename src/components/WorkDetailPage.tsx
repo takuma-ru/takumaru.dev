@@ -7,6 +7,7 @@ export interface WorkDetailPageProps {
 
 export function WorkDetailPage({ work }: WorkDetailPageProps) {
   const meta = work.discipline ? `${work.discipline} · ${work.year}` : work.year;
+  const selectedSlug = work.kind === 'selected' ? work.slug : undefined;
   return (
     <>
       <div class="surface" aria-hidden="true" />
@@ -38,8 +39,8 @@ export function WorkDetailPage({ work }: WorkDetailPageProps) {
         </nav>
         <article>
           <div class="work-detail-header">
-            <h1 tabindex={-1}>{work.title}</h1>
-            <p class="work-detail-meta">{meta}</p>
+            <h1 tabindex={-1} data-work-title={selectedSlug}>{work.title}</h1>
+            <p class="work-detail-meta" data-work-meta={selectedSlug}>{meta}</p>
           </div>
           {work.thumbnailPath && (
             <div

@@ -3,19 +3,25 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .work-nav a,
-  .work-detail-header, .work-detail-body, details[open] > .note-body, .archive[open] .archive-meta, .text-reveal.is-revealed {
+  .work-detail-header:not(.is-vt-paired), .work-detail-body, details[open] > .note-body, .archive[open] .archive-meta, .text-reveal.is-revealed {
     animation: text-arrive var(--text-arrive-duration) var(--md-easing-enter); }
   .text-reveal:not(.is-revealed) {
     opacity: .2; }
   @view-transition {
     navigation: auto;
   }
-  ::view-transition-group(.work-thumb) {
+  ::view-transition-group(.work-thumb),
+  ::view-transition-group(.work-title),
+  ::view-transition-group(.work-meta) {
     animation-duration: var(--md-sys-motion-duration-medium1);
     animation-timing-function: var(--md-easing-standard);
   }
   ::view-transition-old(.work-thumb),
-  ::view-transition-new(.work-thumb) {
+  ::view-transition-new(.work-thumb),
+  ::view-transition-old(.work-title),
+  ::view-transition-new(.work-title),
+  ::view-transition-old(.work-meta),
+  ::view-transition-new(.work-meta) {
     animation-duration: var(--md-sys-motion-duration-medium1);
     animation-timing-function: var(--md-easing-standard);
   }
@@ -461,8 +467,27 @@ h3 {
 
 .work-list > li {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
   scroll-snap-align: start;
   scroll-snap-stop: normal;
+}
+
+@media (min-width: 705px) {
+  .work-list {
+    grid-template-rows: auto auto auto;
+    column-gap: var(--carousel-gap);
+    row-gap: 0;
+  }
+  .work-list > li {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    align-items: start;
+  }
+  .work-list h3 {
+    align-self: end;
+  }
 }
 
 .preview-box,
@@ -479,6 +504,14 @@ h3 {
 
 [data-work-thumb] {
   view-transition-class: work-thumb;
+}
+
+[data-work-title] {
+  view-transition-class: work-title;
+}
+
+[data-work-meta] {
+  view-transition-class: work-meta;
 }
 
 a.preview-box:focus-visible,
@@ -533,11 +566,20 @@ a.archive-thumb:focus-visible {
 }
 
 .work-list h3 {
-  margin: 16px 0 8px;
+  margin: 0 0 12px;
+  width: fit-content;
+  max-width: 100%;
   overflow-wrap: break-word;
 }
 
+.work-list .preview-box {
+  width: 100%;
+}
+
 .work-list p {
+  margin: 12px 0 0;
+  width: fit-content;
+  max-width: 100%;
   color: var(--color-text-muted);
 }
 
@@ -776,6 +818,8 @@ footer {
 
 .work-detail-header h1 {
   margin: 0;
+  width: fit-content;
+  max-width: 100%;
   font-weight: 700;
   letter-spacing: 0;
   font-size: 32px;
@@ -784,6 +828,8 @@ footer {
 
 .work-detail-meta {
   margin-top: 8px;
+  width: fit-content;
+  max-width: 100%;
   color: var(--color-text-muted);
 }
 

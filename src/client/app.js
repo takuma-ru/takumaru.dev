@@ -489,8 +489,12 @@ function isHomeUrl(urlString) {
   }
 }
 
-function toWorkTransitionName(slug) {
-  return `work-thumb-${slug.replace(/[^a-zA-Z0-9-]/g, (ch) => `_${ch.codePointAt(0).toString(16)}_`)}`;
+function escapeTransitionSlug(slug) {
+  return slug.replace(/[^a-zA-Z0-9-]/g, (ch) => `_${ch.codePointAt(0).toString(16)}_`);
+}
+
+function toWorkTransitionName(kind, slug) {
+  return `work-${kind}-${escapeTransitionSlug(slug)}`;
 }
 
 function isThumbReady(thumb) {
@@ -541,18 +545,18 @@ function releaseVtGateAfterThumb(thumb) {
   thumbImg.addEventListener('error', release, { once: true });
 }
 
-function isThumbVisible(thumb) {
-  if (!thumb || thumb.closest('details:not([open])')) {
+function isElementInTransitionViewport(el) {
+  if (!el || el.closest('details:not([open])')) {
     return false;
   }
-  const rect = thumb.getBoundingClientRect();
+  const rect = el.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) {
     return false;
   }
   if (rect.bottom <= 0 || rect.top >= innerHeight || rect.right <= 0 || rect.left >= innerWidth) {
     return false;
   }
-  const carousel = thumb.closest('.work-carousel');
+  const carousel = el.closest('.work-carousel');
   if (carousel) {
     const clip = carousel.getBoundingClientRect();
     const visibleWidth = Math.min(rect.right, clip.right) - Math.max(rect.left, clip.left);
@@ -563,23 +567,94 @@ function isThumbVisible(thumb) {
   return true;
 }
 
-let activeTransitionThumbs = [];
-let clickedWorkThumb = null;
+let activeTransitionEls = [];
+let clickedWorkCard = null;
 
 function clearTransitionNames() {
-  for (const el of activeTransitionThumbs) {
+  for (const el of activeTransitionEls) {
     el.style.viewTransitionName = '';
   }
-  activeTransitionThumbs = [];
+  activeTransitionEls = [];
 }
 
-function setThumbTransitionName(thumb, slug) {
-  clearTransitionNames();
-  if (!thumb || !slug) {
-    return;
+function getCardTargets(container, slug) {
+  if (!container || !slug) {
+    return { thumb: null, title: null, meta: null };
   }
-  thumb.style.viewTransitionName = toWorkTransitionName(slug);
-  activeTransitionThumbs.push(thumb);
+  const escaped = CSS.escape(slug);
+  return {
+    thumb: container.querySelector(`[data-work-thumb="${escaped}"]`),
+    title: container.querySelector(`[data-work-title="${escaped}"]`),
+    meta: container.querySelector(`[data-work-meta="${escaped}"]`),
+  };
+}
+
+function findHomeTargetsForSlug(slug) {
+  const escaped = CSS.escape(slug);
+  const items = [
+    ...document.querySelectorAll(`.work-list > li:has([data-work-title="${escaped}"], [data-work-thumb="${escaped}"])`),
+    ...document.querySelectorAll(`.archive li:has([data-work-thumb="${escaped}"])`),
+  ];
+  for (const item of items) {
+    const targets = getCardTargets(item, slug);
+    if (
+      isElementInTransitionViewport(targets.thumb) ||
+      isElementInTransitionViewport(targets.title) ||
+      isElementInTransitionViewport(targets.meta)
+    ) {
+      return { item, ...targets };
+    }
+  }
+  return { item: null, thumb: null, title: null, meta: null };
+}
+
+function assignWorkTransitionNames(slug, { thumb, title, meta }, { incoming = false } = {}) {
+  clearTransitionNames();
+  if (!slug) {
+    return { thumbNamed: false, titleNamed: false, metaNamed: false };
+  }
+  const thumbEligible = Boolean(
+    thumb &&
+    thumb.dataset.workThumb === slug &&
+    isElementInTransitionViewport(thumb) &&
+    (incoming ? canPairIncomingThumb(thumb) : isThumbReady(thumb))
+  );
+  const titleEligible = Boolean(
+    title &&
+    title.dataset.workTitle === slug &&
+    title.textContent?.trim() &&
+    isElementInTransitionViewport(title)
+  );
+  const metaEligible = Boolean(
+    meta &&
+    meta.dataset.workMeta === slug &&
+    meta.textContent?.trim() &&
+    isElementInTransitionViewport(meta)
+  );
+
+  const pairs = [
+    ['thumb', thumbEligible ? thumb : null],
+    ['title', titleEligible ? title : null],
+    ['meta', metaEligible ? meta : null],
+  ];
+
+  for (const [kind, el] of pairs) {
+    if (!el) {
+      continue;
+    }
+    if (incoming) {
+      el.classList.remove('text-reveal', 'is-revealed');
+    }
+    el.style.viewTransitionName = toWorkTransitionName(kind, slug);
+    activeTransitionEls.push(el);
+  }
+
+  if (incoming && (titleEligible || metaEligible)) {
+    const detailHeader = title?.closest('.work-detail-header') ?? meta?.closest('.work-detail-header');
+    detailHeader?.classList.add('is-vt-paired');
+  }
+
+  return { thumbNamed: thumbEligible, titleNamed: titleEligible, metaNamed: metaEligible };
 }
 
 const RETURN_STATE_KEY = 'work-return-state';
@@ -614,9 +689,13 @@ function restoreHomeWorkTarget(fromSlug, navType) {
   const matchedSaved = saved?.slug === fromSlug ? saved : null;
   clearReturnState();
 
-  const match =
-    document.querySelector(`[data-work-thumb="${CSS.escape(fromSlug)}"]`) ??
-    document.querySelector(`#work a[href="/works/${encodeURIComponent(fromSlug)}"]`);
+  const escaped = CSS.escape(fromSlug);
+  const thumbMatch = document.querySelector(`[data-work-thumb="${escaped}"]`);
+  const titleMatch = document.querySelector(`[data-work-title="${escaped}"]`);
+  const metaMatch = document.querySelector(`[data-work-meta="${escaped}"]`);
+  const fallbackLink = document.querySelector(`#work a[href="/works/${encodeURIComponent(fromSlug)}"]`);
+  const match = thumbMatch ?? titleMatch ?? fallbackLink;
+  const cardLi = match?.closest('li') ?? null;
 
   const archiveDetails = document.querySelector('.archive');
   if (archiveDetails) {
@@ -626,8 +705,8 @@ function restoreHomeWorkTarget(fromSlug, navType) {
     }
   }
 
-  if (match) {
-    const thumbImg = match.querySelector('img');
+  if (thumbMatch) {
+    const thumbImg = thumbMatch.querySelector('img');
     if (thumbImg) {
       if (thumbImg.loading === 'lazy') {
         thumbImg.loading = 'eager';
@@ -641,15 +720,12 @@ function restoreHomeWorkTarget(fromSlug, navType) {
   if (carousel) {
     if (matchedSaved && matchedSaved.carouselScrollLeft > 0) {
       carousel.scrollTo({ left: matchedSaved.carouselScrollLeft, behavior: 'instant' });
-    } else if (match?.closest('.work-carousel')) {
-      const card = match.closest('li');
-      if (card) {
-        const cardLeft = card.offsetLeft;
-        const cardWidth = card.offsetWidth;
-        const viewWidth = carousel.clientWidth;
-        if (cardLeft < carousel.scrollLeft || cardLeft + cardWidth > carousel.scrollLeft + viewWidth) {
-          carousel.scrollTo({ left: Math.max(0, cardLeft - (viewWidth - cardWidth) / 2), behavior: 'instant' });
-        }
+    } else if (match?.closest('.work-carousel') && cardLi) {
+      const cardLeft = cardLi.offsetLeft;
+      const cardWidth = cardLi.offsetWidth;
+      const viewWidth = carousel.clientWidth;
+      if (cardLeft < carousel.scrollLeft || cardLeft + cardWidth > carousel.scrollLeft + viewWidth) {
+        carousel.scrollTo({ left: Math.max(0, cardLeft - (viewWidth - cardWidth) / 2), behavior: 'instant' });
       }
     }
     carousel.dispatchEvent(new Event('scroll'));
@@ -662,23 +738,33 @@ function restoreHomeWorkTarget(fromSlug, navType) {
     target?.scrollIntoView({ behavior: 'instant' });
   }
 
-  if (match) {
-    const rect = match.getBoundingClientRect();
+  const shouldScrollCard = matchedSaved ? matchedSaved.fromCard !== false || location.hash === '#work' : true;
+  if (shouldScrollCard && cardLi) {
+    const rect = cardLi.getBoundingClientRect();
     if (rect.bottom > innerHeight || rect.top < 0) {
-      match.closest('li')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      cardLi.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
   }
 
   measure();
   draw();
-  return match?.hasAttribute('data-work-thumb') ? match : null;
+  return {
+    thumb: thumbMatch?.hasAttribute('data-work-thumb') ? thumbMatch : null,
+    title: titleMatch?.hasAttribute('data-work-title') ? titleMatch : null,
+    meta: metaMatch?.hasAttribute('data-work-meta') ? metaMatch : null,
+  };
 }
 
 let preparedHomeReturn = false;
 
 function prepareHomeReturn(fromSlug, navType) {
   if (preparedHomeReturn) {
-    return document.querySelector(`[data-work-thumb="${CSS.escape(fromSlug)}"]`);
+    const escaped = CSS.escape(fromSlug);
+    return {
+      thumb: document.querySelector(`[data-work-thumb="${escaped}"]`),
+      title: document.querySelector(`[data-work-title="${escaped}"]`),
+      meta: document.querySelector(`[data-work-meta="${escaped}"]`),
+    };
   }
   preparedHomeReturn = true;
   return restoreHomeWorkTarget(fromSlug, navType);
@@ -701,8 +787,8 @@ function initWorkTransitions() {
       initialActivation?.from?.url || (location.hash === '#work' ? document.referrer : '');
     const initialFromSlug = parseWorkSlug(initialFromUrl);
     if (isValidWorkReturn(initialFromSlug, initialNavType)) {
-      const match = prepareHomeReturn(initialFromSlug, initialNavType);
-      releaseVtGateAfterThumb(match);
+      const targets = prepareHomeReturn(initialFromSlug, initialNavType);
+      releaseVtGateAfterThumb(targets.thumb);
     } else {
       clearReturnState();
       releaseVtGate();
@@ -723,18 +809,18 @@ function initWorkTransitions() {
     }
     const link = event.target.closest('a[href]');
     if (!link) {
-      clickedWorkThumb = null;
+      clickedWorkCard = null;
       return;
     }
     const slug = parseWorkSlug(link.getAttribute('href'));
     if (!slug) {
-      clickedWorkThumb = null;
+      clickedWorkCard = null;
       return;
     }
-    const cardThumb = link.matches('[data-work-thumb]')
-      ? link
-      : link.closest('li')?.querySelector('[data-work-thumb]');
-    clickedWorkThumb = cardThumb?.dataset.workThumb === slug ? cardThumb : null;
+    const cardLi = link.closest('#work li');
+    const escaped = CSS.escape(slug);
+    const matchesSlug = cardLi?.querySelector(`[data-work-thumb="${escaped}"], [data-work-title="${escaped}"]`);
+    clickedWorkCard = matchesSlug ? cardLi : null;
   });
 
   window.addEventListener('pageshow', (event) => {
@@ -743,7 +829,7 @@ function initWorkTransitions() {
     }
     clearTransitionNames();
     preparedHomeReturn = false;
-    clickedWorkThumb = null;
+    clickedWorkCard = null;
     endPull();
     measure();
     draw();
@@ -753,39 +839,42 @@ function initWorkTransitions() {
     clearTransitionNames();
     preparedHomeReturn = false;
     if (!event.viewTransition || reduced.matches) {
-      clickedWorkThumb = null;
+      clickedWorkCard = null;
       return;
     }
     const entryUrl = event.activation?.entry?.url;
     const navType = event.activation?.navigationType;
     if (navType === 'reload') {
-      clickedWorkThumb = null;
+      clickedWorkCard = null;
       return;
     }
 
     const targetSlug = parseWorkSlug(entryUrl);
     if (targetSlug) {
-      const candidates = [...document.querySelectorAll('[data-work-thumb]')].filter(
-        (el) => el.dataset.workThumb === targetSlug && isThumbVisible(el) && isThumbReady(el)
-      );
-      const chosen = clickedWorkThumb && candidates.includes(clickedWorkThumb)
-        ? clickedWorkThumb
-        : candidates[0];
+      const candidates = clickedWorkCard
+        ? getCardTargets(clickedWorkCard, targetSlug)
+        : findHomeTargetsForSlug(targetSlug);
+      const chosenTargets =
+        candidates.thumb || candidates.title || candidates.meta
+          ? candidates
+          : findHomeTargetsForSlug(targetSlug);
+      const { thumbNamed, titleNamed, metaNamed } = assignWorkTransitionNames(targetSlug, chosenTargets);
       writeReturnState({
         slug: targetSlug,
-        thumbSrc: chosen?.querySelector('img')?.getAttribute('src') ?? null,
+        thumbSrc: chosenTargets.thumb?.querySelector('img')?.getAttribute('src') ?? null,
         archiveOpen: Boolean(document.querySelector('.archive')?.open),
         carouselScrollLeft: document.querySelector('#selected-work-track')?.scrollLeft ?? 0,
         scrollY,
+        fromCard: thumbNamed || titleNamed || metaNamed,
+        thumbNamed,
+        titleNamed,
+        metaNamed,
       });
-      if (chosen) {
-        setThumbTransitionName(chosen, targetSlug);
-      }
-      clickedWorkThumb = null;
+      clickedWorkCard = null;
       return;
     }
 
-    clickedWorkThumb = null;
+    clickedWorkCard = null;
     const currentSlug = parseWorkSlug(location.href);
     if (currentSlug && isHomeUrl(entryUrl)) {
       const parsedEntry = new URL(entryUrl, location.href);
@@ -793,20 +882,19 @@ function initWorkTransitions() {
         clearReturnState();
         return;
       }
-      const detailThumb = document.querySelector('[data-work-thumb]');
+      const detailTargets = getCardTargets(document, currentSlug);
       const existing = readReturnState();
       if (existing?.slug !== currentSlug) {
         writeReturnState({
           slug: currentSlug,
-          thumbSrc: detailThumb?.querySelector('img')?.getAttribute('src') ?? null,
+          thumbSrc: detailTargets.thumb?.querySelector('img')?.getAttribute('src') ?? null,
           archiveOpen: false,
           carouselScrollLeft: 0,
           scrollY: 0,
+          fromCard: true,
         });
       }
-      if (detailThumb?.dataset.workThumb === currentSlug && isThumbVisible(detailThumb) && isThumbReady(detailThumb)) {
-        setThumbTransitionName(detailThumb, currentSlug);
-      }
+      assignWorkTransitionNames(currentSlug, detailTargets);
     }
   });
 
@@ -823,17 +911,26 @@ function initWorkTransitions() {
     const currentSlug = parseWorkSlug(location.href);
 
     if (currentSlug && isHomeUrl(fromUrl)) {
-      const detailThumb = document.querySelector('[data-work-thumb]');
-      if (detailThumb?.dataset.workThumb === currentSlug && isThumbVisible(detailThumb) && canPairIncomingThumb(detailThumb)) {
-        setThumbTransitionName(detailThumb, currentSlug);
+      const saved = readReturnState();
+      const matchedSaved = saved?.slug === currentSlug ? saved : null;
+      if (!matchedSaved || matchedSaved.fromCard !== false) {
+        const detailTargets = getCardTargets(document, currentSlug);
+        if (matchedSaved && matchedSaved.thumbNamed === false) {
+          detailTargets.thumb = null;
+        }
+        if (matchedSaved && matchedSaved.titleNamed === false) {
+          detailTargets.title = null;
+        }
+        if (matchedSaved && matchedSaved.metaNamed === false) {
+          detailTargets.meta = null;
+        }
+        assignWorkTransitionNames(currentSlug, detailTargets, { incoming: true });
       }
     } else if (isHomeUrl(location.href)) {
       const fromSlug = parseWorkSlug(fromUrl);
       if (isValidWorkReturn(fromSlug, activation.navigationType)) {
-        const match = prepareHomeReturn(fromSlug, activation.navigationType);
-        if (match && isThumbVisible(match) && canPairIncomingThumb(match)) {
-          setThumbTransitionName(match, fromSlug);
-        }
+        const targets = prepareHomeReturn(fromSlug, activation.navigationType);
+        assignWorkTransitionNames(fromSlug, targets, { incoming: true });
       } else {
         clearReturnState();
         if (location.hash && scrollY === 0) {
