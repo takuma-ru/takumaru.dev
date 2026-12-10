@@ -289,6 +289,12 @@ body {
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.work-nav) {
+    scroll-behavior: smooth;
+  }
+}
+
 .work-nav {
   position: relative;
 }
