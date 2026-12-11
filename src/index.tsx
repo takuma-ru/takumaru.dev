@@ -92,7 +92,6 @@ async function renderPortfolio(c: Context<{ Bindings: Env }>, locale: Locale): P
       headline: bundle.about.intro,
       authorName: bundle.authorName,
       jobTitle: bundle.jobTitle,
-      worksFor: bundle.worksFor,
       knowsAbout: KNOWS_ABOUT_TOPICS,
       sameAs: PROFILE_SAME_AS,
     }

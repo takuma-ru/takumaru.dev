@@ -147,7 +147,6 @@ export interface LocaleBundle {
   readonly homeMetaDescription: string;
   readonly authorName: string;
   readonly jobTitle: string;
-  readonly worksFor: string;
   readonly currentLanguageName: string;
   readonly alternateLanguageName: string;
   readonly alternateLocale: Locale;
@@ -412,10 +411,9 @@ export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
     worksBasePath: '/works',
     notesBasePath: '/notes',
     homeMetaDescription:
-      'Portfolio of takuma-ru (takumaru), a frontend specialist at teamLab building TypeScript, Vue.js, React, Nuxt, Next.js, and Cloudflare Workers software.',
+      'Explore UI components, developer tools, and technical notes from takumaru (takuma-ru), a frontend engineer working with Vue and TypeScript.',
     authorName: 'takuma-ru',
     jobTitle: 'Frontend specialist',
-    worksFor: 'teamLab',
     currentLanguageName: 'English',
     alternateLanguageName: '日本語',
     alternateLocale: 'ja',
@@ -465,10 +463,9 @@ export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
     worksBasePath: '/ja/works',
     notesBasePath: '/ja/notes',
     homeMetaDescription:
-      'チームラボ所属のフロントエンドスペシャリスト takuma-ru（takumaru）のポートフォリオ。TypeScript、Vue.js、React、Nuxt、Next.js、Cloudflare Workers に関する制作実績と技術ノートを掲載しています。',
+      'Vue と TypeScript を使うフロントエンドエンジニア、takumaru（takuma-ru）のポートフォリオです。自作の UI コンポーネントや開発者向けツールを紹介し、実装で得た知見を技術ノートにまとめています。',
     authorName: 'takuma-ru',
     jobTitle: 'フロントエンドスペシャリスト',
-    worksFor: 'チームラボ（teamLab）',
     currentLanguageName: '日本語',
     alternateLanguageName: 'English',
     alternateLocale: 'en',

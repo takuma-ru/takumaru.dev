@@ -34,7 +34,6 @@ export interface SeoRenderProps {
   readonly discipline?: string | null;
   readonly authorName?: string | null;
   readonly jobTitle?: string | null;
-  readonly worksFor?: string | null;
   readonly knowsAbout?: readonly string[] | null;
   readonly extraStyles?: readonly string[];
   readonly extraScripts?: readonly string[];
@@ -426,7 +425,6 @@ function buildJsonLdGraph(params: {
   readonly discipline: string | null;
   readonly authorName: string;
   readonly jobTitle: string;
-  readonly worksFor: string;
   readonly knowsAbout: readonly string[];
   readonly sameAs: readonly string[];
   readonly breadcrumbs: readonly ResolvedBreadcrumbItem[];
@@ -445,7 +443,6 @@ function buildJsonLdGraph(params: {
     discipline,
     authorName,
     jobTitle,
-    worksFor,
     knowsAbout,
     sameAs,
     breadcrumbs,
@@ -479,10 +476,6 @@ function buildJsonLdGraph(params: {
       alternateName: 'takumaru',
       url: canonicalUrl,
       jobTitle,
-      worksFor: {
-        '@type': 'Organization',
-        name: worksFor,
-      },
       knowsAbout: [...knowsAbout],
     };
     if (sameAs.length > 0) {
@@ -681,7 +674,6 @@ export function resolveSeoMetadata(props: SeoRenderProps = {}): ResolvedSeoMetad
 
   const authorName = normalizeText(props.authorName) || SITE_NAME;
   const jobTitle = normalizeText(props.jobTitle) || copy.jobTitle;
-  const worksFor = normalizeText(props.worksFor) || 'teamLab';
   const discipline = normalizeText(props.discipline) || null;
   const knowsAbout =
     props.knowsAbout && props.knowsAbout.length > 0
@@ -712,7 +704,6 @@ export function resolveSeoMetadata(props: SeoRenderProps = {}): ResolvedSeoMetad
     discipline,
     authorName,
     jobTitle,
-    worksFor,
     knowsAbout,
     sameAs,
     breadcrumbs,
