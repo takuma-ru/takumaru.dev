@@ -106,6 +106,12 @@ img::selection {
   background-color: transparent;
 }
 
+img,
+a.preview-box,
+a.archive-thumb {
+  -webkit-tap-highlight-color: transparent;
+}
+
 :root {
   --md-sys-motion-duration-short3: 150ms;
   --md-sys-motion-duration-medium1: 250ms;
