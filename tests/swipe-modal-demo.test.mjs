@@ -15,6 +15,7 @@ const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 let tempDir;
 let workerApp;
+let lifecycleMod;
 let sqliteDb;
 
 function createSqliteD1Adapter(db) {
@@ -72,8 +73,18 @@ before(async () => {
     target: 'node24',
   });
 
+  await esbuild.build({
+    entryPoints: [resolve(rootDir, 'src/demos/vue-swipe-modal/lifecycle.ts')],
+    outfile: join(tempDir, 'lifecycle.cjs'),
+    bundle: true,
+    format: 'cjs',
+    platform: 'node',
+    target: 'node24',
+  });
+
   const mod = require(join(tempDir, 'worker.cjs'));
   workerApp = mod.default;
+  lifecycleMod = require(join(tempDir, 'lifecycle.cjs'));
 });
 
 after(async () => {
@@ -137,4 +148,91 @@ test('built demo bundle contains no runtime CDN URLs', async () => {
   assert.ok(css.length > 200, 'bundled CSS should not be empty');
   assert.doesNotMatch(js, /https?:\/\/(?:cdn\.|unpkg\.com|cdn\.jsdelivr\.net|esm\.sh)/i);
   assert.doesNotMatch(css, /https?:\/\//i);
+});
+
+function createFakeAnimation(target, eventsLog) {
+  const listeners = { finish: new Set(), cancel: new Set() };
+  const anim = {
+    playState: 'running',
+    effect: { target },
+    onfinish: null,
+    finish() {
+      if (anim.playState === 'finished' || anim.playState === 'idle') return;
+      // Mirror Web Animations API: playState becomes 'finished' synchronously,
+      // while onfinish and 'finish' listeners execute asynchronously in a queued task.
+      anim.playState = 'finished';
+      setTimeout(() => {
+        anim.onfinish?.();
+        for (const fn of [...listeners.finish]) {
+          listeners.finish.delete(fn);
+          fn();
+        }
+        eventsLog.push('finish-task-completed');
+      }, 15);
+    },
+    cancel() {
+      if (anim.playState === 'idle') return;
+      anim.playState = 'idle';
+      for (const fn of [...listeners.cancel]) {
+        listeners.cancel.delete(fn);
+        fn();
+      }
+      eventsLog.push('cancelled');
+    },
+    addEventListener(type, fn) {
+      listeners[type]?.add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners[type]?.delete(fn);
+    },
+  };
+  return anim;
+}
+
+test('fast reopen waits for queued close onfinish under normal and reduced motion', async () => {
+  const { createDialogLifecycleCoordinator } = lifecycleMod;
+  const dialog = { id: 'dialog' };
+
+  for (const reducedMotion of [false, true]) {
+    const eventsLog = [];
+    const active = [];
+    const coordinator = createDialogLifecycleCoordinator(() => active);
+
+    const closeAnim = createFakeAnimation(dialog, eventsLog);
+    closeAnim.onfinish = () => {
+      eventsLog.push('swipe-modal-close-cleanup');
+    };
+    active.push(closeAnim);
+
+    coordinator.onStateFlushed(dialog, false, reducedMotion);
+    if (reducedMotion) {
+      assert.equal(closeAnim.playState, 'finished');
+      assert.ok(!eventsLog.includes('swipe-modal-close-cleanup'));
+    }
+
+    await coordinator.awaitReadyToOpen(dialog);
+    eventsLog.push('reopen-started');
+
+    assert.deepEqual(eventsLog.slice(0, 3), [
+      'swipe-modal-close-cleanup',
+      'finish-task-completed',
+      'reopen-started',
+    ]);
+  }
+});
+
+test('fast close cancels in-flight open animation before SwipeModal close starts', () => {
+  const { createDialogLifecycleCoordinator } = lifecycleMod;
+  const dialog = { id: 'dialog' };
+  const eventsLog = [];
+  const openAnim = createFakeAnimation(dialog, eventsLog);
+  openAnim.onfinish = () => {
+    eventsLog.push('open-onfinish-should-not-run');
+  };
+
+  const coordinator = createDialogLifecycleCoordinator(() => [openAnim]);
+  coordinator.onBeforeCloseSync(dialog);
+
+  assert.equal(openAnim.playState, 'idle');
+  assert.deepEqual(eventsLog, ['cancelled']);
 });

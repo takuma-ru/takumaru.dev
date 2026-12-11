@@ -2,13 +2,17 @@ import {
   createApp,
   defineComponent,
   h,
-  nextTick,
   onBeforeUnmount,
   onMounted,
   ref,
   watch,
 } from 'vue';
 import { SwipeModal } from '@takuma-ru/vue-swipe-modal';
+import {
+  createDialogLifecycleCoordinator,
+  finishAnimations,
+  getActiveTargetAnimations,
+} from './lifecycle';
 
 type Locale = 'en' | 'ja';
 
@@ -58,17 +62,8 @@ function resolveLocale(el: HTMLElement): Locale {
   return 'en';
 }
 
-function finishDialogAnimations(dialogEl: HTMLDialogElement): void {
-  for (const anim of document.getAnimations()) {
-    const target = anim.effect instanceof KeyframeEffect ? anim.effect.target : null;
-    if (target === dialogEl) {
-      try {
-        anim.finish();
-      } catch {
-        anim.cancel();
-      }
-    }
-  }
+function getDocumentAnimations() {
+  return document.getAnimations();
 }
 
 const SwipeModalDemo = defineComponent({
@@ -86,6 +81,9 @@ const SwipeModalDemo = defineComponent({
     const triggerRef = ref<HTMLButtonElement | null>(null);
     const modalRef = ref<InstanceType<typeof SwipeModal> | null>(null);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let isOpening = false;
+    let isMounted = true;
+    const lifecycle = createDialogLifecycleCoordinator(getDocumentAnimations);
 
     const getDialogEl = (): HTMLDialogElement | null => {
       const el = modalRef.value?.$el;
@@ -110,11 +108,21 @@ const SwipeModalDemo = defineComponent({
       }
     };
 
-    const openSheet = (): void => {
+    const openSheet = async (): Promise<void> => {
+      if (isOpen.value || isOpening) {
+        return;
+      }
       const dialogEl = getDialogEl();
       if (dialogEl) {
-        // Complete any in-flight close animation before opening again.
-        finishDialogAnimations(dialogEl);
+        isOpening = true;
+        try {
+          await lifecycle.awaitReadyToOpen(dialogEl);
+        } finally {
+          isOpening = false;
+        }
+        if (!isMounted || isOpen.value) {
+          return;
+        }
       }
       isOpen.value = true;
     };
@@ -125,7 +133,7 @@ const SwipeModalDemo = defineComponent({
 
     const handleNativeClose = (): void => {
       requestAnimationFrame(() => {
-        if (!isOpen.value) {
+        if (!isOpen.value && !isOpening) {
           restoreTriggerFocus();
         }
       });
@@ -138,7 +146,7 @@ const SwipeModalDemo = defineComponent({
       requestAnimationFrame(() => {
         const dialogEl = getDialogEl();
         if (dialogEl) {
-          finishDialogAnimations(dialogEl);
+          finishAnimations(getActiveTargetAnimations(dialogEl, getDocumentAnimations));
         }
       });
     };
@@ -179,6 +187,7 @@ const SwipeModalDemo = defineComponent({
     });
 
     onBeforeUnmount(() => {
+      isMounted = false;
       attachedDialog?.removeEventListener('close', handleNativeClose);
       if (handleWrapper) {
         handleWrapper.removeEventListener('pointerup', handleHandleRelease);
@@ -193,15 +202,18 @@ const SwipeModalDemo = defineComponent({
 
     watch(
       isOpen,
-      async () => {
-        await nextTick();
-        if (!reducedMotion.matches) {
-          return;
+      (next, prev) => {
+        if (prev && !next) {
+          lifecycle.onBeforeCloseSync(getDialogEl());
         }
-        const dialogEl = getDialogEl();
-        if (dialogEl) {
-          finishDialogAnimations(dialogEl);
-        }
+      },
+      { flush: 'sync' }
+    );
+
+    watch(
+      isOpen,
+      (next) => {
+        lifecycle.onStateFlushed(getDialogEl(), next, reducedMotion.matches);
       },
       { flush: 'post' }
     );
