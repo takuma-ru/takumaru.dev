@@ -239,7 +239,7 @@ async function renderTopic(c: Context<{ Bindings: Env }>, locale: Locale) {
   return c.render(
     <>
       <div class="surface" aria-hidden="true" />
-      <main class="work-detail">
+      <main class="page-content work-detail">
         <nav class="work-detail-nav"><a href={bundle.homeNotesHref}>{bundle.notes.backToNotesLabel}</a></nav>
         <h1>{topic.label}</h1>
         <p>{topic.description}</p>

@@ -44,7 +44,7 @@ export function NoteDetailPage({
           <span role="status" />
         </span>
       </div>
-      <main class="work-detail">
+      <main class="page-content work-detail">
         <nav class="work-detail-nav">
           <a href={bundle.homeNotesHref}>{bundle.notes.backToNotesLabel}</a>
         </nav>

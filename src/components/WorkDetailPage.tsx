@@ -48,7 +48,7 @@ export function WorkDetailPage({
           <span role="status" />
         </span>
       </div>
-      <main class="work-detail">
+      <main class="page-content work-detail">
         <nav class="work-detail-nav">
           <a href={bundle.homeWorkHref}>{bundle.work.backToWorkLabel}</a>
         </nav>

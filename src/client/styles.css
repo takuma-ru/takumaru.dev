@@ -223,6 +223,10 @@ body {
   --art: url('data:image/webp;base64,UklGRpYBAABXRUJQVlA4IIoBAADwDACdASpIAIAAPrVSoUynNbGoJzOcorAWiUDfHPIgBQ/79aBU7Up+7OBZ390X4C1SzfsESlpWbpHZsDVc4YP6jXoJH7Hm/tvy5tgAIAOadxNceOHcyuyWxLmC7SB2EcWU9tqNTSSUeEx75uTPRYoAAP7ow/OMH7oWXOVbsf6L/3wnmLzvyQBz/DiP4jHNsr7VMZS/Q3re8Bxq/Iuh1rISUwAILucHRox04G/PtYDkO2vOE1mvAIADWMy93bYb/AKnPyqF5gBXwUkpyBsxQgjthi0Q1feZc/w3Jy86kB73h/CqBfd7NTK1iLdbrkBl2CIr5Q8cq6tEljDkjAT8yZxN374PijV4z7lSL7sYxC7kScLJSSq4neTU63XNgi5Zeeu3crzwf5MdymZvsLtKRghMy2GOg9bW/vU7l7EpMDWrjP/EPWyV+UQTCIV/zl0qLR3hplsZYme2n8/DB0vnJ/FaOkSooF5g6Y113JoAldjGpUUq07fD1+5W1qjdFh3r8iU8NCxPlTIAgAAA');
 }
 
+.page-content {
+  min-height: 100dvh;
+}
+
 .hero-space {
   height: calc(100svh - 2 * var(--rest-height));
 }
@@ -1096,10 +1100,6 @@ pre.shiki span[style*="--shiki-dark-font-weight"] {
 .work-detail {
   padding: var(--section-space) var(--gutter);
   max-width: calc(64ch + 2 * var(--gutter));
-}
-
-.work-detail:has(> article) {
-  min-height: 100dvh;
 }
 
 .work-detail-nav {

@@ -20,11 +20,13 @@ export function PortfolioPage({ selectedWorks, archiveWorks, notes, locale = 'en
 
   return (
     <>
-      <HeroBanner locale={locale} />
-      <WorkSection selectedWorks={selectedWorks} archiveWorks={archiveWorks} locale={locale} />
-      <NotesSection notes={notes} locale={locale} />
-      <AboutSection locale={locale} />
-      <SkillsSection locale={locale} />
+      <div class="page-content">
+        <HeroBanner locale={locale} />
+        <WorkSection selectedWorks={selectedWorks} archiveWorks={archiveWorks} locale={locale} />
+        <NotesSection notes={notes} locale={locale} />
+        <AboutSection locale={locale} />
+        <SkillsSection locale={locale} />
+      </div>
       <SiteFooter locale={locale} alternateHref={alternateHome} />
     </>
   );

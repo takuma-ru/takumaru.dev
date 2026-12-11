@@ -13,7 +13,7 @@ export function NotFoundPage({ message, locale = 'en' }: NotFoundPageProps) {
   return (
     <>
       <div class="surface" aria-hidden="true" />
-      <main class="work-detail">
+      <main class="page-content work-detail">
         <nav class="work-detail-nav">
           <a href={bundle.homePath}>{bundle.notFound.backToPortfolioLabel}</a>
         </nav>
