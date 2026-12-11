@@ -105,7 +105,16 @@ test('EN and JA vue-swipe-modal pages render demo assets, instructions, and Vue 
   assert.match(enHtml, /id="vue-swipe-modal-demo"[^>]*data-locale="en"/);
   assert.match(enHtml, /Open bottom sheet/);
   assert.match(enHtml, /@takuma-ru\/vue-swipe-modal/);
-  assert.match(enHtml, /&lt;SwipeModal v-model=&quot;isOpen&quot; snap-point=&quot;auto&quot;&gt;/);
+  assert.match(enHtml, /class="shiki[^"]*"[^>]*data-lang="vue"/);
+  const enExamplePre = enHtml.match(/<div class="work-demo-example">[\s\S]*?(<pre\b[\s\S]*?<\/pre>)/)?.[1] ?? '';
+  const enExampleText = enExamplePre
+    .replace(/<[^>]+>/g, '')
+    .replace(/&#x3C;|&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/gi, '&');
+  assert.ok(enExampleText.includes('<SwipeModal v-model="isOpen" snap-point="auto">'));
 
   const jaRes = await workerApp.fetch(new Request('https://takumaru.dev/ja/works/vue-swipe-modal'), env);
   assert.equal(jaRes.status, 200);

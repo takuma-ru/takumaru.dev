@@ -542,7 +542,7 @@ test('0007 SSR pages, work-to-note links, sitemap, and scripts/check-seo.mjs pas
       assert.ok(html.includes('https://github.com/takuma-ru/takumaru.dev/commit/f63833717a67c8fc5249fb769ed3231ea4a07a2c'));
       assert.ok(html.includes('https://github.com/takuma-ru/takumaru.dev/commit/fca55330b9c1a0639799c0b95d4a92bdfabbbf35'));
       assert.ok(html.includes('https://github.com/takuma-ru/takumaru.dev/commit/02ce0d96bb56d8565449fcc903974e44aeedc73a'));
-      assert.ok(html.includes('<pre><code>'));
+      assert.match(html, /<pre\b[^>]*><code>/);
       assert.ok(html.includes('viewport-fit=cover'));
       assert.ok(html.includes('canPairIncomingThumb'));
 

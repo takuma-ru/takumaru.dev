@@ -9,6 +9,7 @@ export interface WorkDetailPageProps {
   readonly locale?: Locale;
   readonly breadcrumbs: readonly BreadcrumbItem[];
   readonly alternateHref?: string | null;
+  readonly highlightedDemoHtml?: string;
 }
 
 export function WorkDetailPage({
@@ -16,6 +17,7 @@ export function WorkDetailPage({
   locale = 'en',
   breadcrumbs,
   alternateHref,
+  highlightedDemoHtml,
 }: WorkDetailPageProps) {
   const bundle = getLocaleBundle(locale);
   const selectedSlug = work.kind === 'selected' ? work.slug : undefined;
@@ -73,7 +75,9 @@ export function WorkDetailPage({
               <i aria-hidden="true" />
             </div>
           )}
-          {hasSwipeModalDemo ? <SwipeModalDemoSection locale={locale} /> : null}
+          {hasSwipeModalDemo ? (
+            <SwipeModalDemoSection locale={locale} highlightedExampleHtml={highlightedDemoHtml} />
+          ) : null}
           <div
             class="rich-html work-detail-body"
             dangerouslySetInnerHTML={{ __html: work.safeBodyHtml }}

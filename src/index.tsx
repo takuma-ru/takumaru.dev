@@ -5,6 +5,7 @@ import { Layout } from './components/Layout';
 import { NotFoundPage } from './components/NotFoundPage';
 import { NoteDetailPage } from './components/NoteDetailPage';
 import { PortfolioPage } from './components/PortfolioPage';
+import { getSwipeModalExampleCode } from './components/SwipeModalDemoSection';
 import { WorkDetailPage } from './components/WorkDetailPage';
 import {
   getLocaleBundle,
@@ -14,6 +15,7 @@ import {
 } from './data/portfolio';
 import { getNoteBySlug, getPortfolioContent, getWorkBySlug } from './lib/content';
 import { registerCrawlRoutes } from './lib/crawl';
+import { highlightCodeBlock, highlightRichHtmlCodeBlocks } from './lib/highlight';
 import type { SeoRenderProps } from './lib/seo';
 
 declare module 'hono' {
@@ -125,13 +127,18 @@ async function renderWorkDetail(
     { name: work.title, path: currentPath },
   ] as const;
   const hasSwipeModalDemo = work.slug === 'vue-swipe-modal';
+  const [highlightedBodyHtml, highlightedDemoHtml] = await Promise.all([
+    highlightRichHtmlCodeBlocks(work.safeBodyHtml),
+    hasSwipeModalDemo ? highlightCodeBlock(getSwipeModalExampleCode(locale), 'vue') : Promise.resolve(undefined),
+  ]);
 
   return c.render(
     <WorkDetailPage
-      work={work}
+      work={{ ...work, safeBodyHtml: highlightedBodyHtml }}
       locale={locale}
       breadcrumbs={breadcrumbs}
       alternateHref={alternateHref}
+      highlightedDemoHtml={highlightedDemoHtml}
     />,
     {
       lang: locale,
@@ -187,9 +194,11 @@ async function renderNoteDetail(
     { name: note.title, path: currentPath },
   ] as const;
 
+  const highlightedBodyHtml = await highlightRichHtmlCodeBlocks(note.safeBodyHtml);
+
   return c.render(
     <NoteDetailPage
-      note={note}
+      note={{ ...note, safeBodyHtml: highlightedBodyHtml }}
       locale={locale}
       breadcrumbs={breadcrumbs}
       alternateHref={alternateHref}

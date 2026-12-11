@@ -36,6 +36,12 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedAttributes: {
     a: ['href', 'title', 'target', 'rel'],
     img: ['src', 'alt', 'width', 'height', 'loading'],
+    code: ['class'],
+    pre: ['class', 'data-lang'],
+  },
+  allowedClasses: {
+    code: [/^language-[a-z0-9-]+$/i, /^lang-[a-z0-9-]+$/i],
+    pre: [/^language-[a-z0-9-]+$/i, /^lang-[a-z0-9-]+$/i],
   },
   allowedSchemes: ['http', 'https', 'mailto'],
   allowedSchemesByTag: {

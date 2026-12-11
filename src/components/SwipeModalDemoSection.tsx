@@ -78,9 +78,14 @@ const isOpen = ref(false);
 
 export interface SwipeModalDemoSectionProps {
   readonly locale: Locale;
+  readonly highlightedExampleHtml?: string;
 }
 
-export function SwipeModalDemoSection({ locale }: SwipeModalDemoSectionProps) {
+export function getSwipeModalExampleCode(locale: Locale): string {
+  return DEMO_SECTION_COPY[locale].exampleCode;
+}
+
+export function SwipeModalDemoSection({ locale, highlightedExampleHtml }: SwipeModalDemoSectionProps) {
   const copy = DEMO_SECTION_COPY[locale];
 
   return (
@@ -117,9 +122,13 @@ export function SwipeModalDemoSection({ locale }: SwipeModalDemoSectionProps) {
       </div>
       <div class="work-demo-example">
         <h3>{copy.exampleHeading}</h3>
-        <pre>
-          <code>{copy.exampleCode}</code>
-        </pre>
+        {highlightedExampleHtml ? (
+          <div dangerouslySetInnerHTML={{ __html: highlightedExampleHtml }} />
+        ) : (
+          <pre>
+            <code>{copy.exampleCode}</code>
+          </pre>
+        )}
       </div>
     </section>
   );
