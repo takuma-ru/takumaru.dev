@@ -409,15 +409,6 @@ html:has(.pinned) {
   }
 }
 
-@keyframes pan-art {
-  from {
-    transform: translate3d(-50%, 0, 0);
-  }
-  to {
-    transform: translate3d(-50%, min(0px, calc(100dvh - 100%)), 0);
-  }
-}
-
 @supports (animation-timeline: scroll(root)) and (animation-range: 1px 2px) {
   .pinned,
   .window,
@@ -437,26 +428,10 @@ html:has(.pinned) {
   .window {
     animation-name: hold-art;
   }
-  .surface,
   .texture {
-    animation: pan-art auto var(--md-easing-linear) both;
+    animation: align-window auto var(--md-easing-linear) both;
     animation-timeline: scroll(root);
-    animation-range: var(--rest-height) 100%;
-  }
-  body:not(:has(.pinned)) .surface {
-    animation-range: 0px 100%;
-  }
-  .texture {
-    animation-name: pan-art, align-window;
-    animation-range: var(--rest-height) 100%, 0px var(--rest-height);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .surface {
-      animation-name: none;
-    }
-    .texture {
-      animation-name: none, align-window;
-    }
+    animation-range: 0px var(--rest-height);
   }
 }
 

@@ -7,6 +7,7 @@ const workNav = document.querySelector('.work-nav');
 const topLink = document.querySelector('a[href="#top"]');
 const windows = [...document.querySelectorAll('.wordmark, h2, #about h3, #skills h3, .footer-opening, .detail-refresh-slot')];
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
+const forcedColors = matchMedia('(forced-colors:active)');
 
 // Share the decoded full-size artwork between the banner and all masked surfaces.
 async function finishArtTransition() {
@@ -101,24 +102,16 @@ let geometry;
 function measure() {
   document.documentElement.style.setProperty('--device-pixel', `${1 / devicePixelRatio}px`);
   const restHeight = header ? header.getBoundingClientRect().height : 0;
-  const artHeight = img?.offsetHeight || surface?.offsetHeight || 0;
-  const artWidth = img?.offsetWidth || surface?.offsetWidth || 0;
-  const containerWidth = frame ? frame.clientWidth : document.documentElement.clientWidth;
+  const art = surface?.getBoundingClientRect();
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+  const overscan = Math.max(0, (art?.height ?? 0) - innerHeight);
   geometry = {
     restHeight,
     collapsedHeight: collapsedBannerHeight(),
-    maxScroll: Math.max(0, document.documentElement.scrollHeight - innerHeight),
-    available: Math.max(0, artHeight - innerHeight),
-    originX: (containerWidth - artWidth) / 2,
-    headings: windows.map((element) => {
-      const rect = element.getBoundingClientRect();
-      return {
-        element,
-        left: rect.left,
-        top: rect.top + scrollY,
-        bottom: rect.bottom + scrollY,
-      };
-    }),
+    maxScroll,
+    // Limit travel on very short routes as well as on tall viewports.
+    artTravel: Math.min(96, 0.12 * innerHeight, 0.12 * maxScroll, overscan),
+    originX: art?.left ?? 0,
   };
   scheduleDraw();
 }
@@ -131,23 +124,25 @@ function scheduleDraw() {
 
 function draw() {
   pendingFrame = 0;
-  const { restHeight, collapsedHeight, maxScroll, available, originX, headings } = geometry;
+  const { restHeight, collapsedHeight, maxScroll, artTravel, originX } = geometry;
   const minimum = Math.min(collapsedHeight, restHeight);
   const pageY = Math.min(maxScroll, Math.max(0, scrollY));
   const fixed = pageY >= restHeight;
   const distance = Math.max(0, pageY - restHeight);
-  const travel = Math.max(1, maxScroll - restHeight);
-  const progress = reduced.matches ? 0 : Math.min(1, distance / travel);
+  const progress = maxScroll && !reduced.matches && !forcedColors.matches ? pageY / maxScroll : 0;
+  const originY = -artTravel * progress;
   const frameTop = fixed ? 0 : restHeight - pageY;
-  const originY = -available * progress;
+  // Read the current window positions together, including after deep links and layout shifts.
+  const rects = windows.map((element) => element.getBoundingClientRect());
+  if (surface) {
+    surface.style.transform = `translate3d(-50%, ${originY}px, 0)`;
+  }
+  if (img) {
+    // Native scroll timelines compensate for the window's approach to the top.
+    img.style.transform = `translate3d(-50%, ${nativeCollapse ? originY : originY - frameTop}px, 0)`;
+  }
   if (!nativeCollapse) {
     pin?.style.setProperty('--banner-top', `${frameTop}px`);
-    if (surface) {
-      surface.style.transform = `translate3d(-50%, ${originY}px, 0)`;
-    }
-    if (img) {
-      img.style.transform = `translate3d(-50%, ${originY - frameTop}px, 0)`;
-    }
     if (pin) {
       const trim = Math.min(restHeight - minimum, Math.max(0, distance - restHeight));
       pin.style.setProperty('--trim', `${trim}px`);
@@ -155,12 +150,12 @@ function draw() {
       pin.style.setProperty('--wordmark-delay', `${-wordmarkProgress}s`);
     }
   }
-  for (const { element, left, top, bottom } of headings) {
-    if (bottom < pageY || top > pageY + innerHeight) {
-      continue;
+  windows.forEach((element, index) => {
+    const { left, top, bottom } = rects[index];
+    if (bottom >= 0 && top <= innerHeight) {
+      element.style.backgroundPosition = `${originX - left}px ${originY - top}px`;
     }
-    element.style.backgroundPosition = `${originX - left}px ${originY + pageY - top}px`;
-  }
+  });
 }
 
 const detailSlot = document.querySelector('.detail-refresh-slot');
@@ -1366,4 +1361,6 @@ addEventListener('resize', measure);
 document.fonts.ready.then(measure);
 img?.addEventListener('load', measure);
 reduced.addEventListener('change', scheduleDraw);
+forcedColors.addEventListener('change', scheduleDraw);
+document.addEventListener('animationend', scheduleDraw);
 measure();
