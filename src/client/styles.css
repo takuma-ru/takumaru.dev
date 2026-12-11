@@ -610,11 +610,11 @@ h3 {
   background: color-mix(in srgb, var(--color-text-muted) 30%, transparent);
 }
 
-.work-range-art {
+.work-range::before {
+  content: "";
   position: absolute;
   inset: 0;
-  background: var(--color-accent) var(--art) no-repeat;
-  background-size: 100vmax auto;
+  background: var(--color-accent);
   clip-path: inset(0 var(--range-end) 0 var(--range-start) round 2px);
 }
 
@@ -1372,6 +1372,14 @@ pre.shiki span[style*="--shiki-dark-font-weight"] {
 }
 
 @media (forced-colors: active) {
+  .work-range {
+    forced-color-adjust: none;
+    background: Canvas;
+    box-shadow: inset 0 0 0 1px GrayText;
+  }
+  .work-range::before {
+    background: CanvasText;
+  }
   .breadcrumb li + li::before {
     border-color: GrayText;
     opacity: 1;

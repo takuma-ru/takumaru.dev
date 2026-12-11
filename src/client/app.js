@@ -5,7 +5,7 @@ const surface = document.querySelector('.surface');
 const header = document.querySelector('header');
 const workNav = document.querySelector('.work-nav');
 const topLink = document.querySelector('a[href="#top"]');
-const windows = [...document.querySelectorAll('.wordmark, h2, #about h3, #skills h3, .footer-opening, .detail-refresh-slot, .work-range-art')];
+const windows = [...document.querySelectorAll('.wordmark, h2, #about h3, #skills h3, .footer-opening, .detail-refresh-slot')];
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 
 // Share the decoded full-size artwork between the banner and all masked surfaces.
