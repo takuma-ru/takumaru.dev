@@ -271,6 +271,12 @@ body {
     animation: reveal-collapse-wordmark 1s linear var(--wordmark-delay, 0s) both paused;
   }
 
+  @media (forced-colors: none) {
+    .pinned::after {
+      filter: brightness(0) opacity(82%);
+    }
+  }
+
   @supports (animation-timeline: scroll(root)) and (animation-range: 1px 2px) {
     .pinned::after {
       animation: reveal-collapse-wordmark auto linear both;
