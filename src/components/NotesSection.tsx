@@ -5,7 +5,7 @@ export function TopicLinks({ topics, locale }: { topics: readonly TopicLink[]; l
   if (!topics.length) return null;
   return (
     <div class="note-topics" role="group" aria-label={locale === 'ja' ? 'トピック' : 'Topics'}>
-      {topics.map((topic) => <a rel="tag" href={topicPath(topic.slug, locale)}>{topic.label}</a>)}
+      {topics.map((topic) => <a rel="tag" href={topicPath(topic.slug, locale)}>#{topic.label}</a>)}
     </div>
   );
 }

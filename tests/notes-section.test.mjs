@@ -171,7 +171,10 @@ test('EN and JA NotesSection render date, linked title, and summary only while A
       const detailHtml = await detailRes.text();
       const tags = [...itemHtml.matchAll(/<a rel="tag" href="([^"]+)">([^<]+)<\/a>/g)];
       assert.ok(tags.length > 0);
-      for (const [anchor, topicHref] of tags) {
+      for (const [anchor, topicHref, text] of tags) {
+        const topicSlug = topicHref.split('/').at(-1);
+        const labels = db.prepare('SELECT label, label_ja FROM topics WHERE slug = ?').get(topicSlug);
+        assert.equal(text, '#' + (expectedLang === 'ja' ? labels.label_ja : labels.label));
         assert.ok(detailHtml.includes(anchor));
         assert.ok(topicHref.startsWith(expectedPrefix + 'topics/'));
         const page = await workerApp.fetch(new Request('https://takumaru.dev' + topicHref), env);

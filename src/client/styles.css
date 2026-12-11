@@ -947,7 +947,13 @@ footer {
 }
 
 .note-topics a {
-  color: inherit;
+  background: none;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.note-topics a:hover,
+.note-topics a:focus-visible {
   text-decoration: underline;
   text-underline-offset: .2em;
 }
