@@ -93,9 +93,16 @@ test('NotesSection cleanup removes unused CSS, locale copy, and reveal selector 
   assert.match(styles, /\.archive\[open\]\s+\.archive-meta/);
   assert.match(styles, /\.archive\s+summary\s*\{/);
   assert.match(styles, /\[data-note-title\]\s*\{\s*view-transition-class:\s*note-title;\s*\}/);
+  assert.match(
+    styles,
+    /\[data-note-date\]\s*\{[^}]*display:\s*inline-block;[^}]*view-transition-class:\s*note-date;/
+  );
   assert.match(styles, /::view-transition-group\(\.note-title\)/);
   assert.match(styles, /::view-transition-old\(\.note-title\)/);
   assert.match(styles, /::view-transition-new\(\.note-title\)/);
+  assert.match(styles, /::view-transition-group\(\.note-date\)/);
+  assert.match(styles, /::view-transition-old\(\.note-date\)/);
+  assert.match(styles, /::view-transition-new\(\.note-date\)/);
   assert.match(styles, /\.note-index h3\s*\{[^}]*width:\s*fit-content;/);
 
   const portfolio = readFileSync(resolve(rootDir, 'src/data/portfolio.ts'), 'utf8');
@@ -140,13 +147,15 @@ test('EN and JA NotesSection render date, linked title, and summary only while A
     for (const itemHtml of items) {
       assert.match(
         itemHtml,
-        /^<time datetime="[^"]+">[^<]+<\/time><h3 data-note-title="([^"]+)"><a class="work-link" href="([^"]+)">([^<]+)<\/a><\/h3><p class="note-summary">([^<]+)<\/p>$/,
+        /^<time datetime="[^"]+" data-note-date="([^"]+)">[^<]+<\/time><h3 data-note-title="([^"]+)"><a class="work-link" href="([^"]+)">([^<]+)<\/a><\/h3><p class="note-summary">([^<]+)<\/p>$/,
         `${homePath} note item should contain only date, linked title, and summary`
       );
+      const dataDateSlug = itemHtml.match(/<time[^>]+data-note-date="([^"]+)">/)?.[1] ?? '';
       const dataSlug = itemHtml.match(/<h3 data-note-title="([^"]+)">/)?.[1] ?? '';
       const href = itemHtml.match(/href="([^"]+)"/)?.[1] ?? '';
       assert.ok(href.startsWith(expectedPrefix), `${href} should start with ${expectedPrefix}`);
       const slug = href.slice(expectedPrefix.length);
+      assert.equal(dataDateSlug, slug);
       assert.equal(dataSlug, slug);
       renderedSlugs.push(slug);
 
@@ -161,6 +170,7 @@ test('EN and JA NotesSection render date, linked title, and summary only while A
       const detailHtml = await detailRes.text();
       assert.ok(detailHtml.includes(`<html lang="${expectedLang}"`));
       assert.ok(detailHtml.includes(`<h1 tabindex="-1" data-note-title="${slug}">`));
+      assert.match(detailHtml, new RegExp(`<time datetime="[^"]+" data-note-date="${slug}">[^<]+</time>`));
       assert.match(detailHtml, /<div class="rich-html work-detail-body">[\s\S]{80,}<\/div>/);
     }
 

@@ -532,8 +532,8 @@ function toWorkTransitionName(kind, slug) {
   return `work-${kind}-${escapeTransitionSlug(slug)}`;
 }
 
-function toNoteTransitionName(slug) {
-  return `note-title-${escapeTransitionSlug(slug)}`;
+function toNoteTransitionName(kind, slug) {
+  return `note-${kind}-${escapeTransitionSlug(slug)}`;
 }
 
 function isThumbReady(thumb) {
@@ -701,30 +701,64 @@ function assignWorkTransitionNames(slug, { thumb, title, meta }, { incoming = fa
   return { thumbNamed: thumbEligible, titleNamed: titleEligible, metaNamed: metaEligible };
 }
 
-function findHomeNoteTarget(slug) {
-  const escaped = CSS.escape(slug);
-  const candidates = document.querySelectorAll(`#notes [data-note-title="${escaped}"]`);
-  for (const titleEl of candidates) {
-    if (isElementInTransitionViewport(titleEl)) {
-      return titleEl;
-    }
+function getNoteTargets(container, slug) {
+  if (!container || !slug) {
+    return { title: null, date: null };
   }
-  return null;
+  const escaped = CSS.escape(slug);
+  return {
+    title: container.querySelector(`[data-note-title="${escaped}"]`),
+    date: container.querySelector(`[data-note-date="${escaped}"]`),
+  };
 }
 
-function assignNoteTransitionNames(slug, titleEl, { incoming = false } = {}) {
+function findHomeNoteTargets(slug) {
+  const escaped = CSS.escape(slug);
+  const items = document.querySelectorAll(
+    `#notes li:has([data-note-title="${escaped}"], [data-note-date="${escaped}"])`
+  );
+  for (const item of items) {
+    const targets = getNoteTargets(item, slug);
+    if (isElementInTransitionViewport(targets.title) || isElementInTransitionViewport(targets.date)) {
+      return { item, ...targets };
+    }
+  }
+  return { item: null, title: null, date: null };
+}
+
+function assignNoteTransitionNames(slug, { title, date }, { incoming = false } = {}) {
   clearTransitionNames();
-  if (!slug || !titleEl || titleEl.dataset.noteTitle !== slug || !titleEl.textContent?.trim()) {
-    return false;
+  if (!slug) {
+    return { titleNamed: false, dateNamed: false };
   }
-  if (!isElementInTransitionViewport(titleEl)) {
-    return false;
+  const titleEligible = Boolean(
+    title &&
+    title.dataset.noteTitle === slug &&
+    title.textContent?.trim() &&
+    isElementInTransitionViewport(title)
+  );
+  const dateEligible = Boolean(
+    date &&
+    date.dataset.noteDate === slug &&
+    date.textContent?.trim() &&
+    isElementInTransitionViewport(date)
+  );
+
+  for (const [kind, el] of [
+    ['title', titleEligible ? title : null],
+    ['date', dateEligible ? date : null],
+  ]) {
+    if (!el) {
+      continue;
+    }
+    activateTransitionTarget(el, toNoteTransitionName(kind, slug), { incoming });
   }
-  activateTransitionTarget(titleEl, toNoteTransitionName(slug), { incoming });
-  if (incoming) {
-    titleEl.closest('.work-detail-header')?.classList.add('is-vt-paired');
+
+  if (incoming && (titleEligible || dateEligible)) {
+    const detailHeader = title?.closest('.work-detail-header') ?? date?.closest('.work-detail-header');
+    detailHeader?.classList.add('is-vt-paired');
   }
-  return true;
+  return { titleNamed: titleEligible, dateNamed: dateEligible };
 }
 
 function readStorageState(key) {
@@ -867,9 +901,10 @@ function restoreHomeNoteTarget(fromSlug, navType) {
 
   const escaped = CSS.escape(fromSlug);
   const titleMatch = document.querySelector(`#notes [data-note-title="${escaped}"]`);
+  const dateMatch = document.querySelector(`#notes [data-note-date="${escaped}"]`);
   const notesPrefix = document.documentElement.lang === 'ja' ? '/ja/notes/' : '/notes/';
   const fallbackLink = document.querySelector(`#notes a[href="${notesPrefix}${encodeURIComponent(fromSlug)}"]`);
-  const noteLi = (titleMatch ?? fallbackLink)?.closest('li') ?? null;
+  const noteLi = (titleMatch ?? dateMatch ?? fallbackLink)?.closest('li') ?? null;
 
   if (matchedSaved && matchedSaved.scrollY > 0 && (navType === 'traverse' || location.hash === '#notes')) {
     if (navType !== 'traverse' || scrollY === 0) {
@@ -903,7 +938,9 @@ function restoreHomeNoteTarget(fromSlug, navType) {
   draw();
   return {
     title: titleMatch,
+    date: dateMatch,
     reverseTitleNamed: matchedSaved ? matchedSaved.reverseTitleNamed === true : false,
+    reverseDateNamed: matchedSaved ? matchedSaved.reverseDateNamed === true : false,
   };
 }
 
@@ -983,7 +1020,9 @@ function initWorkTransitions() {
     if (noteSlug) {
       const noteLi = link.closest('#notes li');
       const escaped = CSS.escape(noteSlug);
-      clickedNoteItem = noteLi?.querySelector(`[data-note-title="${escaped}"]`) ? noteLi : null;
+      clickedNoteItem = noteLi?.querySelector(`[data-note-title="${escaped}"], [data-note-date="${escaped}"]`)
+        ? noteLi
+        : null;
       return;
     }
     clickedNoteItem = null;
@@ -1048,17 +1087,19 @@ function initWorkTransitions() {
 
     const targetNoteSlug = parseNoteSlug(entryUrl);
     if (targetNoteSlug && isHomeUrl(location.href) && isSameLocale(location.href, entryUrl)) {
-      const escaped = CSS.escape(targetNoteSlug);
-      const candidateTitle = clickedNoteItem?.querySelector(`[data-note-title="${escaped}"]`) ?? null;
-      const chosenTitle =
-        candidateTitle && isElementInTransitionViewport(candidateTitle)
-          ? candidateTitle
-          : findHomeNoteTarget(targetNoteSlug);
-      const titleNamed = assignNoteTransitionNames(targetNoteSlug, chosenTitle);
+      const candidates = clickedNoteItem
+        ? getNoteTargets(clickedNoteItem, targetNoteSlug)
+        : findHomeNoteTargets(targetNoteSlug);
+      const chosenTargets =
+        isElementInTransitionViewport(candidates.title) || isElementInTransitionViewport(candidates.date)
+          ? candidates
+          : findHomeNoteTargets(targetNoteSlug);
+      const { titleNamed, dateNamed } = assignNoteTransitionNames(targetNoteSlug, chosenTargets);
       writeStorageState(NOTE_RETURN_STATE_KEY, {
         slug: targetNoteSlug,
         scrollY,
         titleNamed,
+        dateNamed,
       });
       clickedWorkCard = null;
       clickedNoteItem = null;
@@ -1097,14 +1138,15 @@ function initWorkTransitions() {
         clearStorageState(NOTE_RETURN_STATE_KEY);
         return;
       }
-      const detailTitle = document.querySelector(`[data-note-title="${CSS.escape(currentNoteSlug)}"]`);
-      const titleNamed = assignNoteTransitionNames(currentNoteSlug, detailTitle);
+      const detailTargets = getNoteTargets(document, currentNoteSlug);
+      const { titleNamed, dateNamed } = assignNoteTransitionNames(currentNoteSlug, detailTargets);
       const existing = readStorageState(NOTE_RETURN_STATE_KEY);
       writeStorageState(NOTE_RETURN_STATE_KEY, {
         slug: currentNoteSlug,
         scrollY: existing?.slug === currentNoteSlug ? existing.scrollY : 0,
         reverseSlug: currentNoteSlug,
         reverseTitleNamed: titleNamed,
+        reverseDateNamed: dateNamed,
       });
     }
   });
@@ -1142,9 +1184,15 @@ function initWorkTransitions() {
     } else if (currentNoteSlug && isHomeUrl(fromUrl) && isSameLocale(location.href, fromUrl)) {
       const saved = readStorageState(NOTE_RETURN_STATE_KEY);
       const matchedSaved = saved?.slug === currentNoteSlug ? saved : null;
-      if (matchedSaved?.titleNamed === true) {
-        const detailTitle = document.querySelector(`[data-note-title="${CSS.escape(currentNoteSlug)}"]`);
-        assignNoteTransitionNames(currentNoteSlug, detailTitle, { incoming: true });
+      if (matchedSaved && (matchedSaved.titleNamed === true || matchedSaved.dateNamed === true)) {
+        const detailTargets = getNoteTargets(document, currentNoteSlug);
+        if (matchedSaved.titleNamed !== true) {
+          detailTargets.title = null;
+        }
+        if (matchedSaved.dateNamed !== true) {
+          detailTargets.date = null;
+        }
+        assignNoteTransitionNames(currentNoteSlug, detailTargets, { incoming: true });
       }
     } else if (isHomeUrl(location.href)) {
       const fromWorkSlug = parseWorkSlug(fromUrl);
@@ -1158,10 +1206,18 @@ function initWorkTransitions() {
         isSameLocale(location.href, fromUrl)
       ) {
         clearReturnState();
-        const { title, reverseTitleNamed } = prepareHomeNoteReturn(fromNoteSlug, activation.navigationType);
-        if (reverseTitleNamed) {
-          assignNoteTransitionNames(fromNoteSlug, title, { incoming: true });
-        }
+        const { title, date, reverseTitleNamed, reverseDateNamed } = prepareHomeNoteReturn(
+          fromNoteSlug,
+          activation.navigationType
+        );
+        assignNoteTransitionNames(
+          fromNoteSlug,
+          {
+            title: reverseTitleNamed ? title : null,
+            date: reverseDateNamed ? date : null,
+          },
+          { incoming: true }
+        );
       } else {
         clearReturnState();
         clearStorageState(NOTE_RETURN_STATE_KEY);

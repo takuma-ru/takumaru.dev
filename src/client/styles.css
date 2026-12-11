@@ -13,7 +13,8 @@
   ::view-transition-group(.work-thumb),
   ::view-transition-group(.work-title),
   ::view-transition-group(.work-meta),
-  ::view-transition-group(.note-title) {
+  ::view-transition-group(.note-title),
+  ::view-transition-group(.note-date) {
     animation-duration: var(--md-sys-motion-duration-medium1);
     animation-timing-function: var(--md-easing-standard);
   }
@@ -24,7 +25,9 @@
   ::view-transition-old(.work-meta),
   ::view-transition-new(.work-meta),
   ::view-transition-old(.note-title),
-  ::view-transition-new(.note-title) {
+  ::view-transition-new(.note-title),
+  ::view-transition-old(.note-date),
+  ::view-transition-new(.note-date) {
     animation-duration: var(--md-sys-motion-duration-medium1);
     animation-timing-function: var(--md-easing-standard);
   }
@@ -630,6 +633,11 @@ h3 {
 
 [data-note-title] {
   view-transition-class: note-title;
+}
+
+[data-note-date] {
+  display: inline-block;
+  view-transition-class: note-date;
 }
 
 a.preview-box:focus-visible,

@@ -52,7 +52,10 @@ export function NoteDetailPage({
           <div class="work-detail-header">
             <h1 tabindex={-1} data-note-title={note.slug}>{note.title}</h1>
             <p class="work-detail-meta">
-              {bundle.notes.publishedLabel} <time datetime={note.dateTime}>{note.dateLabel}</time>
+              {bundle.notes.publishedLabel}{' '}
+              <time datetime={note.dateTime} data-note-date={note.dateLabel ? note.slug : undefined}>
+                {note.dateLabel}
+              </time>
             </p>
           </div>
           <div
