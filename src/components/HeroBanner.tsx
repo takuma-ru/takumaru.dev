@@ -6,7 +6,6 @@ export interface HeroBannerProps {
 
 export function HeroBanner({ locale = 'en' }: HeroBannerProps) {
   const bundle = getLocaleBundle(locale);
-  const alternateHome = getLocaleBundle(bundle.alternateLocale).homePath;
 
   return (
     <>
@@ -26,11 +25,6 @@ export function HeroBanner({ locale = 'en' }: HeroBannerProps) {
             />
           ))}
         </h1>
-        <nav class="locale-nav" aria-label={bundle.languageNavLabel}>
-          <a href={alternateHome} hreflang={bundle.alternateLocale} lang={bundle.alternateLocale}>
-            {bundle.alternateLanguageName}
-          </a>
-        </nav>
       </header>
 
       <div class="banner-slot">

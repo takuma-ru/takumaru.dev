@@ -200,8 +200,6 @@ header {
   height: var(--rest-height);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
   padding-inline: var(--gutter);
 }
 
