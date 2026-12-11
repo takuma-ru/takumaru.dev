@@ -12,7 +12,8 @@
   }
   ::view-transition-group(.work-thumb),
   ::view-transition-group(.work-title),
-  ::view-transition-group(.work-meta) {
+  ::view-transition-group(.work-meta),
+  ::view-transition-group(.note-title) {
     animation-duration: var(--md-sys-motion-duration-medium1);
     animation-timing-function: var(--md-easing-standard);
   }
@@ -21,7 +22,9 @@
   ::view-transition-old(.work-title),
   ::view-transition-new(.work-title),
   ::view-transition-old(.work-meta),
-  ::view-transition-new(.work-meta) {
+  ::view-transition-new(.work-meta),
+  ::view-transition-old(.note-title),
+  ::view-transition-new(.note-title) {
     animation-duration: var(--md-sys-motion-duration-medium1);
     animation-timing-function: var(--md-easing-standard);
   }
@@ -625,6 +628,10 @@ h3 {
   view-transition-class: work-meta;
 }
 
+[data-note-title] {
+  view-transition-class: note-title;
+}
+
 a.preview-box:focus-visible,
 a.archive-thumb:focus-visible {
   outline: 2px solid var(--color-accent);
@@ -917,6 +924,9 @@ footer {
 
 .note-index h3 {
   margin: 4px 0 8px;
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: break-word;
   font-size: 20px;
   line-height: 28px;
 }

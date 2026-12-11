@@ -18,7 +18,7 @@ export function NotesSection({ notes, locale = 'en' }: NotesSectionProps) {
           return (
             <li key={note.slug}>
               <time datetime={note.dateTime}>{note.dateLabel}</time>
-              <h3>
+              <h3 data-note-title={note.slug}>
                 <a class="work-link" href={noteHref}>
                   {note.title}
                 </a>
