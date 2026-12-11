@@ -132,7 +132,7 @@ test('Detail pages omit topbar locale-nav and orphan CSS while keeping back link
   assert.doesNotMatch(styles, /\.locale-nav\s*\{/);
   assert.doesNotMatch(styles, /\.detail-topbar\s*\{/);
   assert.match(styles, /\.work-detail-nav\s*\{[^}]*margin-bottom:\s*16px;/);
-  assert.match(styles, /\.breadcrumb\s*\{[^}]*margin:\s*40px 0 0;/);
+  assert.match(styles, /\.site-footer > \.breadcrumb\s*\{[^}]*grid-column:\s*1 \/ -1;/);
 
   const db = createDb();
   const env = { DB: wrapSqliteAsD1(db) };
@@ -164,12 +164,11 @@ test('Detail pages omit topbar locale-nav and orphan CSS while keeping back link
     assert.ok(html.includes(`aria-label="${expectedBreadcrumbLabel}"`));
     const breadcrumbMatches = [...html.matchAll(/<nav class="breadcrumb"/g)];
     assert.equal(breadcrumbMatches.length, 1, `${path} should have exactly one breadcrumb nav`);
-    assert.match(
-      html,
-      new RegExp(
-        `<main class="work-detail"><nav class="work-detail-nav"><a href="${expectedBackHref}">[\\s\\S]*?<article>[\\s\\S]*?</article><nav class="breadcrumb" aria-label="${expectedBreadcrumbLabel}">[\\s\\S]*?</nav></main><footer class="site-footer">`
+    assert.ok(
+      html.includes(
+        `</article></main><footer class="site-footer"><nav class="breadcrumb" aria-label="${expectedBreadcrumbLabel}">`
       ),
-      `${path} should place sole breadcrumb nav after article as last child of main before footer`
+      `${path} should render the breadcrumb as the first child of the site footer`
     );
     assert.ok(html.includes('"@type":"BreadcrumbList"'));
     assert.ok(html.includes(`rel="canonical" href="https://takumaru.dev${path}"`));

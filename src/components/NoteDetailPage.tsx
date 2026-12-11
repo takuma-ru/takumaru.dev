@@ -1,6 +1,6 @@
 import { getLocaleBundle, type Locale } from '../data/portfolio';
 import type { NoteItem } from '../lib/content';
-import { type BreadcrumbItem, Breadcrumbs } from './Breadcrumbs';
+import type { BreadcrumbItem } from './Breadcrumbs';
 import { SiteFooter } from './SiteFooter';
 
 export interface NoteDetailPageProps {
@@ -62,9 +62,8 @@ export function NoteDetailPage({
             dangerouslySetInnerHTML={{ __html: note.safeBodyHtml }}
           />
         </article>
-        <Breadcrumbs items={breadcrumbs} ariaLabel={bundle.breadcrumbAriaLabel} />
       </main>
-      <SiteFooter locale={locale} alternateHref={alternateHref} />
+      <SiteFooter breadcrumbs={breadcrumbs} locale={locale} alternateHref={alternateHref} />
     </>
   );
 }

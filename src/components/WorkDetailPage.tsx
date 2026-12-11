@@ -1,6 +1,6 @@
 import { getLocaleBundle, type Locale } from '../data/portfolio';
 import type { WorkItem } from '../lib/content';
-import { type BreadcrumbItem, Breadcrumbs } from './Breadcrumbs';
+import type { BreadcrumbItem } from './Breadcrumbs';
 import { SiteFooter } from './SiteFooter';
 import { SwipeModalDemoSection } from './SwipeModalDemoSection';
 
@@ -83,9 +83,8 @@ export function WorkDetailPage({
             dangerouslySetInnerHTML={{ __html: work.safeBodyHtml }}
           />
         </article>
-        <Breadcrumbs items={breadcrumbs} ariaLabel={bundle.breadcrumbAriaLabel} />
       </main>
-      <SiteFooter locale={locale} alternateHref={alternateHref} />
+      <SiteFooter breadcrumbs={breadcrumbs} locale={locale} alternateHref={alternateHref} />
     </>
   );
 }

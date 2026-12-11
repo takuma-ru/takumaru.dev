@@ -1,17 +1,20 @@
 import { getLocaleBundle, type Locale } from '../data/portfolio';
+import { Breadcrumbs, type BreadcrumbItem } from './Breadcrumbs';
 
 export interface SiteFooterProps {
+  readonly breadcrumbs?: readonly BreadcrumbItem[];
   readonly locale?: Locale;
   readonly alternateHref?: string | null;
 }
 
-export function SiteFooter({ locale = 'en', alternateHref }: SiteFooterProps) {
+export function SiteFooter({ locale = 'en', alternateHref, breadcrumbs = [] }: SiteFooterProps) {
   const bundle = getLocaleBundle(locale);
   const footer = bundle.footer;
 
   return (
     <>
       <footer class="site-footer">
+        <Breadcrumbs items={breadcrumbs} ariaLabel={bundle.breadcrumbAriaLabel} />
         <div>
           <h2>{footer.heading}</h2>
           <ul aria-label={footer.profilesAriaLabel}>

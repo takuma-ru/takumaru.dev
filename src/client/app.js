@@ -1258,7 +1258,7 @@ function initTextReveal() {
     '#skills .skills-item',
     '#skills .skills-note',
     '.site-footer h2',
-    '.site-footer li',
+    '.site-footer ul li',
     '.site-footer .footer-meta',
   ].join(', ');
 
