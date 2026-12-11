@@ -9,7 +9,7 @@ const demoDir = resolve(rootDir, 'src/demos/vue-swipe-modal');
 const outDir = resolve(rootDir, 'dist/assets');
 const demoOutDir = resolve(outDir, 'demos');
 
-const sharedRootAssets = ['background.webp', 'Allo-OFL.txt', 'Sono-OFL.txt'];
+const sharedRootAssets = ['background.webp', 'Allo-OFL.txt', 'Sono-OFL.txt', 'MPLUSRounded1c-OFL.txt'];
 
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });

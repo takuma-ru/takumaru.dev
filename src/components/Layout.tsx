@@ -267,6 +267,9 @@ export function Layout(props: LayoutProps) {
           <link rel="preload" as="image" href={safePreloadImage} fetchpriority="high" />
         ) : null}
         <link rel="stylesheet" href="/styles.css" />
+        {meta.lang === 'ja' ? (
+          <link rel="stylesheet" href="/fonts/mplus-rounded-1c.css" />
+        ) : null}
         {safeExtraStyles.map((href) => (
           <link key={href} rel="stylesheet" href={href} />
         ))}
@@ -281,6 +284,24 @@ export function Layout(props: LayoutProps) {
           href="/fonts/allo-latin.woff2"
           crossorigin="anonymous"
         />
+        {meta.lang === 'ja' ? (
+          <>
+            <link
+              rel="preload"
+              as="font"
+              type="font/woff2"
+              href="/fonts/mplus-rounded-1c-bold-kana.woff2"
+              crossorigin="anonymous"
+            />
+            <link
+              rel="preload"
+              as="font"
+              type="font/woff2"
+              href="/fonts/mplus-rounded-1c-bold-kanji-core.woff2"
+              crossorigin="anonymous"
+            />
+          </>
+        ) : null}
         {meta.jsonLdScript ? (
           <script
             type="application/ld+json"

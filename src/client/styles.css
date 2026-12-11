@@ -32,7 +32,7 @@
   src: url('/fonts/allo.woff2') format('woff2');
   font-weight: 100 900;
   font-display: optional;
-  unicode-range: U+0250-1FFF, U+2070-20AB, U+20AD-2121, U+2123-218F, U+2200-2211, U+2213-FEFE, U+FF00-10FFFF;
+  unicode-range: U+0250-1EFF, U+2070-20AB, U+20AD-2121, U+2123-218F, U+2200-2211, U+2213-27FF, U+E000-F8FF;
 }
 
 @font-face {
@@ -143,6 +143,15 @@ html {
   font-variation-settings: "ROND" 64;
   overflow-anchor: none;
   overscroll-behavior-y: none;
+}
+
+html:lang(ja) h1:not(.wordmark),
+html:lang(ja) h2,
+html:lang(ja) h3,
+html:lang(ja) h4,
+html:lang(ja) #about .about-lead {
+  font-family: Allo, 'M PLUS Rounded 1c', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+  font-synthesis-weight: none;
 }
 
 html:lang(ja) .editorial p,
