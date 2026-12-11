@@ -214,3 +214,20 @@ test('topic visibility follows editorial status and published translations', asy
   assert.ok(!sitemap.includes(path));
   assert.ok(!(await (await load('/')).text()).includes(path));
 });
+
+test('the outline uses actual body headings and gives duplicate labels distinct stable fragments', async () => {
+  const db = createDb();
+  const env = { DB: wrapSqliteAsD1(db) };
+  const slug = 'android-chrome-thumbnail-view-transitions';
+  const update = db.prepare('UPDATE notes SET body_html = ? WHERE slug = ?');
+  const load = async () => (await workerApp.fetch(new Request('https://takumaru.dev/notes/' + slug), env)).text();
+  const body = '<h2>API &amp; <em>設定</em></h2><pre><code>&lt;h2&gt;Example&lt;/h2&gt;</code></pre>';
+  update.run(body, slug);
+  assert.doesNotMatch(await load(), /note-outline|id="section-/);
+  update.run(body + '<h3>API &amp; 設定</h3>', slug);
+  const html = await load();
+  for (const id of ['section-api-設定', 'section-api-設定-2']) {
+    assert.ok(html.includes('href="#' + id + '"'));
+    assert.ok(html.includes('id="' + id + '" tabindex="-1"'));
+  }
+});

@@ -1,0 +1,42 @@
+.note-outline {
+  margin-top: 2rem;
+  border-inline-start: 2px solid var(--color-card-icon);
+  padding-inline-start: 1rem;
+  font-size: .9375rem;
+  line-height: 1.4;
+}
+.note-outline summary { cursor: pointer; font-weight: 700; }
+.note-outline ol { list-style: none; padding: 0; margin: .5rem 0 0; }
+.note-outline a {
+  display: block;
+  padding-block: .375rem;
+  overflow-wrap: anywhere;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+.note-outline a:is(:hover, :focus-visible, [aria-current]) {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.note-with-outline .work-detail-body [id] { scroll-margin-block-start: 1.5rem; }
+
+@media (min-width: 64rem) {
+  .note-with-outline { max-width: calc(64ch + 18rem + 3 * var(--gutter)); }
+  .note-with-outline article {
+    display: grid;
+    grid-template-columns: minmax(0, 64ch) minmax(0, 18rem);
+    column-gap: var(--gutter);
+  }
+  .note-with-outline .work-detail-header { grid-column: 1; }
+  .note-with-outline .work-detail-body { grid-area: 2 / 1; min-width: 0; }
+  .note-outline {
+    grid-area: 2 / 2;
+    align-self: start;
+    position: sticky;
+    top: 1.5rem;
+    max-height: calc(100dvh - 3rem);
+    overflow-y: auto;
+    margin-top: 40px;
+  }
+}

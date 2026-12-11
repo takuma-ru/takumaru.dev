@@ -5,6 +5,7 @@ import type { PropsWithChildren } from 'hono/jsx';
 import { jsxRenderer } from 'hono/jsx-renderer';
 import { Layout } from './components/Layout';
 import { NotFoundPage } from './components/NotFoundPage';
+import { noteOutline } from './lib/note-outline';
 import { NoteDetailPage } from './components/NoteDetailPage';
 import { PortfolioPage } from './components/PortfolioPage';
 import { getSwipeModalExampleCode } from './components/SwipeModalDemoSection';
@@ -197,11 +198,13 @@ async function renderNoteDetail(
     { name: note.title, path: currentPath },
   ] as const;
 
-  const highlightedBodyHtml = await highlightRichHtmlCodeBlocks(note.safeBodyHtml);
+  const outline = noteOutline(note.safeBodyHtml);
+  const highlightedBodyHtml = await highlightRichHtmlCodeBlocks(outline.body);
 
   return c.render(
     <NoteDetailPage
       note={{ ...note, safeBodyHtml: highlightedBodyHtml }}
+      sections={outline.sections}
       locale={locale}
       breadcrumbs={breadcrumbs}
       alternateHref={alternateHref}
@@ -213,6 +216,8 @@ async function renderNoteDetail(
       canonicalPath: currentPath,
       alternates: buildAlternates(note.hasEn, note.hasJa, enPath, jaPath),
       pageType: 'note',
+      extraStyles: outline.sections.length ? ['/note-outline.css'] : undefined,
+      extraScripts: outline.sections.length ? ['/note-outline.js'] : undefined,
       breadcrumbs,
       imagePath: '/background.webp',
       publishedTime: note.dateTime,

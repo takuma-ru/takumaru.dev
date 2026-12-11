@@ -5,6 +5,7 @@ import type { BreadcrumbItem } from './Breadcrumbs';
 import { SiteFooter } from './SiteFooter';
 
 export interface NoteDetailPageProps {
+  readonly sections: readonly { id: string; label: string }[];
   readonly note: NoteItem;
   readonly locale?: Locale;
   readonly breadcrumbs: readonly BreadcrumbItem[];
@@ -13,12 +14,14 @@ export interface NoteDetailPageProps {
 
 export function NoteDetailPage({
   note,
+  sections,
   locale = 'en',
   breadcrumbs,
   alternateHref,
 }: NoteDetailPageProps) {
   const bundle = getLocaleBundle(locale);
 
+  const outlineLabel = locale === 'ja' ? '目次' : 'On this page';
   return (
     <>
       <div class="surface" aria-hidden="true" />
@@ -44,7 +47,7 @@ export function NoteDetailPage({
           <span role="status" />
         </span>
       </div>
-      <main class="page-content work-detail">
+      <main class={sections.length ? "page-content work-detail note-with-outline" : "page-content work-detail"}>
         <nav class="work-detail-nav">
           <a href={bundle.homeNotesHref}>{bundle.notes.backToNotesLabel}</a>
         </nav>
@@ -59,6 +62,16 @@ export function NoteDetailPage({
             </p>
             <TopicLinks topics={note.topics} locale={locale} />
           </div>
+          {sections.length > 0 && (
+            <nav class="note-outline" aria-label={outlineLabel}>
+              <details>
+                <summary>{outlineLabel}</summary>
+                <ol>
+                  {sections.map(({ id, label }) => <li key={id}><a href={'#' + id}>{label}</a></li>)}
+                </ol>
+              </details>
+            </nav>
+          )}
           <div
             class="rich-html work-detail-body"
             dangerouslySetInnerHTML={{ __html: note.safeBodyHtml }}
