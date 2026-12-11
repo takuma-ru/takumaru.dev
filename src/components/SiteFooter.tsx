@@ -1,3 +1,4 @@
+import { linkAttributes } from '../lib/links';
 import { getLocaleBundle, type Locale } from '../data/portfolio';
 import { Breadcrumbs, type BreadcrumbItem } from './Breadcrumbs';
 
@@ -20,7 +21,7 @@ export function SiteFooter({ locale = 'en', alternateHref, breadcrumbs = [] }: S
           <ul aria-label={footer.profilesAriaLabel}>
             {footer.profiles.map((profile) => (
               <li key={profile.href}>
-                <a class="work-link" href={profile.href} rel="me noopener noreferrer">
+                <a class="work-link" {...linkAttributes(profile.href, 'me noopener noreferrer')}>
                   {profile.label}
                 </a>
               </li>

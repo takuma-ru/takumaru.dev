@@ -62,6 +62,22 @@ after(() => {
   }
 });
 
+test('rich links derive their target from the destination and retain safe rel tokens', () => {
+  for (const href of ['http://example.net/path', 'https://docs.takumaru.dev/', '//example.net/path']) {
+    const html = htmlMod.sanitizeRichHtml(`<a href="${href}" target="named" rel="ugc OpEnEr NOOPENER">Link</a>`);
+    assert.ok(html.includes(`href="${new URL(href, 'https://takumaru.dev').href}"`));
+    assert.match(html, /target="_blank"/);
+    assert.match(html, /rel="ugc NOOPENER noreferrer"/);
+  }
+  for (const href of ['/works/item', '../notes', '#top', 'mailto:me@example.net', '//takumaru.dev/ja', 'https://TAKUMARU.dev/ja']) {
+    const html = htmlMod.sanitizeRichHtml(`<a href="${href}" target="_blank" rel="tag">Link</a>`);
+    assert.match(html, /href="/);
+    assert.match(html, /rel="tag"/);
+    assert.doesNotMatch(html, /target=/);
+  }
+  assert.equal(htmlMod.sanitizeRichHtml('<a href="javascript:alert(1)" target="_blank">Link</a>'), '<a>Link</a>');
+});
+
 test('precomputed Shiki outputs stay synchronized with live Shiki JS engine rendering', async () => {
   const entries = Object.entries(precomputedMod.PRECOMPUTED_HIGHLIGHTS);
   assert.equal(entries.length, 6);

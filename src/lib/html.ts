@@ -1,4 +1,5 @@
 import sanitizeHtml from 'sanitize-html';
+import { linkAttributes } from './links';
 
 const ALLOWED_TAGS = [
   'p',
@@ -53,18 +54,9 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   nonTextTags: ['style', 'script', 'textarea', 'option', 'noscript', 'svg', 'math'],
   transformTags: {
     a: (_tagName, attribs) => {
-      const nextAttribs: Record<string, string> = {};
-      if (attribs.href) {
-        nextAttribs.href = attribs.href;
-      }
+      const nextAttribs = attribs.href ? linkAttributes(attribs.href, attribs.rel) : {};
       if (attribs.title) {
         nextAttribs.title = attribs.title;
-      }
-      if (nextAttribs.href && attribs.target === '_blank') {
-        nextAttribs.target = '_blank';
-        nextAttribs.rel = 'noopener noreferrer';
-      } else if (nextAttribs.href && /^https?:\/\//i.test(nextAttribs.href)) {
-        nextAttribs.rel = 'noopener noreferrer';
       }
       return { tagName: 'a', attribs: nextAttribs };
     },

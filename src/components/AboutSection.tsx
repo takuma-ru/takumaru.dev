@@ -1,3 +1,4 @@
+import { linkAttributes } from '../lib/links';
 import { getLocaleBundle, type Locale } from '../data/portfolio';
 
 export interface AboutSectionProps {
@@ -59,7 +60,7 @@ export function AboutSection({ locale = 'en' }: AboutSectionProps) {
             <h3 id="independent-work-heading">{about.independentHeading}</h3>
             <p>
               {about.interfaceLead}
-              <a class="work-link" href={swipeModal.href}>
+              <a class="work-link" {...linkAttributes(swipeModal.href)}>
                 {swipeModal.label}
               </a>
               {about.interfaceDetail}
@@ -68,22 +69,22 @@ export function AboutSection({ locale = 'en' }: AboutSectionProps) {
             </p>
             <p>
               {about.toolingLead}
-              <a class="work-link" href={autoStory.href}>
+              <a class="work-link" {...linkAttributes(autoStory.href)}>
                 {autoStory.label}
               </a>
               {about.toolingMiddle}
-              <a class="work-link" href={rlseTs.href}>
+              <a class="work-link" {...linkAttributes(rlseTs.href)}>
                 {rlseTs.label}
               </a>
               {about.toolingEnd}
             </p>
             <p>
               {about.writingLead}
-              <a class="work-link" href={apgArticle.href} rel="noopener noreferrer">
+              <a class="work-link" {...linkAttributes(apgArticle.href, 'noopener noreferrer')}>
                 {apgArticle.label}
               </a>
               {about.writingMiddle}
-              <a class="work-link" href={animArticle.href} rel="noopener noreferrer">
+              <a class="work-link" {...linkAttributes(animArticle.href, 'noopener noreferrer')}>
                 {animArticle.label}
               </a>
               {about.writingEnd}
