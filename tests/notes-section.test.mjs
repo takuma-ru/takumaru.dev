@@ -226,6 +226,10 @@ test('the outline uses actual body headings and gives duplicate labels distinct 
   assert.doesNotMatch(await load(), /note-outline|id="section-/);
   update.run(body + '<h3>API &amp; 設定</h3>', slug);
   const html = await load();
+  const outline = html.match(/<nav class="note-outline"[\s\S]*?<\/nav>/)?.[0] ?? '';
+  assert.match(outline, /aria-labelledby="note-outline-label"/);
+  assert.match(outline, /<ol role="list">/);
+  assert.doesNotMatch(outline, /<details|<summary/);
   for (const id of ['section-api-設定', 'section-api-設定-2']) {
     assert.ok(html.includes('href="#' + id + '"'));
     assert.ok(html.includes('id="' + id + '" tabindex="-1"'));

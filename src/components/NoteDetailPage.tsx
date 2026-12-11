@@ -63,13 +63,11 @@ export function NoteDetailPage({
             <TopicLinks topics={note.topics} locale={locale} />
           </div>
           {sections.length > 0 && (
-            <nav class="note-outline" aria-label={outlineLabel}>
-              <details>
-                <summary>{outlineLabel}</summary>
-                <ol>
-                  {sections.map(({ id, label }) => <li key={id}><a href={'#' + id}>{label}</a></li>)}
-                </ol>
-              </details>
+            <nav class="note-outline" aria-labelledby="note-outline-label">
+              <p id="note-outline-label"><strong>{outlineLabel}</strong></p>
+              <ol role="list">
+                {sections.map(({ id, label }) => <li key={id}><a href={'#' + id}>{label}</a></li>)}
+              </ol>
             </nav>
           )}
           <div

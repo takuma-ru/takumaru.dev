@@ -1,23 +1,25 @@
 .note-outline {
   margin-top: 2rem;
-  border-inline-start: 2px solid var(--color-card-icon);
-  padding-inline-start: 1rem;
   font-size: .9375rem;
   line-height: 1.4;
 }
-.note-outline summary { cursor: pointer; font-weight: 700; }
-.note-outline ol { list-style: none; padding: 0; margin: .5rem 0 0; }
+.note-outline ol {
+  display: grid;
+  gap: .5rem;
+  list-style: none;
+  padding: 0;
+  margin: .5rem 0 0;
+}
+.note-outline li { line-height: 1.75; }
 .note-outline a {
-  display: block;
-  padding-block: .375rem;
+  display: inline;
+  box-decoration-break: clone;
   overflow-wrap: anywhere;
   color: var(--color-text-muted);
-  text-decoration: none;
 }
-.note-outline a:is(:hover, :focus-visible, [aria-current]) {
+.note-outline a[aria-current] {
   color: var(--color-text);
-  text-decoration: underline;
-  text-underline-offset: .2em;
+  font-weight: 700;
 }
 .note-with-outline .work-detail-body [id] { scroll-margin-block-start: 1.5rem; }
 

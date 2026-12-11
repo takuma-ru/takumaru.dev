@@ -1,18 +1,7 @@
 const outline = document.querySelector('.note-outline');
 if (outline) {
-  const disclosure = outline.querySelector('details');
-  const wide = matchMedia('(min-width: 64rem)');
-  const setLayout = () => { disclosure.open = wide.matches; };
-  setLayout();
-  wide.addEventListener('change', setLayout);
-
   const links = [...outline.querySelectorAll('a')];
   const headings = links.map(link => document.getElementById(link.getAttribute('href').slice(1)));
-  outline.addEventListener('click', event => {
-    if (!wide.matches && event.target.closest('a') && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-      disclosure.open = false;
-    }
-  });
   let current;
   function mark(link) {
     if (current === link) return;
