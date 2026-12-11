@@ -118,7 +118,7 @@ img::selection {
 }
 
 :root {
-  --collapse-wordmark-width: clamp(128px, 15vw, 160px);
+  --collapse-wordmark-width: clamp(115.2px, 13.5vw, 144px);
   --collapse-wordmark-padding: 8px;
   --collapsed-banner-height: calc(var(--collapse-wordmark-width) * 116 / 744 + 2 * var(--collapse-wordmark-padding));
   --rest-height: calc(100dvh / 3);
