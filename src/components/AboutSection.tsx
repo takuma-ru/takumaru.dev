@@ -4,6 +4,21 @@ export interface AboutSectionProps {
   readonly locale?: Locale;
 }
 
+function renderIntroWithHandle(intro: string) {
+  const handle = 'takuma-ru';
+  const index = intro.indexOf(handle);
+  if (index === -1) {
+    return intro;
+  }
+  return (
+    <>
+      {intro.slice(0, index)}
+      <span class="nowrap">{handle}</span>
+      {intro.slice(index + handle.length)}
+    </>
+  );
+}
+
 export function AboutSection({ locale = 'en' }: AboutSectionProps) {
   const about = getLocaleBundle(locale).about;
   const [swipeModal, autoStory, rlseTs] = about.bioProjects;
@@ -13,7 +28,7 @@ export function AboutSection({ locale = 'en' }: AboutSectionProps) {
     <section id="about" aria-labelledby="about-heading">
       <h2 id="about-heading">{about.heading}</h2>
       <div class="about-content">
-        <p class="about-lead">{about.intro}</p>
+        <p class="about-lead">{renderIntroWithHandle(about.intro)}</p>
         <div class="about-body">
           <section
             class="about-subsection"

@@ -152,6 +152,22 @@ html:lang(ja) h4,
 html:lang(ja) #about .about-lead {
   font-family: Allo, 'M PLUS Rounded 1c', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
   font-synthesis-weight: none;
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+html:lang(ja) .note-summary,
+html:lang(ja) .work-demo-intro,
+html:lang(ja) .work-detail-meta,
+html:lang(ja) summary {
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.nowrap {
+  white-space: nowrap;
 }
 
 html:lang(ja) .editorial p,
