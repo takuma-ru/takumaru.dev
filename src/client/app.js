@@ -225,8 +225,11 @@ function movePull(event) {
   }
   refreshLabel.classList.toggle('visible', dy >= 8);
   refreshLabel.classList.toggle('ready', armed);
-  const idleLabel = detailSlot ? 'Pull to refresh' : 'Pull down';
-  const label = armed ? 'Release to refresh' : idleLabel;
+  const isJa = document.documentElement.lang === 'ja';
+  const idleLabel = detailSlot
+    ? (isJa ? '引いて更新' : 'Pull to refresh')
+    : (isJa ? '下に引く' : 'Pull down');
+  const label = armed ? (isJa ? '離して更新' : 'Release to refresh') : idleLabel;
   if (refreshText.textContent !== label) {
     refreshText.textContent = label;
   }
@@ -470,11 +473,32 @@ function parseWorkSlug(urlString) {
     if (url.origin !== location.origin) {
       return null;
     }
-    const match = /^\/works\/([^/]+)$/.exec(url.pathname);
+    const match = /^\/(?:ja\/)?works\/([^/]+)$/.exec(url.pathname);
     return match ? decodeURIComponent(match[1]) : null;
   } catch {
     return null;
   }
+}
+
+function getUrlLocale(urlString) {
+  if (!urlString) {
+    return null;
+  }
+  try {
+    const url = new URL(urlString, location.href);
+    if (url.origin !== location.origin) {
+      return null;
+    }
+    return url.pathname === '/ja' || url.pathname.startsWith('/ja/') ? 'ja' : 'en';
+  } catch {
+    return null;
+  }
+}
+
+function isSameLocale(urlA, urlB) {
+  const localeA = getUrlLocale(urlA);
+  const localeB = getUrlLocale(urlB);
+  return Boolean(localeA && localeB && localeA === localeB);
 }
 
 function isHomeUrl(urlString) {
@@ -483,7 +507,7 @@ function isHomeUrl(urlString) {
   }
   try {
     const url = new URL(urlString, location.href);
-    return url.origin === location.origin && url.pathname === '/';
+    return url.origin === location.origin && (url.pathname === '/' || url.pathname === '/ja');
   } catch {
     return false;
   }
@@ -693,7 +717,8 @@ function restoreHomeWorkTarget(fromSlug, navType) {
   const thumbMatch = document.querySelector(`[data-work-thumb="${escaped}"]`);
   const titleMatch = document.querySelector(`[data-work-title="${escaped}"]`);
   const metaMatch = document.querySelector(`[data-work-meta="${escaped}"]`);
-  const fallbackLink = document.querySelector(`#work a[href="/works/${encodeURIComponent(fromSlug)}"]`);
+  const worksPrefix = document.documentElement.lang === 'ja' ? '/ja/works/' : '/works/';
+  const fallbackLink = document.querySelector(`#work a[href="${worksPrefix}${encodeURIComponent(fromSlug)}"]`);
   const match = thumbMatch ?? titleMatch ?? fallbackLink;
   const cardLi = match?.closest('li') ?? null;
 
@@ -786,7 +811,7 @@ function initWorkTransitions() {
     const initialFromUrl =
       initialActivation?.from?.url || (location.hash === '#work' ? document.referrer : '');
     const initialFromSlug = parseWorkSlug(initialFromUrl);
-    if (isValidWorkReturn(initialFromSlug, initialNavType)) {
+    if (isValidWorkReturn(initialFromSlug, initialNavType) && isSameLocale(location.href, initialFromUrl)) {
       const targets = prepareHomeReturn(initialFromSlug, initialNavType);
       releaseVtGateAfterThumb(targets.thumb);
     } else {
@@ -796,7 +821,7 @@ function initWorkTransitions() {
   } else {
     const initialSlug = parseWorkSlug(location.href);
     const initialFromUrl = initialActivation?.from?.url || document.referrer;
-    if (initialSlug && initialNavType !== 'reload' && isHomeUrl(initialFromUrl)) {
+    if (initialSlug && initialNavType !== 'reload' && isHomeUrl(initialFromUrl) && isSameLocale(location.href, initialFromUrl)) {
       releaseVtGateAfterThumb(document.querySelector('[data-work-thumb]'));
     } else {
       releaseVtGate();
@@ -850,7 +875,7 @@ function initWorkTransitions() {
     }
 
     const targetSlug = parseWorkSlug(entryUrl);
-    if (targetSlug) {
+    if (targetSlug && isSameLocale(location.href, entryUrl)) {
       const candidates = clickedWorkCard
         ? getCardTargets(clickedWorkCard, targetSlug)
         : findHomeTargetsForSlug(targetSlug);
@@ -876,7 +901,7 @@ function initWorkTransitions() {
 
     clickedWorkCard = null;
     const currentSlug = parseWorkSlug(location.href);
-    if (currentSlug && isHomeUrl(entryUrl)) {
+    if (currentSlug && isHomeUrl(entryUrl) && isSameLocale(location.href, entryUrl)) {
       const parsedEntry = new URL(entryUrl, location.href);
       if (parsedEntry.hash !== '#work' && navType !== 'traverse') {
         clearReturnState();
@@ -910,7 +935,7 @@ function initWorkTransitions() {
     const fromUrl = activation.from?.url;
     const currentSlug = parseWorkSlug(location.href);
 
-    if (currentSlug && isHomeUrl(fromUrl)) {
+    if (currentSlug && isHomeUrl(fromUrl) && isSameLocale(location.href, fromUrl)) {
       const saved = readReturnState();
       const matchedSaved = saved?.slug === currentSlug ? saved : null;
       if (!matchedSaved || matchedSaved.fromCard !== false) {
@@ -928,7 +953,7 @@ function initWorkTransitions() {
       }
     } else if (isHomeUrl(location.href)) {
       const fromSlug = parseWorkSlug(fromUrl);
-      if (isValidWorkReturn(fromSlug, activation.navigationType)) {
+      if (isValidWorkReturn(fromSlug, activation.navigationType) && isSameLocale(location.href, fromUrl)) {
         const targets = prepareHomeReturn(fromSlug, activation.navigationType);
         assignWorkTransitionNames(fromSlug, targets, { incoming: true });
       } else {
@@ -960,6 +985,8 @@ function initTextReveal() {
     '.work-list h3',
     '.work-list p',
     '.note-index time',
+    '.note-index h3',
+    '.note-index .note-summary',
     '.note-index summary',
     '#about .about-lead',
     '#about .about-body h3',

@@ -1,10 +1,14 @@
+export type Locale = 'en' | 'ja';
+
+export const PUBLIC_ORIGIN = 'https://takumaru.dev';
+export const SITE_BRAND = 'takuma-ru';
+export const SITE_TITLE = 'takuma-ru — Portfolio';
+
 export interface WordmarkGlyph {
   readonly letter: string;
   readonly delay: string;
   readonly uri: string;
 }
-
-export const SITE_TITLE = 'takuma-ru — Portfolio';
 
 export const ART_PREVIEW_DATA_URI =
   'data:image/webp;base64,UklGRpYBAABXRUJQVlA4IIoBAADwDACdASpIAIAAPrVSoUynNbGoJzOcorAWiUDfHPIgBQ/79aBU7Up+7OBZ390X4C1SzfsESlpWbpHZsDVc4YP6jXoJH7Hm/tvy5tgAIAOadxNceOHcyuyWxLmC7SB2EcWU9tqNTSSUeEx75uTPRYoAAP7ow/OMH7oWXOVbsf6L/3wnmLzvyQBz/DiP4jHNsr7VMZS/Q3re8Bxq/Iuh1rISUwAILucHRox04G/PtYDkO2vOE1mvAIADWMy93bYb/AKnPyqF5gBXwUkpyBsxQgjthi0Q1feZc/w3Jy86kB73h/CqBfd7NTK1iLdbrkBl2CIr5Q8cq6tEljDkjAT8yZxN374PijV4z7lSL7sYxC7kScLJSSq4neTU63XNgi5Zeeu3crzwf5MdymZvsLtKRghMy2GOg9bW/vU7l7EpMDWrjP/EPWyV+UQTCIV/zl0qLR3hplsZYme2n8/DB0vnJ/FaOkSooF5g6Y113JoAldjGpUUq07fD1+5W1qjdFh3r8iU8NCxPlTIAgAAA';
@@ -83,17 +87,142 @@ export interface SkillGroup {
   readonly items: readonly SkillItem[];
 }
 
-export const ABOUT_COPY = {
+export interface ThemeOption {
+  readonly value: 'system' | 'light' | 'dark';
+  readonly label: string;
+}
+
+export interface AboutCopy {
+  readonly heading: string;
+  readonly intro: string;
+  readonly summaryHeading: string;
+  readonly summaryParagraphs: readonly string[];
+  readonly experienceHeading: string;
+  readonly experienceRole: string;
+  readonly experiencePeriod: string;
+  readonly experiencePeriodIso: string;
+  readonly experienceParagraph: string;
+  readonly independentHeading: string;
+  readonly interfaceLead: string;
+  readonly interfaceDetail: string;
+  readonly interfaceEnd: string;
+  readonly toolingLead: string;
+  readonly toolingMiddle: string;
+  readonly toolingEnd: string;
+  readonly bioProjects: readonly ProjectLink[];
+  readonly writingLead: string;
+  readonly writingMiddle: string;
+  readonly writingEnd: string;
+  readonly writingLinks: readonly WritingLink[];
+}
+
+export interface SkillsCopy {
+  readonly heading: string;
+  readonly groups: readonly SkillGroup[];
+  readonly asOfPrefix: string;
+  readonly asOfDateTime: string;
+  readonly asOfDateLabel: string;
+  readonly asOfSuffix: string;
+}
+
+export interface FooterCopy {
+  readonly heading: string;
+  readonly profilesAriaLabel: string;
+  readonly profiles: readonly ProfileLink[];
+  readonly themeGroupLabel: string;
+  readonly themeOptions: readonly ThemeOption[];
+  readonly languageLabel: string;
+  readonly backToTopLabel: string;
+}
+
+export interface LocaleBundle {
+  readonly locale: Locale;
+  readonly siteTitle: string;
+  readonly homePath: string;
+  readonly homeWorkHref: string;
+  readonly homeNotesHref: string;
+  readonly worksBasePath: string;
+  readonly notesBasePath: string;
+  readonly homeMetaDescription: string;
+  readonly authorName: string;
+  readonly jobTitle: string;
+  readonly worksFor: string;
+  readonly languageNavLabel: string;
+  readonly currentLanguageName: string;
+  readonly alternateLanguageName: string;
+  readonly alternateLocale: Locale;
+  readonly breadcrumbAriaLabel: string;
+  readonly homeBreadcrumbLabel: string;
+  readonly workBreadcrumbLabel: string;
+  readonly notesBreadcrumbLabel: string;
+  readonly hero: {
+    readonly exploreWorkLabel: string;
+    readonly pullCopy: string;
+    readonly releaseCopy: string;
+  };
+  readonly work: {
+    readonly heading: string;
+    readonly controlsAriaLabel: string;
+    readonly prevLabel: string;
+    readonly nextLabel: string;
+    readonly carouselAriaLabel: string;
+    readonly archiveSummary: string;
+    readonly backToWorkLabel: string;
+    readonly fallbackAltSuffix: string;
+    readonly relatedSectionLabel: string;
+  };
+  readonly notes: {
+    readonly heading: string;
+    readonly expandLabel: string;
+    readonly openNoteLabel: string;
+    readonly backToNotesLabel: string;
+    readonly publishedLabel: string;
+  };
+  readonly notFound: {
+    readonly title: string;
+    readonly defaultMessage: string;
+    readonly workMessage: string;
+    readonly noteMessage: string;
+    readonly backToPortfolioLabel: string;
+  };
+  readonly about: AboutCopy;
+  readonly skills: SkillsCopy;
+  readonly footer: FooterCopy;
+}
+
+export const PUBLIC_PROFILES: readonly ProfileLink[] = [
+  { label: 'GitHub (@takuma-ru)', href: 'https://github.com/takuma-ru' },
+  { label: 'Bluesky (@takuma-ru.bsky.social)', href: 'https://bsky.app/profile/takuma-ru.bsky.social' },
+  { label: 'X (@takumaru_2222)', href: 'https://twitter.com/takumaru_2222' },
+];
+
+export const PROFILE_SAME_AS: readonly string[] = PUBLIC_PROFILES.map((profile) => profile.href);
+
+export const KNOWS_ABOUT_TOPICS: readonly string[] = [
+  'TypeScript',
+  'React',
+  'Vue.js',
+  'Next.js',
+  'Nuxt',
+  'AWS',
+  'AWS Lambda',
+  'Cloudflare',
+  'Firebase',
+  'CI/CD',
+];
+
+export const ABOUT_COPY: AboutCopy = {
   heading: 'About',
   intro: 'I’m takumaru, a web engineer who likes Vue.',
   summaryHeading: 'Professional summary',
   summaryParagraphs: [
     'I’ve worked on client projects with teams ranging from about 10 to 200 people, covering everything from early planning and requirements through implementation, integration testing and release.',
     'Across the engineering team, I’m helping introduce architecture decision records (ADRs) and set up a place to keep them, so people can revisit why a design was chosen.',
-  ] as readonly string[],
+  ],
   experienceHeading: 'Work experience',
   experienceRole: 'teamLab · Frontend specialist',
   experiencePeriod: 'April 2023–present',
+  experiencePeriodIso: '2023-04',
   experienceParagraph:
     'As the frontend lead on a client project, I help define requirements for the whole project. I also support three engineers in planning their careers and help match their project assignments to the work they want to do.',
   independentHeading: 'Independent work',
@@ -108,22 +237,65 @@ export const ABOUT_COPY = {
     { label: 'vue-swipe-modal', href: '/works/vue-swipe-modal' },
     { label: 'auto-story-generator', href: '/works/auto-story-generator' },
     { label: 'rlse.ts', href: '/works/rlse-ts' },
-  ] as readonly ProjectLink[],
+  ],
   writingLead: 'I also write technical articles in Japanese, including ',
   writingMiddle: ' and ',
+  writingEnd: '.',
   writingLinks: [
     {
       label: 'reading W3C APG accordion accessibility requirements for React',
-      href: 'https://zenn.dev/takuma_ru/articles/11a63962c4f514',
+      href: 'https://zenn.dev/takumaru/articles/11a63962c4f514',
     },
     {
       label: 'comparing Web Animations API, Framer Motion, and react-spring in React',
-      href: 'https://zenn.dev/takuma_ru/articles/e8b6a0df7a72cd',
+      href: 'https://zenn.dev/takumaru/articles/e8b6a0df7a72cd',
     },
-  ] as readonly WritingLink[],
-} as const;
+  ],
+};
 
-export const SKILLS_COPY = {
+export const ABOUT_COPY_JA: AboutCopy = {
+  heading: '自己紹介',
+  intro: 'Vue が好きな Web エンジニア、takumaru（takuma-ru）です。',
+  summaryHeading: '職務要約',
+  summaryParagraphs: [
+    '10 名規模から 200 名規模までのクライアントプロジェクトに携わり、企画・要件定義の初期段階から実装、結合テスト、リリースまでを一貫して担当してきました。',
+    'エンジニア組織全体では、設計判断の背景を後から辿れるようにするため、Architecture Decision Record（ADR）の導入と保管場所の整備を進めています。',
+  ],
+  experienceHeading: '職務経歴',
+  experienceRole: 'チームラボ（teamLab） · フロントエンドスペシャリスト',
+  experiencePeriod: '2023年4月〜現在',
+  experiencePeriodIso: '2023-04',
+  experienceParagraph:
+    'クライアント案件のフロントエンドリードとしてプロジェクト全体の要件定義に参画するほか、3 名のエンジニアのキャリア計画や希望に沿った案件アサインの調整を支援しています。',
+  independentHeading: '個人開発・執筆',
+  interfaceLead: 'UI コンポーネントと開発者向けツールを継続して制作しています。UI 領域では ',
+  interfaceDetail:
+    ' を公開しており、スワイプ操作や Escape キーで閉じられる Vue 製ボトムシートにおいて、Escape キー操作時にも ',
+  interfaceEnd: ' を更新して親側の状態を同期させています。',
+  toolingLead: '開発者ツールとしては、コンポーネントの更新に合わせて Storybook のストーリーを自動生成する ',
+  toolingMiddle: ' や、ドライランと安全ステップを備え TypeScript で npm リリース手順を組める ',
+  toolingEnd: ' を開発しています。',
+  bioProjects: [
+    { label: 'vue-swipe-modal', href: '/ja/works/vue-swipe-modal' },
+    { label: 'auto-story-generator', href: '/ja/works/auto-story-generator' },
+    { label: 'rlse.ts', href: '/ja/works/rlse-ts' },
+  ],
+  writingLead: '技術記事の執筆も行っており、Zenn にて ',
+  writingMiddle: ' や ',
+  writingEnd: ' などを公開しています。',
+  writingLinks: [
+    {
+      label: 'W3C APG を踏まえた React アクセシビリティ準拠アコーディオンの実装解説',
+      href: 'https://zenn.dev/takumaru/articles/11a63962c4f514',
+    },
+    {
+      label: 'Web Animations API・Framer Motion・react-spring による React アニメーション比較',
+      href: 'https://zenn.dev/takumaru/articles/e8b6a0df7a72cd',
+    },
+  ],
+};
+
+export const SKILLS_COPY: SkillsCopy = {
   heading: 'Skills',
   groups: [
     {
@@ -156,31 +328,194 @@ export const SKILLS_COPY = {
       category: 'Development workflows',
       items: [{ name: 'CI/CD', duration: '3 to under 5 years' }],
     },
-  ] as readonly SkillGroup[],
+  ],
   asOfPrefix: 'Self-reported experience as of ',
   asOfDateTime: '2026-04-21',
   asOfDateLabel: 'April 21, 2026',
   asOfSuffix: '.',
-} as const;
+};
 
-export interface ThemeOption {
-  readonly value: 'system' | 'light' | 'dark';
-  readonly label: string;
-}
+export const SKILLS_COPY_JA: SkillsCopy = {
+  heading: 'スキル',
+  groups: [
+    {
+      id: 'skills-languages',
+      category: '言語',
+      items: [{ name: 'TypeScript', duration: '3年以上5年未満' }],
+    },
+    {
+      id: 'skills-frontend',
+      category: 'フロントエンドライブラリ・フレームワーク',
+      items: [
+        { name: 'React', duration: '3年以上5年未満' },
+        { name: 'Vue.js', duration: '3年以上5年未満' },
+        { name: 'Next.js', duration: '3年以上5年未満' },
+        { name: 'Nuxt', duration: '3年以上5年未満' },
+      ],
+    },
+    {
+      id: 'skills-cloud',
+      category: 'クラウドプラットフォーム・サービス',
+      items: [
+        { name: 'AWS', duration: '2年以上3年未満' },
+        { name: 'AWS Lambda', duration: '2年以上3年未満' },
+        { name: 'Cloudflare', duration: '2年以上3年未満' },
+        { name: 'Firebase', duration: '1年以上2年未満' },
+      ],
+    },
+    {
+      id: 'skills-workflows',
+      category: '開発ワークフロー',
+      items: [{ name: 'CI/CD', duration: '3年以上5年未満' }],
+    },
+  ],
+  asOfPrefix: '',
+  asOfDateTime: '2026-04-21',
+  asOfDateLabel: '2026年4月21日',
+  asOfSuffix: '時点の自己申告による経験年数です。',
+};
 
-export const FOOTER_COPY = {
+export const FOOTER_COPY: FooterCopy = {
   heading: 'Elsewhere',
   profilesAriaLabel: 'Public profiles',
-  profiles: [
-    { label: 'GitHub (@takuma-ru)', href: 'https://github.com/takuma-ru' },
-    { label: 'Bluesky (@takuma-ru.bsky.social)', href: 'https://bsky.app/profile/takuma-ru.bsky.social' },
-    { label: 'X (@takumaru_2222)', href: 'https://twitter.com/takumaru_2222' },
-  ] as readonly ProfileLink[],
+  profiles: PUBLIC_PROFILES,
   themeGroupLabel: 'Theme',
   themeOptions: [
     { value: 'system', label: 'System' },
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
-  ] as readonly ThemeOption[],
+  ],
+  languageLabel: 'Language',
   backToTopLabel: 'Back to top ↑',
-} as const;
+};
+
+export const FOOTER_COPY_JA: FooterCopy = {
+  heading: '外部リンク',
+  profilesAriaLabel: '公開プロフィール',
+  profiles: PUBLIC_PROFILES,
+  themeGroupLabel: 'テーマ',
+  themeOptions: [
+    { value: 'system', label: 'システム' },
+    { value: 'light', label: 'ライト' },
+    { value: 'dark', label: 'ダーク' },
+  ],
+  languageLabel: '言語',
+  backToTopLabel: '先頭へ戻る ↑',
+};
+
+export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
+  en: {
+    locale: 'en',
+    siteTitle: 'takuma-ru — Portfolio',
+    homePath: '/',
+    homeWorkHref: '/#work',
+    homeNotesHref: '/#notes',
+    worksBasePath: '/works',
+    notesBasePath: '/notes',
+    homeMetaDescription:
+      'Portfolio of takuma-ru (takumaru), a frontend specialist at teamLab building TypeScript, Vue.js, React, Nuxt, Next.js, and Cloudflare Workers software.',
+    authorName: 'takuma-ru',
+    jobTitle: 'Frontend specialist',
+    worksFor: 'teamLab',
+    languageNavLabel: 'Language',
+    currentLanguageName: 'English',
+    alternateLanguageName: '日本語',
+    alternateLocale: 'ja',
+    breadcrumbAriaLabel: 'Breadcrumb',
+    homeBreadcrumbLabel: 'Home',
+    workBreadcrumbLabel: 'Work',
+    notesBreadcrumbLabel: 'Notes',
+    hero: {
+      exploreWorkLabel: 'Explore work ↓',
+      pullCopy: 'PULL DOWN',
+      releaseCopy: 'RELEASE TO REFRESH',
+    },
+    work: {
+      heading: 'Selected work',
+      controlsAriaLabel: 'Selected work navigation',
+      prevLabel: 'Previous work',
+      nextLabel: 'Next work',
+      carouselAriaLabel: 'Selected work',
+      archiveSummary: 'Archive',
+      backToWorkLabel: '← Back to work',
+      fallbackAltSuffix: 'project thumbnail',
+      relatedSectionLabel: 'More from the portfolio',
+    },
+    notes: {
+      heading: 'Notes',
+      expandLabel: 'Read inline summary',
+      openNoteLabel: 'Open note permalink →',
+      backToNotesLabel: '← Back to notes',
+      publishedLabel: 'Published',
+    },
+    notFound: {
+      title: 'Not found',
+      defaultMessage: 'The requested entry could not be found.',
+      workMessage: 'This work entry does not exist or is not published in English.',
+      noteMessage: 'This note entry does not exist or is not published in English.',
+      backToPortfolioLabel: '← Back to portfolio',
+    },
+    about: ABOUT_COPY,
+    skills: SKILLS_COPY,
+    footer: FOOTER_COPY,
+  },
+  ja: {
+    locale: 'ja',
+    siteTitle: 'takuma-ru — ポートフォリオ',
+    homePath: '/ja',
+    homeWorkHref: '/ja#work',
+    homeNotesHref: '/ja#notes',
+    worksBasePath: '/ja/works',
+    notesBasePath: '/ja/notes',
+    homeMetaDescription:
+      'チームラボ所属のフロントエンドスペシャリスト takuma-ru（takumaru）のポートフォリオ。TypeScript、Vue.js、React、Nuxt、Next.js、Cloudflare Workers に関する制作実績と技術ノートを掲載しています。',
+    authorName: 'takuma-ru',
+    jobTitle: 'フロントエンドスペシャリスト',
+    worksFor: 'チームラボ（teamLab）',
+    languageNavLabel: '言語切り替え',
+    currentLanguageName: '日本語',
+    alternateLanguageName: 'English',
+    alternateLocale: 'en',
+    breadcrumbAriaLabel: 'パンくずリスト',
+    homeBreadcrumbLabel: 'ホーム',
+    workBreadcrumbLabel: '制作実績',
+    notesBreadcrumbLabel: 'ノート',
+    hero: {
+      exploreWorkLabel: '制作実績を見る ↓',
+      pullCopy: '下に引いて更新',
+      releaseCopy: '離して更新',
+    },
+    work: {
+      heading: '制作実績',
+      controlsAriaLabel: '制作実績の操作',
+      prevLabel: '前の制作実績',
+      nextLabel: '次の制作実績',
+      carouselAriaLabel: '制作実績',
+      archiveSummary: 'アーカイブ',
+      backToWorkLabel: '← 制作実績に戻る',
+      fallbackAltSuffix: 'のサムネイル画像',
+      relatedSectionLabel: 'ポートフォリオ内の関連ページ',
+    },
+    notes: {
+      heading: 'ノート',
+      expandLabel: '概要を展開',
+      openNoteLabel: 'ノートページを開く →',
+      backToNotesLabel: '← ノート一覧に戻る',
+      publishedLabel: '公開日',
+    },
+    notFound: {
+      title: 'ページが見つかりません',
+      defaultMessage: '指定されたページは存在しないか、公開されていません。',
+      workMessage: 'この制作実績は存在しないか、日本語ページが公開されていません。',
+      noteMessage: 'このノートは存在しないか、日本語ページが公開されていません。',
+      backToPortfolioLabel: '← ポートフォリオに戻る',
+    },
+    about: ABOUT_COPY_JA,
+    skills: SKILLS_COPY_JA,
+    footer: FOOTER_COPY_JA,
+  },
+};
+
+export function getLocaleBundle(locale: Locale): LocaleBundle {
+  return LOCALE_BUNDLES[locale];
+}

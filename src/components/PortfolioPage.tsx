@@ -1,3 +1,4 @@
+import { getLocaleBundle, type Locale } from '../data/portfolio';
 import type { NoteItem, WorkItem } from '../lib/content';
 import { AboutSection } from './AboutSection';
 import { HeroBanner } from './HeroBanner';
@@ -10,17 +11,21 @@ export interface PortfolioPageProps {
   readonly selectedWorks: readonly WorkItem[];
   readonly archiveWorks: readonly WorkItem[];
   readonly notes: readonly NoteItem[];
+  readonly locale?: Locale;
 }
 
-export function PortfolioPage({ selectedWorks, archiveWorks, notes }: PortfolioPageProps) {
+export function PortfolioPage({ selectedWorks, archiveWorks, notes, locale = 'en' }: PortfolioPageProps) {
+  const bundle = getLocaleBundle(locale);
+  const alternateHome = getLocaleBundle(bundle.alternateLocale).homePath;
+
   return (
     <>
-      <HeroBanner />
-      <WorkSection selectedWorks={selectedWorks} archiveWorks={archiveWorks} />
-      <NotesSection notes={notes} />
-      <AboutSection />
-      <SkillsSection />
-      <SiteFooter />
+      <HeroBanner locale={locale} />
+      <WorkSection selectedWorks={selectedWorks} archiveWorks={archiveWorks} locale={locale} />
+      <NotesSection notes={notes} locale={locale} />
+      <AboutSection locale={locale} />
+      <SkillsSection locale={locale} />
+      <SiteFooter locale={locale} alternateHref={alternateHome} />
     </>
   );
 }

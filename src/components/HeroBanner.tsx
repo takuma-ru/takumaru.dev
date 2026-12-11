@@ -1,14 +1,23 @@
-import { ART_PREVIEW_DATA_URI, WORDMARK_GLYPHS } from '../data/portfolio';
+import { ART_PREVIEW_DATA_URI, getLocaleBundle, type Locale, WORDMARK_GLYPHS } from '../data/portfolio';
 
-export function HeroBanner() {
+export interface HeroBannerProps {
+  readonly locale?: Locale;
+}
+
+export function HeroBanner({ locale = 'en' }: HeroBannerProps) {
+  const bundle = getLocaleBundle(locale);
+  const alternateHome = getLocaleBundle(bundle.alternateLocale).homePath;
+
   return (
     <>
       <div class="surface" aria-hidden="true" />
       <header>
-        <h1 tabindex={-1} class="wordmark" style={{ margin: 0 }} aria-label="takuma-ru">
+        <h1 tabindex={-1} class="wordmark" style={{ margin: 0 }}>
+          <span class="wordmark-text">takuma-ru</span>
           {WORDMARK_GLYPHS.map((glyph, index) => (
             <span
               key={`${glyph.letter}-${index}`}
+              class="wordmark-glyph"
               aria-hidden="true"
               style={{
                 '--delay': glyph.delay,
@@ -17,6 +26,11 @@ export function HeroBanner() {
             />
           ))}
         </h1>
+        <nav class="locale-nav" aria-label={bundle.languageNavLabel}>
+          <a href={alternateHome} hreflang={bundle.alternateLocale} lang={bundle.alternateLocale}>
+            {bundle.alternateLanguageName}
+          </a>
+        </nav>
       </header>
 
       <div class="banner-slot">
@@ -44,10 +58,10 @@ export function HeroBanner() {
                   </g>
                   <g fill="black" dominantBaseline="central">
                     <text class="pull-copy" x="40" y="16">
-                      PULL DOWN
+                      {bundle.hero.pullCopy}
                     </text>
                     <text class="release-copy" x="40" y="16">
-                      RELEASE TO REFRESH
+                      {bundle.hero.releaseCopy}
                     </text>
                   </g>
                 </mask>
@@ -60,7 +74,7 @@ export function HeroBanner() {
 
       <div class="hero-space" aria-hidden="true" />
       <nav class="work-nav">
-        <a href="#work">Explore work ↓</a>
+        <a href="#work">{bundle.hero.exploreWorkLabel}</a>
       </nav>
     </>
   );

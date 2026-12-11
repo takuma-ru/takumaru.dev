@@ -1,21 +1,27 @@
-import { ABOUT_COPY } from '../data/portfolio';
+import { getLocaleBundle, type Locale } from '../data/portfolio';
 
-export function AboutSection() {
-  const [swipeModal, autoStory, rlseTs] = ABOUT_COPY.bioProjects;
-  const [apgArticle, animArticle] = ABOUT_COPY.writingLinks;
+export interface AboutSectionProps {
+  readonly locale?: Locale;
+}
+
+export function AboutSection({ locale = 'en' }: AboutSectionProps) {
+  const about = getLocaleBundle(locale).about;
+  const [swipeModal, autoStory, rlseTs] = about.bioProjects;
+  const [apgArticle, animArticle] = about.writingLinks;
+
   return (
     <section id="about" aria-labelledby="about-heading">
-      <h2 id="about-heading">{ABOUT_COPY.heading}</h2>
+      <h2 id="about-heading">{about.heading}</h2>
       <div class="about-content">
-        <p class="about-lead">{ABOUT_COPY.intro}</p>
+        <p class="about-lead">{about.intro}</p>
         <div class="about-body">
           <section
             class="about-subsection"
             id="professional-summary"
             aria-labelledby="professional-summary-heading"
           >
-            <h3 id="professional-summary-heading">{ABOUT_COPY.summaryHeading}</h3>
-            {ABOUT_COPY.summaryParagraphs.map((paragraph, index) => (
+            <h3 id="professional-summary-heading">{about.summaryHeading}</h3>
+            {about.summaryParagraphs.map((paragraph, index) => (
               <p key={index}>{paragraph}</p>
             ))}
           </section>
@@ -24,48 +30,48 @@ export function AboutSection() {
             id="work-experience"
             aria-labelledby="work-experience-heading"
           >
-            <h3 id="work-experience-heading">{ABOUT_COPY.experienceHeading}</h3>
+            <h3 id="work-experience-heading">{about.experienceHeading}</h3>
             <p class="about-role">
-              {ABOUT_COPY.experienceRole} · <span>{ABOUT_COPY.experiencePeriod}</span>
+              {about.experienceRole} · <time datetime={about.experiencePeriodIso}>{about.experiencePeriod}</time>
             </p>
-            <p>{ABOUT_COPY.experienceParagraph}</p>
+            <p>{about.experienceParagraph}</p>
           </section>
           <section
             class="about-subsection"
             id="independent-work"
             aria-labelledby="independent-work-heading"
           >
-            <h3 id="independent-work-heading">{ABOUT_COPY.independentHeading}</h3>
+            <h3 id="independent-work-heading">{about.independentHeading}</h3>
             <p>
-              {ABOUT_COPY.interfaceLead}
+              {about.interfaceLead}
               <a class="work-link" href={swipeModal.href}>
                 {swipeModal.label}
               </a>
-              {ABOUT_COPY.interfaceDetail}
+              {about.interfaceDetail}
               <code>v-model</code>
-              {ABOUT_COPY.interfaceEnd}
+              {about.interfaceEnd}
             </p>
             <p>
-              {ABOUT_COPY.toolingLead}
+              {about.toolingLead}
               <a class="work-link" href={autoStory.href}>
                 {autoStory.label}
               </a>
-              {ABOUT_COPY.toolingMiddle}
+              {about.toolingMiddle}
               <a class="work-link" href={rlseTs.href}>
                 {rlseTs.label}
               </a>
-              {ABOUT_COPY.toolingEnd}
+              {about.toolingEnd}
             </p>
             <p>
-              {ABOUT_COPY.writingLead}
+              {about.writingLead}
               <a class="work-link" href={apgArticle.href} rel="noopener noreferrer">
                 {apgArticle.label}
               </a>
-              {ABOUT_COPY.writingMiddle}
+              {about.writingMiddle}
               <a class="work-link" href={animArticle.href} rel="noopener noreferrer">
                 {animArticle.label}
               </a>
-              .
+              {about.writingEnd}
             </p>
           </section>
         </div>

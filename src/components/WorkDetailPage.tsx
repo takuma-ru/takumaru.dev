@@ -1,13 +1,24 @@
+import { getLocaleBundle, type Locale } from '../data/portfolio';
 import type { WorkItem } from '../lib/content';
+import { type BreadcrumbItem, Breadcrumbs } from './Breadcrumbs';
 import { SiteFooter } from './SiteFooter';
 
 export interface WorkDetailPageProps {
   readonly work: WorkItem;
+  readonly locale?: Locale;
+  readonly breadcrumbs: readonly BreadcrumbItem[];
+  readonly alternateHref?: string | null;
 }
 
-export function WorkDetailPage({ work }: WorkDetailPageProps) {
-  const meta = work.discipline ? `${work.discipline} · ${work.year}` : work.year;
+export function WorkDetailPage({
+  work,
+  locale = 'en',
+  breadcrumbs,
+  alternateHref,
+}: WorkDetailPageProps) {
+  const bundle = getLocaleBundle(locale);
   const selectedSlug = work.kind === 'selected' ? work.slug : undefined;
+
   return (
     <>
       <div class="surface" aria-hidden="true" />
@@ -34,22 +45,45 @@ export function WorkDetailPage({ work }: WorkDetailPageProps) {
         </span>
       </div>
       <main class="work-detail">
-        <nav class="work-detail-nav">
-          <a href="/#work">← Back to work</a>
-        </nav>
+        <div class="detail-topbar">
+          <nav class="work-detail-nav">
+            <a href={bundle.homeWorkHref}>{bundle.work.backToWorkLabel}</a>
+          </nav>
+          {alternateHref ? (
+            <nav class="locale-nav" aria-label={bundle.languageNavLabel}>
+              <a
+                class="work-link"
+                href={alternateHref}
+                hreflang={bundle.alternateLocale}
+                lang={bundle.alternateLocale}
+              >
+                {bundle.alternateLanguageName}
+              </a>
+            </nav>
+          ) : null}
+        </div>
+        <Breadcrumbs items={breadcrumbs} ariaLabel={bundle.breadcrumbAriaLabel} />
         <article>
           <div class="work-detail-header">
             <h1 tabindex={-1} data-work-title={selectedSlug}>{work.title}</h1>
-            <p class="work-detail-meta" data-work-meta={selectedSlug}>{meta}</p>
+            <p class="work-detail-meta" data-work-meta={selectedSlug}>
+              {work.discipline ? `${work.discipline} · ` : null}
+              <time datetime={work.year}>{work.year}</time>
+            </p>
           </div>
           {work.thumbnailPath && (
             <div
               class="preview-box has-thumb"
               style={{ marginTop: '24px' }}
-              aria-hidden="true"
               data-work-thumb={work.slug}
             >
-              <img src={work.thumbnailPath} alt="" decoding="sync" fetchpriority="high" /><i />
+              <img
+                src={work.thumbnailPath}
+                alt={work.thumbnailAlt}
+                decoding="sync"
+                fetchpriority="high"
+              />
+              <i aria-hidden="true" />
             </div>
           )}
           <div
@@ -58,7 +92,7 @@ export function WorkDetailPage({ work }: WorkDetailPageProps) {
           />
         </article>
       </main>
-      <SiteFooter />
+      <SiteFooter locale={locale} alternateHref={alternateHref} />
     </>
   );
 }

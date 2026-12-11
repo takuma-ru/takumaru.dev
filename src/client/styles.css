@@ -138,11 +138,18 @@ html {
   scrollbar-width: thin;
   background: var(--color-background);
   color: var(--color-text);
-  font: 400 16px/24px Allo, sans-serif;
+  font: 400 16px/24px Allo, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
   letter-spacing: 0.5px;
   font-variation-settings: "ROND" 64;
   overflow-anchor: none;
   overscroll-behavior-y: none;
+}
+
+html:lang(ja) .editorial p,
+html:lang(ja) #about .about-body p,
+html:lang(ja) .rich-html p,
+html:lang(ja) .rich-html li {
+  line-height: 26px;
 }
 
 html[data-theme="light"] {
@@ -168,7 +175,13 @@ header {
   height: var(--rest-height);
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   padding-inline: var(--gutter);
+}
+
+.locale-nav {
+  flex-shrink: 0;
 }
 
 .wordmark {
@@ -221,7 +234,19 @@ body {
   -webkit-touch-callout: none;
 }
 
-.wordmark span {
+.wordmark-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.wordmark .wordmark-glyph {
   position: absolute;
   inset: 0;
   mask: var(--glyph) center/contain no-repeat;
@@ -231,12 +256,12 @@ body {
   background-position: inherit;
 }
 
-.loading-art .wordmark span {
+.loading-art .wordmark .wordmark-glyph {
   opacity: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .logo-ready .wordmark span {
+  .logo-ready .wordmark .wordmark-glyph {
     animation: letter-arrive var(--md-sys-motion-duration-medium4) var(--md-easing-enter) var(--delay) backwards;
   }
 }
@@ -872,6 +897,18 @@ footer {
   margin-top: 24px;
 }
 
+.note-index h3 {
+  margin: 4px 0 8px;
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.note-summary {
+  max-width: 56ch;
+  margin-bottom: 8px;
+  color: var(--color-text-muted);
+}
+
 .editorial time {
   color: var(--color-text-muted);
   font-size: 16px;
@@ -884,6 +921,10 @@ footer {
 
 .note-index details .note-body > :first-child {
   margin-top: 0;
+}
+
+.note-permalink-row {
+  margin-top: 12px;
 }
 
 .work-link {
@@ -967,8 +1008,50 @@ footer {
   min-height: 100dvh;
 }
 
+.detail-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 16px;
+}
+
 .work-detail-nav {
-  margin-bottom: 32px;
+  margin-bottom: 0;
+}
+
+.breadcrumb {
+  margin-bottom: 28px;
+}
+
+.breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.breadcrumb li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.breadcrumb-sep {
+  opacity: 0.6;
+}
+
+.breadcrumb [aria-current="page"] {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
 }
 
 .work-detail-header h1 {
@@ -1024,6 +1107,14 @@ footer {
   flex-direction: column;
   align-items: flex-end;
   gap: 12px;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 16px;
 }
 
 .theme-control {
@@ -1122,6 +1213,9 @@ footer {
   .footer-meta {
     align-items: flex-start;
   }
+  .footer-links {
+    justify-content: flex-start;
+  }
 }
 
 @supports (background-clip: text) or (-webkit-background-clip: text) {
@@ -1145,7 +1239,7 @@ footer {
   a.archive-thumb {
     text-decoration: none;
   }
-  .wordmark span {
+  .wordmark .wordmark-glyph {
     background: CanvasText;
   }
   h2,

@@ -1,47 +1,216 @@
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
+import type { PropsWithChildren } from 'hono/jsx';
 import { jsxRenderer } from 'hono/jsx-renderer';
 import { Layout } from './components/Layout';
 import { NotFoundPage } from './components/NotFoundPage';
+import { NoteDetailPage } from './components/NoteDetailPage';
 import { PortfolioPage } from './components/PortfolioPage';
 import { WorkDetailPage } from './components/WorkDetailPage';
-import { SITE_TITLE } from './data/portfolio';
-import { getPortfolioContent, getWorkBySlug } from './lib/content';
+import {
+  getLocaleBundle,
+  KNOWS_ABOUT_TOPICS,
+  type Locale,
+  PROFILE_SAME_AS,
+} from './data/portfolio';
+import { getNoteBySlug, getPortfolioContent, getWorkBySlug } from './lib/content';
+import { registerCrawlRoutes } from './lib/crawl';
+import type { SeoRenderProps } from './lib/seo';
 
 declare module 'hono' {
   interface ContextRenderer {
-    (
-      content: string | Promise<string>,
-      props?: { title?: string; preloadImage?: string | null }
-    ): Response | Promise<Response>;
+    (content: string | Promise<string>, props?: SeoRenderProps): Response | Promise<Response>;
   }
 }
+
+const LayoutWithSeo = Layout as unknown as (
+  props: PropsWithChildren<SeoRenderProps>
+) => ReturnType<typeof Layout>;
 
 const app = new Hono<{ Bindings: Env }>();
 
 app.use(
   '*',
   jsxRenderer(
-    ({ children, title, preloadImage }) => (
-      <Layout title={title ?? SITE_TITLE} preloadImage={preloadImage}>
-        {children}
-      </Layout>
-    ),
+    ({ children, ...seoProps }) => <LayoutWithSeo {...seoProps}>{children}</LayoutWithSeo>,
     {
       docType: true,
     }
   )
 );
 
-app.get('/', async (c) => {
-  const content = await getPortfolioContent(c.env.DB);
+registerCrawlRoutes(app);
+
+function buildAlternates(
+  hasEn: boolean,
+  hasJa: boolean,
+  enPath: string,
+  jaPath: string
+): SeoRenderProps['alternates'] {
+  if (hasEn && hasJa) {
+    return { en: enPath, ja: jaPath, xDefault: enPath };
+  }
+  if (hasEn) {
+    return { en: enPath, xDefault: enPath };
+  }
+  if (hasJa) {
+    return { ja: jaPath };
+  }
+  return undefined;
+}
+
+async function renderPortfolio(c: Context<{ Bindings: Env }>, locale: Locale): Promise<Response> {
+  const bundle = getLocaleBundle(locale);
+  const content = await getPortfolioContent(c.env.DB, locale);
+  const homePath = bundle.homePath;
+
   return c.render(
     <PortfolioPage
       selectedWorks={content.selectedWorks}
       archiveWorks={content.archiveWorks}
       notes={content.notes}
-    />
+      locale={locale}
+    />,
+    {
+      lang: locale,
+      title: bundle.siteTitle,
+      description: bundle.homeMetaDescription,
+      canonicalPath: homePath,
+      alternates: { en: '/', ja: '/ja', xDefault: '/' },
+      pageType: 'home',
+      breadcrumbs: [{ name: bundle.homeBreadcrumbLabel, path: homePath }],
+      imagePath: '/background.webp',
+      imageAlt:
+        locale === 'ja'
+          ? 'takuma-ru ポートフォリオの背景グラデーションアートワーク'
+          : 'Gradient artwork for the takuma-ru portfolio',
+      headline: bundle.about.intro,
+      authorName: bundle.authorName,
+      jobTitle: bundle.jobTitle,
+      worksFor: bundle.worksFor,
+      knowsAbout: KNOWS_ABOUT_TOPICS,
+      sameAs: PROFILE_SAME_AS,
+    }
   );
-});
+}
+
+async function renderWorkDetail(
+  c: Context<{ Bindings: Env }>,
+  slug: string,
+  locale: Locale
+): Promise<Response> {
+  const bundle = getLocaleBundle(locale);
+  const work = await getWorkBySlug(c.env.DB, slug, locale);
+
+  if (!work || !work.hasBody) {
+    c.status(404);
+    return c.render(<NotFoundPage message={bundle.notFound.workMessage} locale={locale} />, {
+      lang: locale,
+      title: `${bundle.notFound.title} — ${bundle.siteTitle}`,
+      description: bundle.notFound.workMessage,
+      canonicalPath: null,
+      robots: 'noindex, follow',
+      pageType: 'not_found',
+    });
+  }
+
+  const encodedSlug = encodeURIComponent(work.slug);
+  const enPath = `/works/${encodedSlug}`;
+  const jaPath = `/ja/works/${encodedSlug}`;
+  const currentPath = locale === 'ja' ? jaPath : enPath;
+  const alternateHref =
+    locale === 'en' ? (work.hasJa ? jaPath : null) : work.hasEn ? enPath : null;
+  const breadcrumbs = [
+    { name: bundle.homeBreadcrumbLabel, path: bundle.homePath },
+    { name: bundle.workBreadcrumbLabel, path: bundle.homeWorkHref },
+    { name: work.title, path: currentPath },
+  ] as const;
+
+  return c.render(
+    <WorkDetailPage
+      work={work}
+      locale={locale}
+      breadcrumbs={breadcrumbs}
+      alternateHref={alternateHref}
+    />,
+    {
+      lang: locale,
+      title: `${work.title} — ${bundle.siteTitle}`,
+      description: work.summary,
+      preloadImage: work.thumbnailPath,
+      canonicalPath: currentPath,
+      alternates: buildAlternates(work.hasEn, work.hasJa, enPath, jaPath),
+      pageType: 'work',
+      breadcrumbs,
+      imagePath: work.thumbnailPath ?? '/background.webp',
+      imageAlt: work.thumbnailPath ? work.thumbnailAlt : undefined,
+      modifiedTime: work.updatedAt,
+      headline: work.title,
+      discipline: work.discipline,
+      authorName: bundle.authorName,
+      sameAs: work.externalUrls.length > 0 ? work.externalUrls : undefined,
+    }
+  );
+}
+
+async function renderNoteDetail(
+  c: Context<{ Bindings: Env }>,
+  slug: string,
+  locale: Locale
+): Promise<Response> {
+  const bundle = getLocaleBundle(locale);
+  const note = await getNoteBySlug(c.env.DB, slug, locale);
+
+  if (!note || !note.hasBody) {
+    c.status(404);
+    return c.render(<NotFoundPage message={bundle.notFound.noteMessage} locale={locale} />, {
+      lang: locale,
+      title: `${bundle.notFound.title} — ${bundle.siteTitle}`,
+      description: bundle.notFound.noteMessage,
+      canonicalPath: null,
+      robots: 'noindex, follow',
+      pageType: 'not_found',
+    });
+  }
+
+  const encodedSlug = encodeURIComponent(note.slug);
+  const enPath = `/notes/${encodedSlug}`;
+  const jaPath = `/ja/notes/${encodedSlug}`;
+  const currentPath = locale === 'ja' ? jaPath : enPath;
+  const alternateHref =
+    locale === 'en' ? (note.hasJa ? jaPath : null) : note.hasEn ? enPath : null;
+  const breadcrumbs = [
+    { name: bundle.homeBreadcrumbLabel, path: bundle.homePath },
+    { name: bundle.notesBreadcrumbLabel, path: bundle.homeNotesHref },
+    { name: note.title, path: currentPath },
+  ] as const;
+
+  return c.render(
+    <NoteDetailPage
+      note={note}
+      locale={locale}
+      breadcrumbs={breadcrumbs}
+      alternateHref={alternateHref}
+    />,
+    {
+      lang: locale,
+      title: `${note.title} — ${bundle.siteTitle}`,
+      description: note.summary,
+      canonicalPath: currentPath,
+      alternates: buildAlternates(note.hasEn, note.hasJa, enPath, jaPath),
+      pageType: 'note',
+      breadcrumbs,
+      imagePath: '/background.webp',
+      publishedTime: note.dateTime,
+      modifiedTime: note.updatedAt,
+      headline: note.title,
+      authorName: bundle.authorName,
+      sameAs: note.externalUrls.length > 0 ? note.externalUrls : undefined,
+    }
+  );
+}
+
+app.get('/', (c) => renderPortfolio(c, 'en'));
+app.get('/ja', (c) => renderPortfolio(c, 'ja'));
 
 app.get('/vt-gate.css', async (c) => {
   await new Promise((resolve) => setTimeout(resolve, 700));
@@ -51,27 +220,23 @@ app.get('/vt-gate.css', async (c) => {
   });
 });
 
-app.get('/works/:slug', async (c) => {
-  const slug = c.req.param('slug');
-  const work = await getWorkBySlug(c.env.DB, slug);
+app.get('/works/:slug', (c) => renderWorkDetail(c, c.req.param('slug'), 'en'));
+app.get('/ja/works/:slug', (c) => renderWorkDetail(c, c.req.param('slug'), 'ja'));
 
-  if (!work || !work.hasBody) {
-    c.status(404);
-    return c.render(<NotFoundPage message="This work entry does not exist or has no body yet." />, {
-      title: `Not found — ${SITE_TITLE}`,
-    });
-  }
-
-  return c.render(<WorkDetailPage work={work} />, {
-    title: `${work.title} — ${SITE_TITLE}`,
-    preloadImage: work.thumbnailPath,
-  });
-});
+app.get('/notes/:slug', (c) => renderNoteDetail(c, c.req.param('slug'), 'en'));
+app.get('/ja/notes/:slug', (c) => renderNoteDetail(c, c.req.param('slug'), 'ja'));
 
 app.notFound((c) => {
+  const locale: Locale = c.req.path === '/ja' || c.req.path.startsWith('/ja/') ? 'ja' : 'en';
+  const bundle = getLocaleBundle(locale);
   c.status(404);
-  return c.render(<NotFoundPage />, {
-    title: `Not found — ${SITE_TITLE}`,
+  return c.render(<NotFoundPage locale={locale} />, {
+    lang: locale,
+    title: `${bundle.notFound.title} — ${bundle.siteTitle}`,
+    description: bundle.notFound.defaultMessage,
+    canonicalPath: null,
+    robots: 'noindex, follow',
+    pageType: 'not_found',
   });
 });
 

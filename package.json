@@ -7,6 +7,9 @@
     "dev": "wrangler dev",
     "typegen": "wrangler types",
     "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "check:seo": "node scripts/check-seo.mjs",
+    "check:seo:prod": "node scripts/check-seo.mjs --base-url https://takumaru.dev --canonical-origin https://takumaru.dev --require-ja --require-notes --check-http --retries 4",
     "deploy:dry-run": "wrangler deploy --dry-run"
   },
   "dependencies": {

@@ -1,10 +1,23 @@
 import type { PropsWithChildren } from 'hono/jsx';
-import { SITE_TITLE } from '../data/portfolio';
+import {
+  normalizeAssetPath,
+  resolveSeoMetadata,
+  type AlternatePaths,
+  type BreadcrumbItem,
+  type Locale,
+  type PageType,
+  type SeoRenderProps,
+} from '../lib/seo';
 
-export interface LayoutProps {
-  readonly title?: string;
-  readonly preloadImage?: string | null;
-}
+export type {
+  AlternatePaths,
+  BreadcrumbItem,
+  Locale,
+  PageType,
+  SeoRenderProps,
+};
+
+export type LayoutProps = PropsWithChildren<SeoRenderProps>;
 
 const HEAD_BOOT_SCRIPT = `(() => {
   const root = document.documentElement;
@@ -81,7 +94,7 @@ const HEAD_BOOT_SCRIPT = `(() => {
     try {
       const url = new URL(urlString, location.href);
       if (url.origin !== location.origin) return null;
-      const match = /^\\/works\\/([^/]+)$/.exec(url.pathname);
+      const match = /^(?:\\/ja)?\\/works\\/([^/]+)$/.exec(url.pathname);
       return match ? decodeURIComponent(match[1]) : null;
     } catch {
       return null;
@@ -92,7 +105,7 @@ const HEAD_BOOT_SCRIPT = `(() => {
     if (!urlString) return false;
     try {
       const url = new URL(urlString, location.href);
-      return url.origin === location.origin && url.pathname === '/';
+      return url.origin === location.origin && (url.pathname === '/' || url.pathname === '/ja');
     } catch {
       return false;
     }
@@ -133,7 +146,7 @@ const HEAD_BOOT_SCRIPT = `(() => {
     return;
   }
 
-  if (location.pathname !== '/') {
+  if (location.pathname !== '/' && location.pathname !== '/ja') {
     return;
   }
 
@@ -171,16 +184,67 @@ const HEAD_BOOT_SCRIPT = `(() => {
   }
 })();`;
 
-export function Layout({ title = SITE_TITLE, preloadImage, children }: PropsWithChildren<LayoutProps>) {
+export function Layout(props: LayoutProps) {
+  const { children, preloadImage } = props;
+  const meta = resolveSeoMetadata(props);
+  const safePreloadImage = normalizeAssetPath(preloadImage);
+
   return (
-    <html lang="en">
+    <html lang={meta.lang}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
         <meta name="color-scheme" content="dark light" />
         <meta name="theme-color" data-theme-hint="dark" media="(prefers-color-scheme: dark)" content="#080808" />
         <meta name="theme-color" data-theme-hint="light" media="(prefers-color-scheme: light)" content="#f3f6f4" />
-        <title>{title}</title>
+        <title>{meta.title}</title>
+        {meta.description ? <meta name="description" content={meta.description} /> : null}
+        {meta.robots ? <meta name="robots" content={meta.robots} /> : null}
+        {meta.canonicalUrl ? <link rel="canonical" href={meta.canonicalUrl} /> : null}
+        {meta.alternates.map((alt) => (
+          <link key={alt.hreflang} rel="alternate" hreflang={alt.hreflang} href={alt.href} />
+        ))}
+        {meta.ogType ? (
+          <>
+            <meta property="og:type" content={meta.ogType} />
+            <meta property="og:site_name" content="takuma-ru" />
+            <meta property="og:locale" content={meta.ogLocale} />
+            {meta.ogLocaleAlternate ? (
+              <meta property="og:locale:alternate" content={meta.ogLocaleAlternate} />
+            ) : null}
+            <meta property="og:title" content={meta.title} />
+            <meta property="og:description" content={meta.description} />
+            {meta.canonicalUrl ? <meta property="og:url" content={meta.canonicalUrl} /> : null}
+            {meta.imageUrl ? <meta property="og:image" content={meta.imageUrl} /> : null}
+            {meta.imageUrl && meta.imageAlt ? (
+              <meta property="og:image:alt" content={meta.imageAlt} />
+            ) : null}
+            {meta.imageUrl && meta.imageWidth ? (
+              <meta property="og:image:width" content={String(meta.imageWidth)} />
+            ) : null}
+            {meta.imageUrl && meta.imageHeight ? (
+              <meta property="og:image:height" content={String(meta.imageHeight)} />
+            ) : null}
+            {meta.ogType === 'article' && meta.publishedTime ? (
+              <meta property="article:published_time" content={meta.publishedTime} />
+            ) : null}
+            {meta.ogType === 'article' && meta.modifiedTime ? (
+              <meta property="article:modified_time" content={meta.modifiedTime} />
+            ) : null}
+            {meta.ogType === 'article' && meta.authorUrl ? (
+              <meta property="article:author" content={meta.authorUrl} />
+            ) : null}
+            <meta name="twitter:card" content={meta.imageUrl ? 'summary_large_image' : 'summary'} />
+            <meta name="twitter:site" content="@takumaru_2222" />
+            <meta name="twitter:creator" content="@takumaru_2222" />
+            <meta name="twitter:title" content={meta.title} />
+            <meta name="twitter:description" content={meta.description} />
+            {meta.imageUrl ? <meta name="twitter:image" content={meta.imageUrl} /> : null}
+            {meta.imageUrl && meta.imageAlt ? (
+              <meta name="twitter:image:alt" content={meta.imageAlt} />
+            ) : null}
+          </>
+        ) : null}
         <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
         <style
           dangerouslySetInnerHTML={{
@@ -188,13 +252,13 @@ export function Layout({ title = SITE_TITLE, preloadImage, children }: PropsWith
           }}
         />
         <script
-          data-preload-image={preloadImage || undefined}
+          data-preload-image={safePreloadImage || undefined}
           dangerouslySetInnerHTML={{
             __html: HEAD_BOOT_SCRIPT,
           }}
         />
-        {preloadImage ? (
-          <link rel="preload" as="image" href={preloadImage} fetchpriority="high" />
+        {safePreloadImage ? (
+          <link rel="preload" as="image" href={safePreloadImage} fetchpriority="high" />
         ) : null}
         <link rel="stylesheet" href="/styles.css" />
         <script blocking="render" defer src="/app.js" />
@@ -205,6 +269,14 @@ export function Layout({ title = SITE_TITLE, preloadImage, children }: PropsWith
           href="/fonts/allo-latin.woff2"
           crossorigin="anonymous"
         />
+        {meta.jsonLdScript ? (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: meta.jsonLdScript,
+            }}
+          />
+        ) : null}
       </head>
       <body id="top">{children}</body>
     </html>

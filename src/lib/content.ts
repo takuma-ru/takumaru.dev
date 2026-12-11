@@ -1,3 +1,4 @@
+import { LOCALE_BUNDLES, type Locale } from '../data/portfolio';
 import { sanitizeRichHtml } from './html';
 
 export type WorkKind = 'selected' | 'archive';
@@ -9,8 +10,14 @@ export interface WorkItem {
   readonly discipline: string | null;
   readonly year: string;
   readonly thumbnailPath: string | null;
+  readonly thumbnailAlt: string;
+  readonly summary: string;
   readonly hasBody: boolean;
   readonly safeBodyHtml: string;
+  readonly hasEn: boolean;
+  readonly hasJa: boolean;
+  readonly updatedAt: string | null;
+  readonly externalUrls: readonly string[];
 }
 
 export interface NoteItem {
@@ -18,13 +25,24 @@ export interface NoteItem {
   readonly dateTime: string;
   readonly dateLabel: string;
   readonly title: string;
+  readonly summary: string;
+  readonly hasBody: boolean;
   readonly safeBodyHtml: string;
+  readonly hasEn: boolean;
+  readonly hasJa: boolean;
+  readonly updatedAt: string | null;
+  readonly externalUrls: readonly string[];
 }
 
 export interface PortfolioContent {
   readonly selectedWorks: readonly WorkItem[];
   readonly archiveWorks: readonly WorkItem[];
   readonly notes: readonly NoteItem[];
+}
+
+export interface PublicRouteEntry {
+  readonly path: string;
+  readonly lastmod?: string;
 }
 
 interface WorkRow {
@@ -34,7 +52,16 @@ interface WorkRow {
   discipline: string | null;
   year: string;
   thumbnail_path: string | null;
+  thumbnail_alt?: string | null;
+  summary?: string | null;
   body_html: string | null;
+  title_ja?: string | null;
+  discipline_ja?: string | null;
+  thumbnail_alt_ja?: string | null;
+  summary_ja?: string | null;
+  body_html_ja?: string | null;
+  published_ja?: number | null;
+  updated_at?: string | null;
 }
 
 interface NoteRow {
@@ -42,17 +69,42 @@ interface NoteRow {
   published_date: string;
   date_label: string | null;
   title: string;
+  summary?: string | null;
   body_html: string;
+  date_label_ja?: string | null;
+  title_ja?: string | null;
+  summary_ja?: string | null;
+  body_html_ja?: string | null;
+  published_ja?: number | null;
+  updated_at?: string | null;
 }
 
-const NOTE_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: '2-digit',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+const NOTE_DATE_FORMATTERS: Record<Locale, Intl.DateTimeFormat> = {
+  en: new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }),
+  ja: new Intl.DateTimeFormat('ja-JP', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }),
+};
 
-export function formatNoteDateLabel(publishedDate: string, dateLabel: string | null): string {
+const WORK_SELECT_COLUMNS =
+  'slug, kind, title, discipline, year, thumbnail_path, thumbnail_alt, summary, body_html, title_ja, discipline_ja, thumbnail_alt_ja, summary_ja, body_html_ja, published_ja, updated_at';
+
+const NOTE_SELECT_COLUMNS =
+  'slug, published_date, date_label, title, summary, body_html, date_label_ja, title_ja, summary_ja, body_html_ja, published_ja, updated_at';
+
+export function formatNoteDateLabel(
+  publishedDate: string,
+  dateLabel: string | null,
+  locale: Locale = 'en'
+): string {
   if (dateLabel && dateLabel.trim().length > 0) {
     return dateLabel.trim();
   }
@@ -63,7 +115,7 @@ export function formatNoteDateLabel(publishedDate: string, dateLabel: string | n
     const day = Number(isoMatch[3]);
     const parsed = new Date(Date.UTC(year, month, day));
     if (!Number.isNaN(parsed.getTime())) {
-      return NOTE_DATE_FORMATTER.format(parsed);
+      return NOTE_DATE_FORMATTERS[locale].format(parsed);
     }
   }
   return publishedDate;
@@ -80,46 +132,191 @@ export function normalizeThumbnailPath(raw: string | null | undefined): string |
   return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
 }
 
-function mapWorkRow(row: WorkRow): WorkItem {
-  const safeBodyHtml = sanitizeRichHtml(row.body_html);
+export function stripHtmlToText(rawHtml: string | null | undefined): string {
+  if (!rawHtml) {
+    return '';
+  }
+  return rawHtml
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function buildSummaryText(
+  explicitSummary: string | null | undefined,
+  safeBodyHtml: string,
+  fallbackText: string,
+  maxLength = 160
+): string {
+  const source =
+    explicitSummary && explicitSummary.trim().length > 0
+      ? explicitSummary.trim()
+      : stripHtmlToText(safeBodyHtml) || fallbackText.trim();
+  if (source.length <= maxLength) {
+    return source;
+  }
+  return `${source.slice(0, maxLength - 1).trimEnd()}…`;
+}
+
+export function extractExternalUrls(safeBodyHtml: string): readonly string[] {
+  const urls = new Set<string>();
+  const hrefRegex = /href="(https:\/\/[^"]+)"/gi;
+  let match: RegExpExecArray | null;
+  while ((match = hrefRegex.exec(safeBodyHtml)) !== null) {
+    urls.add(match[1]);
+  }
+  return [...urls];
+}
+
+export function formatTimestampIso(raw: string | null | undefined): string | null {
+  if (!raw) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+  const sqliteMatch = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.\d+)?(?:Z)?$/.exec(trimmed);
+  if (sqliteMatch) {
+    return `${sqliteMatch[1]}T${sqliteMatch[2]}Z`;
+  }
+  if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
+}
+
+export function extractIsoDate(raw: string | null | undefined): string | undefined {
+  if (!raw) {
+    return undefined;
+  }
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(raw.trim());
+  return match ? match[1] : undefined;
+}
+
+function hasPublishedJapaneseWork(row: WorkRow): boolean {
+  return (
+    row.published_ja === 1 &&
+    Boolean(row.title_ja && row.title_ja.trim().length > 0) &&
+    sanitizeRichHtml(row.body_html_ja).length > 0
+  );
+}
+
+function hasPublishedEnglishWork(row: WorkRow): boolean {
+  return row.title.trim().length > 0 && sanitizeRichHtml(row.body_html).length > 0;
+}
+
+function hasPublishedJapaneseNote(row: NoteRow): boolean {
+  return (
+    row.published_ja === 1 &&
+    Boolean(row.title_ja && row.title_ja.trim().length > 0) &&
+    sanitizeRichHtml(row.body_html_ja).length > 0
+  );
+}
+
+function hasPublishedEnglishNote(row: NoteRow): boolean {
+  return row.title.trim().length > 0 && sanitizeRichHtml(row.body_html).length > 0;
+}
+
+function mapWorkRow(row: WorkRow, locale: Locale): WorkItem {
+  const hasEn = hasPublishedEnglishWork(row);
+  const hasJa = hasPublishedJapaneseWork(row);
+  const useJa = locale === 'ja' && hasJa;
+
+  const title = useJa && row.title_ja ? row.title_ja.trim() : row.title.trim();
+  const rawDiscipline = useJa ? row.discipline_ja ?? row.discipline : row.discipline;
+  const discipline = rawDiscipline && rawDiscipline.trim().length > 0 ? rawDiscipline.trim() : null;
+  const safeBodyHtml = sanitizeRichHtml(locale === 'ja' ? (hasJa ? row.body_html_ja : null) : row.body_html);
+  const rawAlt = locale === 'ja' ? row.thumbnail_alt_ja : row.thumbnail_alt;
+  const fallbackAlt = `${title} ${LOCALE_BUNDLES[locale].work.fallbackAltSuffix}`;
+  const thumbnailAlt = rawAlt && rawAlt.trim().length > 0 ? rawAlt.trim() : fallbackAlt;
+  const rawSummary = locale === 'ja' ? row.summary_ja : row.summary;
+  const summary = buildSummaryText(
+    rawSummary,
+    safeBodyHtml,
+    discipline ? `${title} (${discipline}, ${row.year})` : `${title} (${row.year})`
+  );
+
   return {
     slug: row.slug,
     kind: row.kind,
-    title: row.title,
-    discipline: row.discipline && row.discipline.trim().length > 0 ? row.discipline.trim() : null,
+    title,
+    discipline,
     year: row.year,
     thumbnailPath: normalizeThumbnailPath(row.thumbnail_path),
+    thumbnailAlt,
+    summary,
     hasBody: safeBodyHtml.length > 0,
     safeBodyHtml,
+    hasEn,
+    hasJa,
+    updatedAt: formatTimestampIso(row.updated_at),
+    externalUrls: extractExternalUrls(safeBodyHtml),
   };
 }
 
-function mapNoteRow(row: NoteRow): NoteItem {
+function mapNoteRow(row: NoteRow, locale: Locale): NoteItem {
+  const hasEn = hasPublishedEnglishNote(row);
+  const hasJa = hasPublishedJapaneseNote(row);
+  const useJa = locale === 'ja' && hasJa;
+
+  const title = useJa && row.title_ja ? row.title_ja.trim() : row.title.trim();
+  const rawDateLabel = useJa ? row.date_label_ja ?? null : row.date_label;
+  const safeBodyHtml = sanitizeRichHtml(locale === 'ja' ? (hasJa ? row.body_html_ja : null) : row.body_html);
+  const rawSummary = locale === 'ja' ? row.summary_ja : row.summary;
+  const summary = buildSummaryText(rawSummary, safeBodyHtml, title);
+
   return {
     slug: row.slug,
     dateTime: row.published_date,
-    dateLabel: formatNoteDateLabel(row.published_date, row.date_label),
-    title: row.title,
-    safeBodyHtml: sanitizeRichHtml(row.body_html),
+    dateLabel: formatNoteDateLabel(row.published_date, rawDateLabel, locale),
+    title,
+    summary,
+    hasBody: safeBodyHtml.length > 0,
+    safeBodyHtml,
+    hasEn,
+    hasJa,
+    updatedAt: formatTimestampIso(row.updated_at),
+    externalUrls: extractExternalUrls(safeBodyHtml),
   };
 }
 
-export async function getPortfolioContent(db: D1Database): Promise<PortfolioContent> {
+export async function getPortfolioContent(
+  db: D1Database,
+  locale: Locale = 'en'
+): Promise<PortfolioContent> {
   const [selectedResult, archiveResult, notesResult] = await db.batch([
     db.prepare(
-      "SELECT slug, kind, title, discipline, year, thumbnail_path, body_html FROM works WHERE published = 1 AND kind = 'selected' ORDER BY sort_order ASC, id ASC"
+      `SELECT ${WORK_SELECT_COLUMNS} FROM works WHERE published = 1 AND kind = 'selected' ORDER BY sort_order ASC, id ASC`
     ),
     db.prepare(
-      "SELECT slug, kind, title, discipline, year, thumbnail_path, body_html FROM works WHERE published = 1 AND kind = 'archive' ORDER BY sort_order ASC, id ASC"
+      `SELECT ${WORK_SELECT_COLUMNS} FROM works WHERE published = 1 AND kind = 'archive' ORDER BY sort_order ASC, id ASC`
     ),
     db.prepare(
-      'SELECT slug, published_date, date_label, title, body_html FROM notes WHERE published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC'
+      `SELECT ${NOTE_SELECT_COLUMNS} FROM notes WHERE published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC`
     ),
   ]);
 
-  const selectedWorks = ((selectedResult.results ?? []) as WorkRow[]).map(mapWorkRow);
-  const archiveWorks = ((archiveResult.results ?? []) as WorkRow[]).map(mapWorkRow);
-  const notes = ((notesResult.results ?? []) as NoteRow[]).map(mapNoteRow);
+  const filterWorkForLocale = (row: WorkRow) =>
+    locale === 'ja' ? hasPublishedJapaneseWork(row) : hasPublishedEnglishWork(row) || row.body_html === null;
+
+  const selectedWorks = ((selectedResult.results ?? []) as WorkRow[])
+    .filter(filterWorkForLocale)
+    .map((row) => mapWorkRow(row, locale));
+
+  const archiveWorks = ((archiveResult.results ?? []) as WorkRow[])
+    .filter(filterWorkForLocale)
+    .map((row) => mapWorkRow(row, locale));
+
+  const notes = ((notesResult.results ?? []) as NoteRow[])
+    .filter((row) => (locale === 'ja' ? hasPublishedJapaneseNote(row) : hasPublishedEnglishNote(row)))
+    .map((row) => mapNoteRow(row, locale));
 
   return {
     selectedWorks,
@@ -128,11 +325,13 @@ export async function getPortfolioContent(db: D1Database): Promise<PortfolioCont
   };
 }
 
-export async function getWorkBySlug(db: D1Database, slug: string): Promise<WorkItem | null> {
+export async function getWorkBySlug(
+  db: D1Database,
+  slug: string,
+  locale: Locale = 'en'
+): Promise<WorkItem | null> {
   const row = await db
-    .prepare(
-      'SELECT slug, kind, title, discipline, year, thumbnail_path, body_html FROM works WHERE slug = ?1 AND published = 1 LIMIT 1'
-    )
+    .prepare(`SELECT ${WORK_SELECT_COLUMNS} FROM works WHERE slug = ?1 AND published = 1 LIMIT 1`)
     .bind(slug)
     .first<WorkRow>();
 
@@ -140,5 +339,115 @@ export async function getWorkBySlug(db: D1Database, slug: string): Promise<WorkI
     return null;
   }
 
-  return mapWorkRow(row);
+  if (locale === 'ja' && !hasPublishedJapaneseWork(row)) {
+    return null;
+  }
+  if (locale === 'en' && !hasPublishedEnglishWork(row)) {
+    return null;
+  }
+
+  return mapWorkRow(row, locale);
+}
+
+export async function getNoteBySlug(
+  db: D1Database,
+  slug: string,
+  locale: Locale = 'en'
+): Promise<NoteItem | null> {
+  const row = await db
+    .prepare(`SELECT ${NOTE_SELECT_COLUMNS} FROM notes WHERE slug = ?1 AND published = 1 LIMIT 1`)
+    .bind(slug)
+    .first<NoteRow>();
+
+  if (!row) {
+    return null;
+  }
+
+  if (locale === 'ja' && !hasPublishedJapaneseNote(row)) {
+    return null;
+  }
+  if (locale === 'en' && !hasPublishedEnglishNote(row)) {
+    return null;
+  }
+
+  return mapNoteRow(row, locale);
+}
+
+function maxIsoDate(dates: readonly (string | undefined)[]): string | undefined {
+  let latest: string | undefined;
+  for (const d of dates) {
+    if (d && (!latest || d > latest)) {
+      latest = d;
+    }
+  }
+  return latest;
+}
+
+export async function getPublicRouteEntries(db: D1Database): Promise<PublicRouteEntry[]> {
+  const [worksResult, notesResult] = await db.batch([
+    db.prepare(
+      `SELECT ${WORK_SELECT_COLUMNS} FROM works WHERE published = 1 ORDER BY sort_order ASC, id ASC`
+    ),
+    db.prepare(
+      `SELECT ${NOTE_SELECT_COLUMNS} FROM notes WHERE published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC`
+    ),
+  ]);
+
+  const workRows = (worksResult.results ?? []) as WorkRow[];
+  const noteRows = (notesResult.results ?? []) as NoteRow[];
+
+  const enDates: (string | undefined)[] = [];
+  const jaDates: (string | undefined)[] = [];
+  const workEntries: PublicRouteEntry[] = [];
+  const noteEntries: PublicRouteEntry[] = [];
+
+  for (const row of workRows) {
+    const encodedSlug = encodeURIComponent(row.slug);
+    const updatedDate = extractIsoDate(row.updated_at);
+    if (hasPublishedEnglishWork(row)) {
+      enDates.push(updatedDate);
+      workEntries.push({
+        path: `/works/${encodedSlug}`,
+        ...(updatedDate ? { lastmod: updatedDate } : {}),
+      });
+    }
+    if (hasPublishedJapaneseWork(row)) {
+      jaDates.push(updatedDate);
+      workEntries.push({
+        path: `/ja/works/${encodedSlug}`,
+        ...(updatedDate ? { lastmod: updatedDate } : {}),
+      });
+    }
+  }
+
+  for (const row of noteRows) {
+    const encodedSlug = encodeURIComponent(row.slug);
+    const noteDate = extractIsoDate(row.published_date);
+    const updatedDate = extractIsoDate(row.updated_at);
+    const lastmod = maxIsoDate([noteDate, updatedDate]);
+    if (hasPublishedEnglishNote(row)) {
+      enDates.push(lastmod);
+      noteEntries.push({
+        path: `/notes/${encodedSlug}`,
+        ...(lastmod ? { lastmod } : {}),
+      });
+    }
+    if (hasPublishedJapaneseNote(row)) {
+      jaDates.push(lastmod);
+      noteEntries.push({
+        path: `/ja/notes/${encodedSlug}`,
+        ...(lastmod ? { lastmod } : {}),
+      });
+    }
+  }
+
+  const enHomeLastmod = maxIsoDate(enDates);
+  const jaHomeLastmod = maxIsoDate(jaDates);
+
+  return [
+    { path: '/', ...(enHomeLastmod ? { lastmod: enHomeLastmod } : {}) },
+    { path: '/ja', ...(jaHomeLastmod ? { lastmod: jaHomeLastmod } : {}) },
+    ...workEntries,
+    ...noteEntries,
+  ];
 }

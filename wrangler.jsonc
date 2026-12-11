@@ -2,6 +2,8 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "takumaru-dev",
   "main": "src/index.tsx",
+  "workers_dev": false,
+  "preview_urls": false,
   "compatibility_date": "2026-12-09",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
