@@ -254,6 +254,33 @@ body {
   will-change: transform;
 }
 
+@keyframes reveal-collapse-wordmark {
+  0%, 100% { opacity: 0; }
+  16%, 78% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pinned::after {
+    content: "";
+    position: absolute;
+    left: max(var(--gutter), env(safe-area-inset-left));
+    bottom: 12px;
+    width: clamp(128px, 15vw, 160px);
+    aspect-ratio: 744 / 116;
+    background: url("/collapse-wordmark.svg") center / contain no-repeat;
+    animation: reveal-collapse-wordmark 1s linear var(--wordmark-delay, 0s) both paused;
+  }
+
+  @supports (animation-timeline: scroll(root)) and (animation-range: 1px 2px) {
+    .pinned::after {
+      animation: reveal-collapse-wordmark auto linear both;
+      animation-timeline: scroll(root);
+      /* Finish while the tallest mark and its bottom inset still fit. */
+      animation-range: calc(var(--rest-height) * 2) calc(var(--rest-height) * 3 - 40px);
+    }
+  }
+}
+
 .texture,
 .surface {
   position: absolute;

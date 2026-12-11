@@ -150,6 +150,11 @@ function draw() {
     if (pin) {
       const trim = Math.min(restHeight - minimum, Math.max(0, distance - restHeight));
       pin.style.setProperty('--trim', `${trim}px`);
+      if (!reduced.matches) {
+        // Match the CSS timeline, which ends with 40px of banner remaining.
+        const wordmarkProgress = Math.min(1, trim / Math.max(1, restHeight - 40));
+        pin.style.setProperty('--wordmark-delay', `${-wordmarkProgress}s`);
+      }
     }
   }
   for (const { element, left, top, bottom } of headings) {
