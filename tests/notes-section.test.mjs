@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import test, { after, before } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+function createDb() {
+  const db = new DatabaseSync(':memory:');
+  for (const name of [
+    '0001_create_content_tables.sql',
+    '0002_seed_initial_content.sql',
+    '0003_add_work_thumbnails.sql',
+    '0004_add_takumaru_dev_work.sql',
+    '0005_seo_enrichment_and_ja_localization.sql',
+    '0006_fix_work_note_links.sql',
+    '0007_add_android_view_transition_note.sql',
+  ]) {
+    db.exec(readFileSync(resolve(rootDir, 'migrations', name), 'utf8'));
+  }
+  return db;
+}
+
+function wrapSqliteAsD1(sqliteDb) {
+  function stmt(sql, args = []) {
+    return {
+      bind(...b) {
+        return stmt(sql, b);
+      },
+      async all() {
+        return { results: sqliteDb.prepare(sql).all(...args) };
+      },
+      async first() {
+        return sqliteDb.prepare(sql).get(...args) ?? null;
+      },
+    };
+  }
+  return {
+    prepare(sql) {
+      return stmt(sql);
+    },
+    async batch(stmts) {
+      return Promise.all(stmts.map((s) => s.all()));
+    },
+  };
+}
+
+let tempDir;
+let workerApp;
+
+before(async () => {
+  const esbuildPath = require.resolve('esbuild', {
+    paths: [
+      join(rootDir, 'node_modules'),
+      join(rootDir, 'node_modules/wrangler/node_modules'),
+      join(rootDir, 'node_modules/.pnpm'),
+    ],
+  });
+  const esbuild = await import(pathToFileURL(esbuildPath).href);
+  tempDir = mkdtempSync(join(tmpdir(), 'takumaru-notes-section-test-'));
+
+  await esbuild.build({
+    entryPoints: [resolve(rootDir, 'src/index.tsx')],
+    outfile: join(tempDir, 'worker.cjs'),
+    bundle: true,
+    format: 'cjs',
+    platform: 'node',
+    target: 'node24',
+    jsx: 'automatic',
+    jsxImportSource: 'hono/jsx',
+  });
+
+  workerApp = require(join(tempDir, 'worker.cjs')).default;
+});
+
+after(() => {
+  if (tempDir) {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('NotesSection cleanup removes unused CSS, locale copy, and reveal selector while preserving Archive CSS', () => {
+  const styles = readFileSync(resolve(rootDir, 'src/client/styles.css'), 'utf8');
+  assert.doesNotMatch(styles, /details\[open\]\s*>\s*\.note-body/);
+  assert.doesNotMatch(styles, /\.editorial\s+summary\b/);
+  assert.doesNotMatch(styles, /\.note-index\s+details\b/);
+  assert.doesNotMatch(styles, /\.note-permalink-row\b/);
+  assert.match(styles, /\.archive\[open\]\s+\.archive-meta/);
+  assert.match(styles, /\.archive\s+summary\s*\{/);
+
+  const portfolio = readFileSync(resolve(rootDir, 'src/data/portfolio.ts'), 'utf8');
+  assert.doesNotMatch(portfolio, /\bexpandLabel\b|\bopenNoteLabel\b/);
+
+  const appJs = readFileSync(resolve(rootDir, 'src/client/app.js'), 'utf8');
+  assert.doesNotMatch(appJs, /\.note-index\s+summary/);
+  assert.match(appJs, /\.note-index\s+\.note-summary/);
+});
+
+test('EN and JA NotesSection render date, linked title, and summary only while Archive details and Note detail routes remain intact', async () => {
+  const db = createDb();
+  const env = { DB: wrapSqliteAsD1(db) };
+
+  const expectedSlugs = [
+    'android-chrome-thumbnail-view-transitions',
+    'where-the-server-hands-off-to-the-client',
+    'running-release-checks-in-parallel',
+    'keeping-a-vue-modal-in-sync-with-escape',
+    'finding-storybook-components-on-windows',
+    'four-ways-to-animate-a-react-accordion',
+  ];
+
+  for (const [homePath, expectedPrefix, expectedLang, expectedSummaryMark] of [
+    ['/', '/notes/', 'en', 'Work'],
+    ['/ja', '/ja/notes/', 'ja', '。'],
+  ]) {
+    const homeRes = await workerApp.fetch(new Request(`https://takumaru.dev${homePath}`), env);
+    assert.equal(homeRes.status, 200);
+    const homeHtml = await homeRes.text();
+
+    assert.match(homeHtml, /<details class="archive"><summary>[^<]+<\/summary>/);
+
+    const notesSection = homeHtml.match(/<section class="editorial" id="notes"[\s\S]*?<\/section>/)?.[0] ?? '';
+    assert.ok(notesSection.length > 0, `${homePath} should render #notes section`);
+    assert.doesNotMatch(notesSection, /<details|<\/summary>|\bnote-body\b|\bnote-permalink-row\b/);
+
+    const items = [...notesSection.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+    assert.equal(items.length, expectedSlugs.length, `${homePath} should list all published notes`);
+
+    const renderedSlugs = [];
+    for (const itemHtml of items) {
+      assert.match(
+        itemHtml,
+        /^<time datetime="[^"]+">[^<]+<\/time><h3><a class="work-link" href="([^"]+)">([^<]+)<\/a><\/h3><p class="note-summary">([^<]+)<\/p>$/,
+        `${homePath} note item should contain only date, linked title, and summary`
+      );
+      const href = itemHtml.match(/href="([^"]+)"/)?.[1] ?? '';
+      assert.ok(href.startsWith(expectedPrefix), `${href} should start with ${expectedPrefix}`);
+      const slug = href.slice(expectedPrefix.length);
+      renderedSlugs.push(slug);
+
+      const summary = itemHtml.match(/<p class="note-summary">([\s\S]*?)<\/p>/)?.[1] ?? '';
+      assert.ok(summary.length > 20, `${href} summary should be non-empty`);
+      if (expectedLang === 'ja') {
+        assert.ok(summary.includes(expectedSummaryMark), `${href} summary should be Japanese`);
+      }
+
+      const detailRes = await workerApp.fetch(new Request(`https://takumaru.dev${href}`), env);
+      assert.equal(detailRes.status, 200);
+      const detailHtml = await detailRes.text();
+      assert.ok(detailHtml.includes(`<html lang="${expectedLang}"`));
+      assert.match(detailHtml, /<div class="rich-html work-detail-body">[\s\S]{80,}<\/div>/);
+    }
+
+    assert.deepEqual(renderedSlugs, expectedSlugs);
+  }
+});

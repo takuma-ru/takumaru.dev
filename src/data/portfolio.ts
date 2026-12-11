@@ -172,8 +172,6 @@ export interface LocaleBundle {
   };
   readonly notes: {
     readonly heading: string;
-    readonly expandLabel: string;
-    readonly openNoteLabel: string;
     readonly backToNotesLabel: string;
     readonly publishedLabel: string;
   };
@@ -441,8 +439,6 @@ export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
     },
     notes: {
       heading: 'Notes',
-      expandLabel: 'Read inline summary',
-      openNoteLabel: 'Open note permalink →',
       backToNotesLabel: '← Back to notes',
       publishedLabel: 'Published',
     },
@@ -495,8 +491,6 @@ export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
     },
     notes: {
       heading: 'ノート',
-      expandLabel: '概要を展開',
-      openNoteLabel: 'ノートページを開く →',
       backToNotesLabel: '← ノート一覧に戻る',
       publishedLabel: '公開日',
     },

@@ -24,18 +24,6 @@ export function NotesSection({ notes, locale = 'en' }: NotesSectionProps) {
                 </a>
               </h3>
               <p class="note-summary">{note.summary}</p>
-              <details>
-                <summary>{bundle.notes.expandLabel}</summary>
-                <div
-                  class="rich-html note-body"
-                  dangerouslySetInnerHTML={{ __html: note.safeBodyHtml }}
-                />
-                <p class="note-permalink-row">
-                  <a class="work-link" href={noteHref}>
-                    {bundle.notes.openNoteLabel}
-                  </a>
-                </p>
-              </details>
             </li>
           );
         })}

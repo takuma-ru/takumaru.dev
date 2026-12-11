@@ -3,7 +3,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .work-nav a,
-  .work-detail-header:not(.is-vt-paired), .work-detail-body, details[open] > .note-body, .archive[open] .archive-meta, .text-reveal.is-revealed {
+  .work-detail-header:not(.is-vt-paired), .work-detail-body, .archive[open] .archive-meta, .text-reveal.is-revealed {
     animation: text-arrive var(--text-arrive-duration) var(--md-easing-enter); }
   .text-reveal:not(.is-revealed) {
     opacity: .2; }
@@ -856,8 +856,7 @@ footer {
   margin-top: 32px;
 }
 
-.archive summary,
-.editorial summary {
+.archive summary {
   cursor: pointer;
   padding-block: 8px;
   font-weight: 600;
@@ -924,26 +923,12 @@ footer {
 
 .note-summary {
   max-width: 56ch;
-  margin-bottom: 8px;
   color: var(--color-text-muted);
 }
 
 .editorial time {
   color: var(--color-text-muted);
   font-size: 16px;
-}
-
-.note-index details .note-body {
-  max-width: 56ch;
-  margin-top: 8px;
-}
-
-.note-index details .note-body > :first-child {
-  margin-top: 0;
-}
-
-.note-permalink-row {
-  margin-top: 12px;
 }
 
 .work-link {

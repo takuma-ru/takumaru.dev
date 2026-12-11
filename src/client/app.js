@@ -987,7 +987,6 @@ function initTextReveal() {
     '.note-index time',
     '.note-index h3',
     '.note-index .note-summary',
-    '.note-index summary',
     '#about .about-lead',
     '#about .about-body h3',
     '#about .about-body p',
