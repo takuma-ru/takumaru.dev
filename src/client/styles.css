@@ -267,8 +267,8 @@ html:has(.pinned) {
 }
 
 @keyframes reveal-collapse-wordmark {
-  from { opacity: 0; }
-  16%, to { opacity: 1; }
+  from, to { opacity: 0; }
+  16%, 90% { opacity: 1; }
 }
 
 .pinned::after {
