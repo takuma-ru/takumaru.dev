@@ -20,7 +20,17 @@ export interface WorkItem {
   readonly externalUrls: readonly string[];
 }
 
+export interface TopicLink {
+  readonly slug: string;
+  readonly label: string;
+}
+
+export function topicPath(slug: string, locale: Locale): string {
+  return `${LOCALE_BUNDLES[locale].notesBasePath}/topics/${encodeURIComponent(slug)}`;
+}
+
 export interface NoteItem {
+  readonly topics: readonly TopicLink[];
   readonly slug: string;
   readonly dateTime: string;
   readonly dateLabel: string;
@@ -64,7 +74,17 @@ interface WorkRow {
   updated_at?: string | null;
 }
 
+interface TopicLabels extends TopicLink {
+  label_ja: string;
+}
+
+interface TopicRow extends TopicLabels {
+  description: string;
+  description_ja: string;
+}
+
 interface NoteRow {
+  topics_json: string;
   slug: string;
   published_date: string;
   date_label: string | null;
@@ -98,7 +118,10 @@ const WORK_SELECT_COLUMNS =
   'slug, kind, title, discipline, year, thumbnail_path, thumbnail_alt, summary, body_html, title_ja, discipline_ja, thumbnail_alt_ja, summary_ja, body_html_ja, published_ja, updated_at';
 
 const NOTE_SELECT_COLUMNS =
-  'slug, published_date, date_label, title, summary, body_html, date_label_ja, title_ja, summary_ja, body_html_ja, published_ja, updated_at';
+  `slug, published_date, date_label, title, summary, body_html, date_label_ja, title_ja, summary_ja, body_html_ja, published_ja, updated_at,
+   (SELECT json_group_array(json_object('slug', t.slug, 'label', t.label, 'label_ja', t.label_ja) ORDER BY t.slug)
+    FROM note_topics nt JOIN topics t ON nt.topic_slug = t.slug
+    WHERE nt.note_id = notes.id AND t.published = 1) AS topics_json`;
 
 export function formatNoteDateLabel(
   publishedDate: string,
@@ -261,6 +284,11 @@ function mapWorkRow(row: WorkRow, locale: Locale): WorkItem {
   };
 }
 
+function localizeTopics(row: NoteRow, locale: Locale): TopicLink[] {
+  const topics: TopicLabels[] = JSON.parse(row.topics_json);
+  return topics.map((topic) => ({ slug: topic.slug, label: locale === 'ja' ? topic.label_ja : topic.label }));
+}
+
 function mapNoteRow(row: NoteRow, locale: Locale): NoteItem {
   const hasEn = hasPublishedEnglishNote(row);
   const hasJa = hasPublishedJapaneseNote(row);
@@ -274,6 +302,7 @@ function mapNoteRow(row: NoteRow, locale: Locale): NoteItem {
 
   return {
     slug: row.slug,
+    topics: localizeTopics(row, locale),
     dateTime: row.published_date,
     dateLabel: formatNoteDateLabel(row.published_date, rawDateLabel, locale),
     title,
@@ -373,6 +402,28 @@ export async function getNoteBySlug(
   return mapNoteRow(row, locale);
 }
 
+export async function getTopicPage(db: D1Database, slug: string, locale: Locale) {
+  const [topicResult, notesResult] = await db.batch([
+    db.prepare('SELECT slug, label, label_ja, description, description_ja FROM topics WHERE slug = ? AND published = 1').bind(slug),
+    db.prepare(`SELECT ${NOTE_SELECT_COLUMNS} FROM notes
+      WHERE published = 1 AND id IN (SELECT note_id FROM note_topics WHERE topic_slug = ?)
+      ORDER BY published_date DESC, sort_order ASC, id DESC`).bind(slug),
+  ]);
+  const topic = topicResult.results[0] as unknown as TopicRow | undefined;
+  if (!topic) return null;
+  const rows = notesResult.results as unknown as NoteRow[];
+  const notes = rows.filter(locale === 'ja' ? hasPublishedJapaneseNote : hasPublishedEnglishNote)
+    .map((row) => mapNoteRow(row, locale));
+  if (!notes.length) return null;
+  return {
+    label: locale === 'ja' ? topic.label_ja : topic.label,
+    description: locale === 'ja' ? topic.description_ja : topic.description,
+    hasEn: rows.some(hasPublishedEnglishNote),
+    hasJa: rows.some(hasPublishedJapaneseNote),
+    notes,
+  };
+}
+
 function maxIsoDate(dates: readonly (string | undefined)[]): string | undefined {
   let latest: string | undefined;
   for (const d of dates) {
@@ -420,12 +471,14 @@ export async function getPublicRouteEntries(db: D1Database): Promise<PublicRoute
     }
   }
 
+  const topicPaths = new Set<string>();
   for (const row of noteRows) {
     const encodedSlug = encodeURIComponent(row.slug);
     const noteDate = extractIsoDate(row.published_date);
     const updatedDate = extractIsoDate(row.updated_at);
     const lastmod = maxIsoDate([noteDate, updatedDate]);
     if (hasPublishedEnglishNote(row)) {
+      for (const topic of localizeTopics(row, 'en')) topicPaths.add(topicPath(topic.slug, 'en'));
       enDates.push(lastmod);
       noteEntries.push({
         path: `/notes/${encodedSlug}`,
@@ -433,6 +486,7 @@ export async function getPublicRouteEntries(db: D1Database): Promise<PublicRoute
       });
     }
     if (hasPublishedJapaneseNote(row)) {
+      for (const topic of localizeTopics(row, 'ja')) topicPaths.add(topicPath(topic.slug, 'ja'));
       jaDates.push(lastmod);
       noteEntries.push({
         path: `/ja/notes/${encodedSlug}`,
@@ -449,5 +503,6 @@ export async function getPublicRouteEntries(db: D1Database): Promise<PublicRoute
     { path: '/ja', ...(jaHomeLastmod ? { lastmod: jaHomeLastmod } : {}) },
     ...workEntries,
     ...noteEntries,
+    ...Array.from(topicPaths, (path) => ({ path })),
   ];
 }

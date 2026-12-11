@@ -1,3 +1,4 @@
+import { TopicLinks } from './NotesSection';
 import { getLocaleBundle, type Locale } from '../data/portfolio';
 import type { NoteItem } from '../lib/content';
 import type { BreadcrumbItem } from './Breadcrumbs';
@@ -56,6 +57,7 @@ export function NoteDetailPage({
                 {note.dateLabel}
               </time>
             </p>
+            <TopicLinks topics={note.topics} locale={locale} />
           </div>
           <div
             class="rich-html work-detail-body"

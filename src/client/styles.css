@@ -934,6 +934,20 @@ footer {
   margin-top: 24px;
 }
 
+.note-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+  margin-block: .5rem;
+  font-size: .875rem;
+}
+
+.note-topics a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
 .note-index h3 {
   margin: 4px 0 8px;
   width: fit-content;

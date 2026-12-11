@@ -1,5 +1,14 @@
 import { getLocaleBundle, type Locale } from '../data/portfolio';
-import type { NoteItem } from '../lib/content';
+import { topicPath, type NoteItem, type TopicLink } from '../lib/content';
+
+export function TopicLinks({ topics, locale }: { topics: readonly TopicLink[]; locale: Locale }) {
+  if (!topics.length) return null;
+  return (
+    <div class="note-topics" role="group" aria-label={locale === 'ja' ? 'トピック' : 'Topics'}>
+      {topics.map((topic) => <a rel="tag" href={topicPath(topic.slug, locale)}>{topic.label}</a>)}
+    </div>
+  );
+}
 
 export interface NotesSectionProps {
   readonly notes: readonly NoteItem[];
@@ -26,6 +35,7 @@ export function NotesSection({ notes, locale = 'en' }: NotesSectionProps) {
                 </a>
               </h3>
               <p class="note-summary">{note.summary}</p>
+              <TopicLinks topics={note.topics} locale={locale} />
             </li>
           );
         })}

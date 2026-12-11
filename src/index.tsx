@@ -1,3 +1,5 @@
+import { NotesSection } from './components/NotesSection';
+import { SiteFooter } from './components/SiteFooter';
 import { type Context, Hono } from 'hono';
 import type { PropsWithChildren } from 'hono/jsx';
 import { jsxRenderer } from 'hono/jsx-renderer';
@@ -13,7 +15,7 @@ import {
   type Locale,
   PROFILE_SAME_AS,
 } from './data/portfolio';
-import { getNoteBySlug, getPortfolioContent, getWorkBySlug } from './lib/content';
+import { getNoteBySlug, getPortfolioContent, getWorkBySlug, getTopicPage, topicPath } from './lib/content';
 import { registerCrawlRoutes } from './lib/crawl';
 import { highlightCodeBlock, highlightRichHtmlCodeBlocks } from './lib/highlight';
 import type { SeoRenderProps } from './lib/seo';
@@ -221,6 +223,40 @@ async function renderNoteDetail(
     }
   );
 }
+
+async function renderTopic(c: Context<{ Bindings: Env }>, locale: Locale) {
+  const slug = c.req.param('slug')!;
+  const topic = await getTopicPage(c.env.DB, slug, locale);
+  if (!topic) return c.notFound();
+  const bundle = getLocaleBundle(locale);
+  const path = topicPath(slug, locale);
+  const alternates = buildAlternates(topic.hasEn, topic.hasJa, topicPath(slug, 'en'), topicPath(slug, 'ja'));
+  const breadcrumbs = [
+    { name: bundle.homeBreadcrumbLabel, path: bundle.homePath },
+    { name: bundle.notesBreadcrumbLabel, path: bundle.homeNotesHref },
+    { name: topic.label, path },
+  ];
+  return c.render(
+    <>
+      <div class="surface" aria-hidden="true" />
+      <main class="work-detail">
+        <nav class="work-detail-nav"><a href={bundle.homeNotesHref}>{bundle.notes.backToNotesLabel}</a></nav>
+        <h1>{topic.label}</h1>
+        <p>{topic.description}</p>
+        <NotesSection notes={topic.notes} locale={locale} />
+      </main>
+      <SiteFooter locale={locale} breadcrumbs={breadcrumbs} alternateHref={locale === 'ja' ? alternates?.en : alternates?.ja} />
+    </>,
+    {
+      lang: locale, pageType: 'topic', canonicalPath: path, alternates, breadcrumbs,
+      title: `${topic.label} — ${bundle.notesBreadcrumbLabel} — ${bundle.siteTitle}`,
+      description: topic.description, headline: topic.label,
+    }
+  );
+}
+
+app.get('/notes/topics/:slug', (c) => renderTopic(c, 'en'));
+app.get('/ja/notes/topics/:slug', (c) => renderTopic(c, 'ja'));
 
 app.get('/', (c) => renderPortfolio(c, 'en'));
 app.get('/ja', (c) => renderPortfolio(c, 'ja'));

@@ -1,7 +1,7 @@
 import { FOOTER_COPY, SKILLS_COPY } from '../data/portfolio';
 
 export type Locale = 'en' | 'ja';
-export type PageType = 'home' | 'work' | 'note' | 'not_found';
+export type PageType = 'home' | 'work' | 'note' | 'topic' | 'not_found';
 
 export interface AlternatePaths {
   readonly en?: string;
@@ -540,6 +540,8 @@ function buildJsonLdGraph(params: {
       workNode.image = [explicitImageUrl];
     }
     graph.push(workNode);
+  } else if (pageType === 'topic') {
+    graph.push({ '@type': 'CollectionPage', '@id': canonicalUrl, name: itemHeadline, description, inLanguage: lang });
   } else if (pageType === 'note') {
     const blogPosting: Record<string, unknown> = {
       '@type': 'BlogPosting',

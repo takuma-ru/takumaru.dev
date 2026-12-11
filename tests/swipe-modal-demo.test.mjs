@@ -54,6 +54,7 @@ before(async () => {
     '0004_add_takumaru_dev_work.sql',
     '0005_seo_enrichment_and_ja_localization.sql',
     '0006_fix_work_note_links.sql',
+    '0008_note_topics.sql',
   ];
   for (const name of migrationFiles) {
     const sql = await readFile(resolve(rootDir, 'migrations', name), 'utf8');

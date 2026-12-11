@@ -482,6 +482,7 @@ test('0007 preserves custom author edits and resolves pre-existing custom slugs 
 test('0007 SSR pages, work-to-note links, sitemap, and scripts/check-seo.mjs pass end-to-end', async () => {
   const db = createPopulatedDbThrough0006();
   db.exec(MIGRATION_0007);
+  db.exec(loadMigration('0008_note_topics.sql'));
 
   const { server, baseUrl } = await startWorkerTestServer(workerApp, db);
   try {

@@ -20,6 +20,7 @@ function createDb() {
     '0005_seo_enrichment_and_ja_localization.sql',
     '0006_fix_work_note_links.sql',
     '0007_add_android_view_transition_note.sql',
+    '0008_note_topics.sql',
   ]) {
     db.exec(readFileSync(resolve(rootDir, 'migrations', name), 'utf8'));
   }
@@ -147,8 +148,8 @@ test('EN and JA NotesSection render date, linked title, and summary only while A
     for (const itemHtml of items) {
       assert.match(
         itemHtml,
-        /^<time datetime="[^"]+" data-note-date="([^"]+)">[^<]+<\/time><h3 data-note-title="([^"]+)"><a class="work-link" href="([^"]+)">([^<]+)<\/a><\/h3><p class="note-summary">([^<]+)<\/p>$/,
-        `${homePath} note item should contain only date, linked title, and summary`
+        /^<time datetime="[^"]+" data-note-date="([^"]+)">[^<]+<\/time><h3 data-note-title="([^"]+)"><a class="work-link" href="([^"]+)">([^<]+)<\/a><\/h3><p class="note-summary">([^<]+)<\/p><div class="note-topics".+<\/div>$/,
+        `${homePath} note item should contain its date, linked title, summary, and topics`
       );
       const dataDateSlug = itemHtml.match(/<time[^>]+data-note-date="([^"]+)">/)?.[1] ?? '';
       const dataSlug = itemHtml.match(/<h3 data-note-title="([^"]+)">/)?.[1] ?? '';
@@ -168,6 +169,15 @@ test('EN and JA NotesSection render date, linked title, and summary only while A
       const detailRes = await workerApp.fetch(new Request(`https://takumaru.dev${href}`), env);
       assert.equal(detailRes.status, 200);
       const detailHtml = await detailRes.text();
+      const tags = [...itemHtml.matchAll(/<a rel="tag" href="([^"]+)">([^<]+)<\/a>/g)];
+      assert.ok(tags.length > 0);
+      for (const [anchor, topicHref] of tags) {
+        assert.ok(detailHtml.includes(anchor));
+        assert.ok(topicHref.startsWith(expectedPrefix + 'topics/'));
+        const page = await workerApp.fetch(new Request('https://takumaru.dev' + topicHref), env);
+        assert.equal(page.status, 200);
+        assert.ok((await page.text()).includes(`href="${href}"`));
+      }
       assert.ok(detailHtml.includes(`<html lang="${expectedLang}"`));
       assert.ok(detailHtml.includes(`<h1 tabindex="-1" data-note-title="${slug}">`));
       assert.match(detailHtml, new RegExp(`<time datetime="[^"]+" data-note-date="${slug}">[^<]+</time>`));
@@ -176,4 +186,28 @@ test('EN and JA NotesSection render date, linked title, and summary only while A
 
     assert.deepEqual(renderedSlugs, expectedSlugs);
   }
+});
+
+test('topic visibility follows editorial status and published translations', async () => {
+  const db = createDb();
+  const env = { DB: wrapSqliteAsD1(db) };
+  const load = (path) => workerApp.fetch(new Request('https://takumaru.dev' + path), env);
+  const path = '/notes/topics/developer-tools';
+  db.exec("UPDATE notes SET published_ja = 0 WHERE id IN (SELECT note_id FROM note_topics WHERE topic_slug = 'developer-tools')");
+  assert.equal((await load('/ja' + path)).status, 404);
+  const page = await load(path);
+  assert.equal(page.status, 200);
+  assert.doesNotMatch(await page.text(), /hreflang="ja"/);
+  let sitemap = await (await load('/sitemap.xml')).text();
+  assert.ok(sitemap.includes('takumaru.dev' + path));
+  assert.ok(!sitemap.includes('/ja' + path));
+  db.exec("UPDATE topics SET published = 0 WHERE slug = 'developer-tools'");
+  for (const hidden of [path, '/notes/topics/unknown']) {
+    const response = await load(hidden);
+    assert.equal(response.status, 404);
+    assert.match(await response.text(), /noindex/);
+  }
+  sitemap = await (await load('/sitemap.xml')).text();
+  assert.ok(!sitemap.includes(path));
+  assert.ok(!(await (await load('/')).text()).includes(path));
 });

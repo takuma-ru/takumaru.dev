@@ -63,6 +63,7 @@ function createDb() {
     '0005_seo_enrichment_and_ja_localization.sql',
     '0006_fix_work_note_links.sql',
     '0007_add_android_view_transition_note.sql',
+    '0008_note_topics.sql',
   ]) {
     db.exec(readFileSync(resolve(rootDir, 'migrations', name), 'utf8'));
   }
