@@ -125,7 +125,7 @@ a.archive-thumb {
 
 :root {
   --collapse-wordmark-width: clamp(115.2px, 13.5vw, 144px);
-  --collapse-wordmark-padding: 8px;
+  --collapse-wordmark-padding: 10px;
   --collapsed-banner-height: calc(var(--collapse-wordmark-width) * 116 / 744 + 2 * var(--collapse-wordmark-padding));
   --rest-height: calc(100dvh / 3);
   --opening-height: calc(100svh / 3);
