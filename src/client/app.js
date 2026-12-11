@@ -5,7 +5,7 @@ const surface = document.querySelector('.surface');
 const header = document.querySelector('header');
 const workNav = document.querySelector('.work-nav');
 const topLink = document.querySelector('a[href="#top"]');
-const windows = [...document.querySelectorAll('.wordmark, h2, #about h3, #skills h3, .footer-opening, .detail-refresh-slot')];
+const windows = [...document.querySelectorAll('.wordmark, h2, #about h3, #skills h3, .footer-opening, .detail-refresh-slot, .work-range-art')];
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 
 // Share the decoded full-size artwork between the banner and all masked surfaces.
@@ -380,6 +380,7 @@ function initThumbnailFallbacks() {
 function initWorkCarousel() {
   const carousel = document.querySelector('#selected-work-track');
   const list = carousel?.querySelector('.work-list');
+  const range = document.querySelector('.work-range');
   const prevBtn = document.querySelector('[data-carousel-prev]');
   const nextBtn = document.querySelector('[data-carousel-next]');
   if (!carousel || !list || !prevBtn || !nextBtn) {
@@ -398,6 +399,14 @@ function initWorkCarousel() {
 
   function updateControls() {
     const { current, maxScroll } = getBounds();
+    if (range) {
+      range.hidden = maxScroll === 0;
+      if (maxScroll > 0) {
+        const offset = Math.max(0, Math.min(current, maxScroll));
+        range.style.setProperty('--range-start', `${100 * offset / carousel.scrollWidth}%`);
+        range.style.setProperty('--range-end', `${100 * (maxScroll - offset) / carousel.scrollWidth}%`);
+      }
+    }
     prevBtn.disabled = current <= 2;
     nextBtn.disabled = maxScroll <= 2 || current >= maxScroll - 2;
   }

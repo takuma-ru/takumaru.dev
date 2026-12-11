@@ -573,6 +573,24 @@ h3 {
   display: none;
 }
 
+.work-range {
+  position: relative;
+  height: 4px;
+  margin-top: 12px;
+  border-radius: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-text-muted) 30%, transparent);
+}
+
+.work-range-art {
+  position: absolute;
+  inset: 0;
+  background: var(--color-accent) var(--art) no-repeat;
+  background-size: 100vmax auto;
+  clip-path: inset(0 var(--range-end) 0 var(--range-start) round 2px);
+}
+
 .work-carousel:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 4px;

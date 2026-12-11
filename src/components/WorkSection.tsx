@@ -118,6 +118,9 @@ export function WorkSection({ selectedWorks, archiveWorks, locale = 'en' }: Work
           ))}
         </ul>
       </div>
+      <div class="work-range" aria-hidden="true" hidden>
+        <span class="work-range-art" />
+      </div>
       <details class="archive">
         <summary>{bundle.work.archiveSummary}</summary>
         <ul>
