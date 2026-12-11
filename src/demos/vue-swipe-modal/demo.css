@@ -1,0 +1,291 @@
+.work-demo {
+  margin-top: 32px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .work-demo > h2,
+  .work-demo-intro,
+  .work-demo-example {
+    animation: text-arrive var(--text-arrive-duration) var(--md-easing-enter);
+  }
+}
+
+.work-demo > h2 {
+  margin-bottom: 12px;
+}
+
+.work-demo-intro {
+  margin-bottom: 16px;
+  color: var(--color-text-muted);
+}
+
+html:lang(ja) .work-demo-intro,
+html:lang(ja) .vsm-sheet-hint {
+  line-height: 26px;
+}
+
+.vsm-demo-card {
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--color-card);
+  border: 1px solid color-mix(in srgb, var(--color-text-muted) 20%, transparent);
+}
+
+.vsm-demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.vsm-open-btn,
+.vsm-close-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  cursor: pointer;
+}
+
+.vsm-open-btn {
+  background: var(--color-accent);
+  color: var(--color-background);
+}
+
+.vsm-open-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent) 86%, var(--color-text));
+}
+
+.vsm-open-btn:active:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent) 76%, var(--color-background));
+}
+
+.vsm-open-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.vsm-close-btn {
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--color-text) 10%, var(--color-background));
+  color: var(--color-text);
+  border: 1px solid color-mix(in srgb, var(--color-text-muted) 26%, transparent);
+}
+
+.vsm-close-btn:hover {
+  background: color-mix(in srgb, var(--color-accent) 20%, var(--color-background));
+}
+
+.vsm-close-btn:active {
+  background: var(--color-accent);
+  color: var(--color-background);
+}
+
+.vsm-open-btn:focus-visible,
+.vsm-close-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vsm-open-btn,
+  .vsm-close-btn {
+    transition: background-color var(--md-sys-motion-duration-short3) var(--md-easing-standard),
+      color var(--md-sys-motion-duration-short3) var(--md-easing-standard),
+      transform var(--md-sys-motion-duration-short3) var(--md-easing-standard);
+  }
+  .vsm-open-btn:active:not(:disabled),
+  .vsm-close-btn:active {
+    transform: scale(0.97);
+  }
+}
+
+.vsm-state-readout {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.vsm-state-key,
+.vsm-state-bool,
+.vsm-sheet-state code,
+.work-demo code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.25px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.vsm-state-key {
+  color: var(--color-text-muted);
+}
+
+.vsm-state-bool {
+  font-weight: 700;
+}
+
+.vsm-state-bool.is-open {
+  color: var(--color-accent);
+}
+
+.vsm-state-label {
+  color: var(--color-text-muted);
+}
+
+.work-demo-example {
+  margin-top: 24px;
+}
+
+.work-demo-example h3 {
+  margin: 0 0 10px;
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.work-demo-example pre {
+  margin: 0;
+  background: var(--color-card);
+  padding: 12px 16px;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+/* Override @takuma-ru/vue-swipe-modal injected scoped styles with site theme tokens */
+dialog.swipe-modal.modal-style.vsm-sheet {
+  inset-inline: 0;
+  margin-inline: auto;
+  width: min(100vw, 44rem);
+  max-width: 100vw;
+  background-color: var(--color-card);
+  color: var(--color-text);
+  border-top: 1px solid color-mix(in srgb, var(--color-text-muted) 24%, transparent);
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -8px 32px color-mix(in srgb, #000 35%, transparent);
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+:root[data-theme="light"] dialog.swipe-modal.modal-style.vsm-sheet {
+  box-shadow: 0 -6px 24px color-mix(in srgb, #101714 14%, transparent);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) dialog.swipe-modal.modal-style.vsm-sheet {
+    box-shadow: 0 -6px 24px color-mix(in srgb, #101714 14%, transparent);
+  }
+}
+
+dialog.swipe-modal.modal-style.vsm-sheet::backdrop {
+  background-color: color-mix(in srgb, var(--color-background) 62%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+dialog.swipe-modal.modal-style.vsm-sheet .swipe-modal-content {
+  outline: none;
+}
+
+dialog.swipe-modal.modal-style.vsm-sheet .swipe-modal-content > .panel {
+  overflow-y: auto;
+}
+
+dialog.swipe-modal.modal-style.vsm-sheet .swipe-modal-drag-handle-wrapper {
+  touch-action: none;
+}
+
+dialog.swipe-modal.modal-style.vsm-sheet .swipe-modal-drag-handle {
+  background-color: var(--color-card-icon);
+}
+
+.vsm-sheet-inner {
+  padding: 4px var(--gutter) max(24px, env(safe-area-inset-bottom, 0px));
+}
+
+.vsm-sheet-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.vsm-sheet-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.vsm-sheet-state {
+  margin-top: 12px;
+  color: var(--color-text);
+}
+
+.vsm-sheet-hint {
+  margin-top: 8px;
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 480px) {
+  .vsm-demo-bar {
+    align-items: stretch;
+  }
+  .vsm-open-btn {
+    width: 100%;
+  }
+  .vsm-state-readout {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (forced-colors: active) {
+  .vsm-demo-card {
+    border: 1px solid CanvasText;
+  }
+  .vsm-open-btn,
+  .vsm-close-btn {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonBorder;
+  }
+  .vsm-open-btn:hover:not(:disabled),
+  .vsm-close-btn:hover {
+    border-color: Highlight;
+    color: Highlight;
+  }
+  .vsm-open-btn:focus-visible,
+  .vsm-close-btn:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  .vsm-state-readout {
+    border: 1px solid CanvasText;
+  }
+  dialog.swipe-modal.modal-style.vsm-sheet {
+    background-color: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  dialog.swipe-modal.modal-style.vsm-sheet .swipe-modal-drag-handle {
+    background-color: CanvasText;
+  }
+}

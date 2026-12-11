@@ -20,7 +20,7 @@
   ],
   "build": {
     "command": "node scripts/build-assets.mjs",
-    "watch_dir": ["src/client", "scripts"]
+    "watch_dir": ["src/client", "src/demos", "scripts"]
   },
   "observability": {
     "enabled": true,

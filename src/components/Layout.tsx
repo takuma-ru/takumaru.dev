@@ -185,9 +185,15 @@ const HEAD_BOOT_SCRIPT = `(() => {
 })();`;
 
 export function Layout(props: LayoutProps) {
-  const { children, preloadImage } = props;
+  const { children, preloadImage, extraStyles = [], extraScripts = [] } = props;
   const meta = resolveSeoMetadata(props);
   const safePreloadImage = normalizeAssetPath(preloadImage);
+  const safeExtraStyles = extraStyles
+    .map((href) => normalizeAssetPath(href))
+    .filter((href): href is string => Boolean(href));
+  const safeExtraScripts = extraScripts
+    .map((src) => normalizeAssetPath(src))
+    .filter((src): src is string => Boolean(src));
 
   return (
     <html lang={meta.lang}>
@@ -261,7 +267,13 @@ export function Layout(props: LayoutProps) {
           <link rel="preload" as="image" href={safePreloadImage} fetchpriority="high" />
         ) : null}
         <link rel="stylesheet" href="/styles.css" />
+        {safeExtraStyles.map((href) => (
+          <link key={href} rel="stylesheet" href={href} />
+        ))}
         <script blocking="render" defer src="/app.js" />
+        {safeExtraScripts.map((src) => (
+          <script key={src} type="module" src={src} />
+        ))}
         <link
           rel="preload"
           as="font"

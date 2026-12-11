@@ -246,7 +246,7 @@ if (refreshLabel && refreshText) {
       if (
         scrollY > 0 ||
         event.touches.length !== 1 ||
-        event.target.closest('a, button, input, textarea, select, summary, [contenteditable]')
+        event.target.closest('a, button, input, textarea, select, summary, [contenteditable], dialog, [data-vsm-demo]')
       ) {
         return;
       }

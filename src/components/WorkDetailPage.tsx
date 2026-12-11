@@ -2,6 +2,7 @@ import { getLocaleBundle, type Locale } from '../data/portfolio';
 import type { WorkItem } from '../lib/content';
 import { type BreadcrumbItem, Breadcrumbs } from './Breadcrumbs';
 import { SiteFooter } from './SiteFooter';
+import { SwipeModalDemoSection } from './SwipeModalDemoSection';
 
 export interface WorkDetailPageProps {
   readonly work: WorkItem;
@@ -18,6 +19,7 @@ export function WorkDetailPage({
 }: WorkDetailPageProps) {
   const bundle = getLocaleBundle(locale);
   const selectedSlug = work.kind === 'selected' ? work.slug : undefined;
+  const hasSwipeModalDemo = work.slug === 'vue-swipe-modal';
 
   return (
     <>
@@ -86,6 +88,7 @@ export function WorkDetailPage({
               <i aria-hidden="true" />
             </div>
           )}
+          {hasSwipeModalDemo ? <SwipeModalDemoSection locale={locale} /> : null}
           <div
             class="rich-html work-detail-body"
             dangerouslySetInnerHTML={{ __html: work.safeBodyHtml }}

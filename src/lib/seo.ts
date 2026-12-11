@@ -35,6 +35,8 @@ export interface SeoRenderProps {
   readonly jobTitle?: string | null;
   readonly worksFor?: string | null;
   readonly knowsAbout?: readonly string[] | null;
+  readonly extraStyles?: readonly string[];
+  readonly extraScripts?: readonly string[];
 }
 
 export interface ResolvedAlternateLink {

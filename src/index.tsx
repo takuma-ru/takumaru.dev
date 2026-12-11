@@ -124,6 +124,7 @@ async function renderWorkDetail(
     { name: bundle.workBreadcrumbLabel, path: bundle.homeWorkHref },
     { name: work.title, path: currentPath },
   ] as const;
+  const hasSwipeModalDemo = work.slug === 'vue-swipe-modal';
 
   return c.render(
     <WorkDetailPage
@@ -148,6 +149,8 @@ async function renderWorkDetail(
       discipline: work.discipline,
       authorName: bundle.authorName,
       sameAs: work.externalUrls.length > 0 ? work.externalUrls : undefined,
+      extraStyles: hasSwipeModalDemo ? ['/demos/vue-swipe-modal.css'] : undefined,
+      extraScripts: hasSwipeModalDemo ? ['/demos/vue-swipe-modal.js'] : undefined,
     }
   );
 }
