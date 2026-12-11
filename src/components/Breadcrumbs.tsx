@@ -19,8 +19,7 @@ export function Breadcrumbs({ items, ariaLabel }: BreadcrumbsProps) {
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
           return (
-            <li key={item.path}>
-              {index > 0 ? <span class="breadcrumb-sep" aria-hidden="true">/</span> : null}
+            <li key={item.path} style={{ marginInlineStart: `${index}rem` }}>
               {isLast ? (
                 <span aria-current="page">{item.name}</span>
               ) : (

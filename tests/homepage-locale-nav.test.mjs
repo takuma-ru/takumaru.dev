@@ -171,6 +171,13 @@ test('Detail pages omit topbar locale-nav and orphan CSS while keeping back link
       ),
       `${path} should render the breadcrumb as the first child of the site footer`
     );
+    const list = html.match(/<nav class="breadcrumb"[^>]*><ol>(.*?)<\/ol><\/nav>/s)?.[1];
+    assert.ok(list);
+    assert.deepEqual(
+      [...list.matchAll(/<li style="margin-inline-start:(\d+rem)">/g)].map(match => match[1]),
+      ['0rem', '1rem', '2rem']
+    );
+    assert.doesNotMatch(list, /breadcrumb-sep/);
     assert.ok(html.includes('"@type":"BreadcrumbList"'));
     assert.ok(html.includes(`rel="canonical" href="https://takumaru.dev${path}"`));
     assert.ok(html.includes('rel="alternate" hreflang="en"'));

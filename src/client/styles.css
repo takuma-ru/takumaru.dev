@@ -1111,10 +1111,8 @@ pre.shiki span[style*="--shiki-dark-font-weight"] {
 }
 
 .breadcrumb ol {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
+  display: grid;
+  gap: 4px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1124,19 +1122,25 @@ pre.shiki span[style*="--shiki-dark-font-weight"] {
 }
 
 .breadcrumb li {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
+  position: relative;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.breadcrumb-sep {
+.breadcrumb li + li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -0.75rem;
+  inset-block-start: -4px;
+  inline-size: 0.5rem;
+  block-size: 14px;
+  border-inline-start: 1px solid currentColor;
+  border-block-end: 1px solid currentColor;
   opacity: 0.6;
 }
 
 .breadcrumb [aria-current="page"] {
   color: var(--color-text);
-  overflow-wrap: anywhere;
 }
 
 .work-detail-header h1 {
@@ -1317,6 +1321,10 @@ pre.shiki span[style*="--shiki-dark-font-weight"] {
 }
 
 @media (forced-colors: active) {
+  .breadcrumb li + li::before {
+    border-color: GrayText;
+    opacity: 1;
+  }
   a {
     text-decoration: underline dotted 2px;
   }
