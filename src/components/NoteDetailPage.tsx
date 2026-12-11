@@ -47,7 +47,6 @@ export function NoteDetailPage({
         <nav class="work-detail-nav">
           <a href={bundle.homeNotesHref}>{bundle.notes.backToNotesLabel}</a>
         </nav>
-        <Breadcrumbs items={breadcrumbs} ariaLabel={bundle.breadcrumbAriaLabel} />
         <article>
           <div class="work-detail-header">
             <h1 tabindex={-1} data-note-title={note.slug}>{note.title}</h1>
@@ -63,6 +62,7 @@ export function NoteDetailPage({
             dangerouslySetInnerHTML={{ __html: note.safeBodyHtml }}
           />
         </article>
+        <Breadcrumbs items={breadcrumbs} ariaLabel={bundle.breadcrumbAriaLabel} />
       </main>
       <SiteFooter locale={locale} alternateHref={alternateHref} />
     </>

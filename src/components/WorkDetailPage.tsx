@@ -50,7 +50,6 @@ export function WorkDetailPage({
         <nav class="work-detail-nav">
           <a href={bundle.homeWorkHref}>{bundle.work.backToWorkLabel}</a>
         </nav>
-        <Breadcrumbs items={breadcrumbs} ariaLabel={bundle.breadcrumbAriaLabel} />
         <article>
           <div class="work-detail-header">
             <h1 tabindex={-1} data-work-title={selectedSlug}>{work.title}</h1>
@@ -80,6 +79,7 @@ export function WorkDetailPage({
             dangerouslySetInnerHTML={{ __html: work.safeBodyHtml }}
           />
         </article>
+        <Breadcrumbs items={breadcrumbs} ariaLabel={bundle.breadcrumbAriaLabel} />
       </main>
       <SiteFooter locale={locale} alternateHref={alternateHref} />
     </>
