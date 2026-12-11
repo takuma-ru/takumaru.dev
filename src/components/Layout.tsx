@@ -267,6 +267,12 @@ export function Layout(props: LayoutProps) {
           <link rel="preload" as="image" href={safePreloadImage} fetchpriority="high" />
         ) : null}
         <link rel="stylesheet" href="/styles.css" />
+        {['work', 'note'].includes(meta.pageType) && (
+          <>
+            <link rel="stylesheet" href="/code-copy.css" />
+            <script type="module" src="/code-copy.js" />
+          </>
+        )}
         {meta.lang === 'ja' ? (
           <link rel="stylesheet" href="/fonts/mplus-rounded-1c.css" />
         ) : null}

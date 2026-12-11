@@ -1,0 +1,29 @@
+.code-copy-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .75rem;
+  color: var(--color-text);
+  font-size: .875rem;
+}
+
+.code-copy-controls button {
+  flex: none;
+  min-height: 2.75rem;
+  padding: .375rem .875rem;
+  border: 1px solid var(--color-text-muted);
+  border-radius: .5rem;
+  background: var(--color-card);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.code-copy-controls button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.code-copy-controls + pre {
+  margin-top: .375rem;
+}
