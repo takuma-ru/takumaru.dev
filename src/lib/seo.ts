@@ -16,6 +16,7 @@ export interface BreadcrumbItem {
 
 export interface SeoRenderProps {
   readonly lang?: Locale;
+  readonly documentTitle?: string;
   readonly title?: string;
   readonly description?: string;
   readonly preloadImage?: string | null;

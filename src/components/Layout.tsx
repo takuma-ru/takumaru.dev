@@ -203,7 +203,7 @@ export function Layout(props: LayoutProps) {
         <meta name="color-scheme" content="dark light" />
         <meta name="theme-color" data-theme-hint="dark" media="(prefers-color-scheme: dark)" content="#080808" />
         <meta name="theme-color" data-theme-hint="light" media="(prefers-color-scheme: light)" content="#f3f6f4" />
-        <title>{meta.title}</title>
+        <title>{props.documentTitle ?? meta.title}</title>
         {meta.description ? <meta name="description" content={meta.description} /> : null}
         {meta.robots ? <meta name="robots" content={meta.robots} /> : null}
         {meta.canonicalUrl ? <link rel="canonical" href={meta.canonicalUrl} /> : null}

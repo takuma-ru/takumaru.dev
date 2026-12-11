@@ -75,6 +75,7 @@ async function renderPortfolio(c: Context<{ Bindings: Env }>, locale: Locale): P
     {
       lang: locale,
       title: bundle.siteTitle,
+      documentTitle: bundle.homeTitle,
       description: bundle.homeMetaDescription,
       canonicalPath: homePath,
       alternates: { en: '/', ja: '/ja', xDefault: '/' },

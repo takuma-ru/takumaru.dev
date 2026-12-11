@@ -138,6 +138,7 @@ export interface FooterCopy {
 export interface LocaleBundle {
   readonly locale: Locale;
   readonly siteTitle: string;
+  readonly homeTitle: string;
   readonly homePath: string;
   readonly homeWorkHref: string;
   readonly homeNotesHref: string;
@@ -404,6 +405,7 @@ export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
   en: {
     locale: 'en',
     siteTitle: 'takuma-ru — Portfolio',
+    homeTitle: 'takumaru (takuma-ru) — Vue & TypeScript Frontend Engineer',
     homePath: '/',
     homeWorkHref: '/#work',
     homeNotesHref: '/#notes',
@@ -456,6 +458,7 @@ export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
   ja: {
     locale: 'ja',
     siteTitle: 'takuma-ru — ポートフォリオ',
+    homeTitle: 'takumaru（takuma-ru）｜Vue・TypeScriptのフロントエンドエンジニア',
     homePath: '/ja',
     homeWorkHref: '/ja#work',
     homeNotesHref: '/ja#notes',
