@@ -47,23 +47,9 @@ export function WorkDetailPage({
         </span>
       </div>
       <main class="work-detail">
-        <div class="detail-topbar">
-          <nav class="work-detail-nav">
-            <a href={bundle.homeWorkHref}>{bundle.work.backToWorkLabel}</a>
-          </nav>
-          {alternateHref ? (
-            <nav class="locale-nav" aria-label={bundle.languageNavLabel}>
-              <a
-                class="work-link"
-                href={alternateHref}
-                hreflang={bundle.alternateLocale}
-                lang={bundle.alternateLocale}
-              >
-                {bundle.alternateLanguageName}
-              </a>
-            </nav>
-          ) : null}
-        </div>
+        <nav class="work-detail-nav">
+          <a href={bundle.homeWorkHref}>{bundle.work.backToWorkLabel}</a>
+        </nav>
         <Breadcrumbs items={breadcrumbs} ariaLabel={bundle.breadcrumbAriaLabel} />
         <article>
           <div class="work-detail-header">

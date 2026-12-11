@@ -127,22 +127,63 @@ test('EN and JA homepages omit HeroBanner locale-nav while keeping single recipr
   assert.match(jaAnchorLangLinks[0][0], /href="\/"[^>]*hreflang="en"[^>]*lang="en"/);
 });
 
-test('Detail pages keep topbar locale-nav and shared .locale-nav CSS remains intact', async () => {
+test('Detail pages omit topbar locale-nav and orphan CSS while keeping back links, breadcrumbs, SEO alternates, and single reciprocal footer switch', async () => {
   const styles = readFileSync(resolve(rootDir, 'src/client/styles.css'), 'utf8');
-  assert.match(styles, /\.locale-nav\s*\{[^}]*flex-shrink:\s*0;/);
+  assert.doesNotMatch(styles, /\.locale-nav\s*\{/);
+  assert.doesNotMatch(styles, /\.detail-topbar\s*\{/);
+  assert.match(styles, /\.work-detail-nav\s*\{[^}]*margin-bottom:\s*16px;/);
 
   const db = createDb();
   const env = { DB: wrapSqliteAsD1(db) };
 
-  for (const [path, expectedHref] of [
-    ['/works/takumaru-dev', '/ja/works/takumaru-dev'],
-    ['/ja/works/takumaru-dev', '/works/takumaru-dev'],
-    ['/notes/android-chrome-thumbnail-view-transitions', '/ja/notes/android-chrome-thumbnail-view-transitions'],
-    ['/ja/notes/android-chrome-thumbnail-view-transitions', '/notes/android-chrome-thumbnail-view-transitions'],
+  for (const [path, expectedHref, expectedLang, expectedBackHref, expectedBreadcrumbLabel] of [
+    ['/works/takumaru-dev', '/ja/works/takumaru-dev', 'ja', '/#work', 'Breadcrumb'],
+    ['/ja/works/takumaru-dev', '/works/takumaru-dev', 'en', '/ja#work', 'パンくずリスト'],
+    [
+      '/notes/android-chrome-thumbnail-view-transitions',
+      '/ja/notes/android-chrome-thumbnail-view-transitions',
+      'ja',
+      '/#notes',
+      'Breadcrumb',
+    ],
+    [
+      '/ja/notes/android-chrome-thumbnail-view-transitions',
+      '/notes/android-chrome-thumbnail-view-transitions',
+      'en',
+      '/ja#notes',
+      'パンくずリスト',
+    ],
   ]) {
     const res = await workerApp.fetch(new Request(`https://takumaru.dev${path}`), env);
     assert.equal(res.status, 200);
     const html = await res.text();
-    assert.match(html, new RegExp(`<nav class="locale-nav"[^>]*>[\\s\\S]*?href="${expectedHref}"`));
+
+    assert.doesNotMatch(html, /locale-nav|detail-topbar/);
+    assert.ok(html.includes(`<nav class="work-detail-nav"><a href="${expectedBackHref}">`));
+    assert.ok(html.includes(`aria-label="${expectedBreadcrumbLabel}"`));
+    assert.ok(html.includes(`rel="canonical" href="https://takumaru.dev${path}"`));
+    assert.ok(html.includes('rel="alternate" hreflang="en"'));
+    assert.ok(html.includes('rel="alternate" hreflang="ja"'));
+
+    const footer = html.match(/<footer class="site-footer">([\s\S]*?)<\/footer>/)?.[1] ?? '';
+    const anchorLangLinks = [...html.matchAll(/<a\b[^>]*hreflang="(?:en|ja)"[^>]*>/g)];
+    assert.equal(anchorLangLinks.length, 1);
+    assert.ok(footer.includes(anchorLangLinks[0][0]));
+    assert.match(
+      anchorLangLinks[0][0],
+      new RegExp(`href="${expectedHref}"[^>]*hreflang="${expectedLang}"[^>]*lang="${expectedLang}"`)
+    );
+  }
+
+  db.exec("UPDATE works SET published_ja = 0 WHERE slug = 'takumaru-dev';");
+  db.exec("UPDATE notes SET published_ja = 0 WHERE slug = 'android-chrome-thumbnail-view-transitions';");
+
+  for (const path of ['/works/takumaru-dev', '/notes/android-chrome-thumbnail-view-transitions']) {
+    const res = await workerApp.fetch(new Request(`https://takumaru.dev${path}`), env);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.doesNotMatch(html, /locale-nav|detail-topbar/);
+    assert.doesNotMatch(html, /hreflang="ja"/);
+    assert.equal([...html.matchAll(/<a\b[^>]*hreflang="(?:en|ja)"[^>]*>/g)].length, 0);
   }
 });

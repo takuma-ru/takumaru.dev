@@ -147,7 +147,6 @@ export interface LocaleBundle {
   readonly authorName: string;
   readonly jobTitle: string;
   readonly worksFor: string;
-  readonly languageNavLabel: string;
   readonly currentLanguageName: string;
   readonly alternateLanguageName: string;
   readonly alternateLocale: Locale;
@@ -417,7 +416,6 @@ export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
     authorName: 'takuma-ru',
     jobTitle: 'Frontend specialist',
     worksFor: 'teamLab',
-    languageNavLabel: 'Language',
     currentLanguageName: 'English',
     alternateLanguageName: '日本語',
     alternateLocale: 'ja',
@@ -472,7 +470,6 @@ export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
     authorName: 'takuma-ru',
     jobTitle: 'フロントエンドスペシャリスト',
     worksFor: 'チームラボ（teamLab）',
-    languageNavLabel: '言語切り替え',
     currentLanguageName: '日本語',
     alternateLanguageName: 'English',
     alternateLocale: 'en',

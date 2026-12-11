@@ -44,23 +44,9 @@ export function NoteDetailPage({
         </span>
       </div>
       <main class="work-detail">
-        <div class="detail-topbar">
-          <nav class="work-detail-nav">
-            <a href={bundle.homeNotesHref}>{bundle.notes.backToNotesLabel}</a>
-          </nav>
-          {alternateHref ? (
-            <nav class="locale-nav" aria-label={bundle.languageNavLabel}>
-              <a
-                class="work-link"
-                href={alternateHref}
-                hreflang={bundle.alternateLocale}
-                lang={bundle.alternateLocale}
-              >
-                {bundle.alternateLanguageName}
-              </a>
-            </nav>
-          ) : null}
-        </div>
+        <nav class="work-detail-nav">
+          <a href={bundle.homeNotesHref}>{bundle.notes.backToNotesLabel}</a>
+        </nav>
         <Breadcrumbs items={breadcrumbs} ariaLabel={bundle.breadcrumbAriaLabel} />
         <article>
           <div class="work-detail-header">

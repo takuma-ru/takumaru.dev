@@ -203,10 +203,6 @@ header {
   padding-inline: var(--gutter);
 }
 
-.locale-nav {
-  flex-shrink: 0;
-}
-
 .wordmark {
   width: min(round(nearest, 51vw, 8px), 880px);
   aspect-ratio: 733.4844 / 106.00098;
@@ -1031,17 +1027,8 @@ footer {
   min-height: 100dvh;
 }
 
-.detail-topbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px 24px;
-  margin-bottom: 16px;
-}
-
 .work-detail-nav {
-  margin-bottom: 0;
+  margin-bottom: 16px;
 }
 
 .breadcrumb {
