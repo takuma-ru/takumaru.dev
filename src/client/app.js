@@ -74,9 +74,9 @@ async function loadArtwork() {
 
 loadArtwork();
 
-const collapsedHeight = pin
-  ? parseFloat(getComputedStyle(pin).getPropertyValue('--strip-height'))
-  : 0;
+function collapsedBannerHeight() {
+  return parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+}
 
 // Sample the CSS token for scroll effects driven by JavaScript.
 const standardCurve = new Animation(
@@ -106,6 +106,7 @@ function measure() {
   const containerWidth = frame ? frame.clientWidth : document.documentElement.clientWidth;
   geometry = {
     restHeight,
+    collapsedHeight: collapsedBannerHeight(),
     maxScroll: Math.max(0, document.documentElement.scrollHeight - innerHeight),
     available: Math.max(0, artHeight - innerHeight),
     originX: (containerWidth - artWidth) / 2,
@@ -130,7 +131,7 @@ function scheduleDraw() {
 
 function draw() {
   pendingFrame = 0;
-  const { restHeight, maxScroll, available, originX, headings } = geometry;
+  const { restHeight, collapsedHeight, maxScroll, available, originX, headings } = geometry;
   const minimum = Math.min(collapsedHeight, restHeight);
   const pageY = Math.min(maxScroll, Math.max(0, scrollY));
   const fixed = pageY >= restHeight;
@@ -150,11 +151,8 @@ function draw() {
     if (pin) {
       const trim = Math.min(restHeight - minimum, Math.max(0, distance - restHeight));
       pin.style.setProperty('--trim', `${trim}px`);
-      if (!reduced.matches) {
-        // Match the CSS timeline, which ends with 40px of banner remaining.
-        const wordmarkProgress = Math.min(1, trim / Math.max(1, restHeight - 40));
-        pin.style.setProperty('--wordmark-delay', `${-wordmarkProgress}s`);
-      }
+      const wordmarkProgress = trim / Math.max(1, restHeight - minimum);
+      pin.style.setProperty('--wordmark-delay', `${-wordmarkProgress}s`);
     }
   }
   for (const { element, left, top, bottom } of headings) {
@@ -362,9 +360,8 @@ handleInPageAnchor(exploreWorkLink, '#work', '#work-title', () => {
   if (!workSection) {
     return null;
   }
-  const marginTop = parseFloat(getComputedStyle(workSection).scrollMarginTop) || 0;
   const maxScroll = Math.max(0, document.documentElement.scrollHeight - innerHeight);
-  return Math.min(maxScroll, Math.max(0, workSection.getBoundingClientRect().top + scrollY - marginTop));
+  return Math.min(maxScroll, Math.max(0, workSection.getBoundingClientRect().top + scrollY - collapsedBannerHeight()));
 });
 
 function initThumbnailFallbacks() {
@@ -870,7 +867,7 @@ function restoreHomeWorkTarget(fromSlug, navType) {
   const shouldScrollCard = matchedSaved ? matchedSaved.fromCard !== false || location.hash === '#work' : true;
   if (shouldScrollCard && cardLi) {
     const rect = cardLi.getBoundingClientRect();
-    if (rect.bottom > innerHeight || rect.top < 0) {
+    if (rect.bottom > innerHeight || rect.top < collapsedBannerHeight()) {
       cardLi.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
   }
@@ -931,7 +928,7 @@ function restoreHomeNoteTarget(fromSlug, navType) {
 
   if (noteLi) {
     const rect = noteLi.getBoundingClientRect();
-    if (rect.bottom > innerHeight || rect.top < 8) {
+    if (rect.bottom > innerHeight || rect.top < collapsedBannerHeight()) {
       noteLi.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
   }

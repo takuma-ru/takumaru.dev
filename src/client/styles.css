@@ -118,7 +118,9 @@ img::selection {
 }
 
 :root {
-  --strip-height: 8px;
+  --collapse-wordmark-width: clamp(128px, 15vw, 160px);
+  --collapse-wordmark-padding: 8px;
+  --collapsed-banner-height: calc(var(--collapse-wordmark-width) * 116 / 744 + 2 * var(--collapse-wordmark-padding));
   --rest-height: calc(100dvh / 3);
   --opening-height: calc(100svh / 3);
   --gutter: 24px;
@@ -231,6 +233,10 @@ body {
   height: calc(100svh - 2 * var(--rest-height));
 }
 
+html:has(.pinned) {
+  scroll-padding-top: var(--collapsed-banner-height);
+}
+
 .banner-slot {
   height: var(--rest-height);
 }
@@ -255,35 +261,24 @@ body {
 }
 
 @keyframes reveal-collapse-wordmark {
-  0%, 100% { opacity: 0; }
-  16%, 78% { opacity: 1; }
+  from { opacity: 0; }
+  16%, to { opacity: 1; }
 }
 
-@media (prefers-reduced-motion: no-preference) {
+.pinned::after {
+  content: "";
+  position: absolute;
+  left: max(var(--gutter), env(safe-area-inset-left));
+  bottom: var(--collapse-wordmark-padding);
+  width: var(--collapse-wordmark-width);
+  aspect-ratio: 744 / 116;
+  background: url("/collapse-wordmark.svg") center / contain no-repeat;
+  animation: reveal-collapse-wordmark 1s linear var(--wordmark-delay, 0s) both paused;
+}
+
+@media (forced-colors: none) {
   .pinned::after {
-    content: "";
-    position: absolute;
-    left: max(var(--gutter), env(safe-area-inset-left));
-    bottom: 12px;
-    width: clamp(128px, 15vw, 160px);
-    aspect-ratio: 744 / 116;
-    background: url("/collapse-wordmark.svg") center / contain no-repeat;
-    animation: reveal-collapse-wordmark 1s linear var(--wordmark-delay, 0s) both paused;
-  }
-
-  @media (forced-colors: none) {
-    .pinned::after {
-      filter: brightness(0) opacity(82%);
-    }
-  }
-
-  @supports (animation-timeline: scroll(root)) and (animation-range: 1px 2px) {
-    .pinned::after {
-      animation: reveal-collapse-wordmark auto linear both;
-      animation-timeline: scroll(root);
-      /* Finish while the tallest mark and its bottom inset still fit. */
-      animation-range: calc(var(--rest-height) * 2) calc(var(--rest-height) * 3 - 40px);
-    }
+    filter: brightness(0) opacity(80%);
   }
 }
 
@@ -344,7 +339,7 @@ body {
 }
 
 .loading-art .window {
-  --strip-inset: max(0px, calc((var(--rest-height) - var(--strip-height)) / 2));
+  --strip-inset: max(0px, calc((var(--rest-height) - 8px) / 2));
   clip-path: inset(var(--strip-inset) var(--art-hidden, 100%) var(--strip-inset) 0);
   transition: clip-path var(--md-sys-motion-duration-short3) var(--md-easing-standard);
 }
@@ -383,7 +378,7 @@ body {
     transform: translateY(0);
   }
   to {
-    transform: translateY(min(0px, calc(var(--strip-height) - 100%)));
+    transform: translateY(min(0px, calc(var(--collapsed-banner-height) - 100%)));
   }
 }
 
@@ -392,7 +387,7 @@ body {
     transform: translateY(0);
   }
   to {
-    transform: translateY(max(0px, calc(100% - var(--strip-height))));
+    transform: translateY(max(0px, calc(100% - var(--collapsed-banner-height))));
   }
 }
 
@@ -425,15 +420,19 @@ body {
 
 @supports (animation-timeline: scroll(root)) and (animation-range: 1px 2px) {
   .pinned,
-  .window {
+  .window,
+  .pinned::after {
     animation: collapse-banner auto var(--md-easing-linear) both;
     animation-timeline: scroll(root);
-    animation-range: calc(var(--rest-height) * 2) calc(var(--rest-height) * 3 - var(--strip-height));
+    animation-range: calc(var(--rest-height) * 2) calc(var(--rest-height) * 3 - var(--collapsed-banner-height));
+  }
+  .pinned::after {
+    animation-name: reveal-collapse-wordmark;
   }
   .pinned {
     animation-name: collapse-banner, approach-top;
     animation-timing-function: var(--md-easing-linear);
-    animation-range: calc(var(--rest-height) * 2) calc(var(--rest-height) * 3 - var(--strip-height)), 0px var(--rest-height);
+    animation-range: calc(var(--rest-height) * 2) calc(var(--rest-height) * 3 - var(--collapsed-banner-height)), 0px var(--rest-height);
   }
   .window {
     animation-name: hold-art;
@@ -458,6 +457,12 @@ body {
     .texture {
       animation-name: none, align-window;
     }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pinned::after {
+    animation-timing-function: step-end;
   }
 }
 
@@ -506,7 +511,6 @@ summary:focus-visible {
   position: relative;
   min-width: 0;
   padding: 40px var(--gutter) 0;
-  scroll-margin-top: var(--strip-height);
 }
 
 h2 {
@@ -796,10 +800,6 @@ a.archive-thumb:focus-visible {
   max-width: 54ch;
 }
 
-#about .about-subsection {
-  scroll-margin-top: var(--strip-height);
-}
-
 #about .about-subsection + .about-subsection {
   margin-top: 32px;
 }
@@ -838,16 +838,11 @@ a.archive-thumb:focus-visible {
 
 #skills {
   align-items: start;
-  scroll-margin-top: var(--strip-height);
 }
 
 #skills .skills-content {
   min-width: 0;
   max-width: 54ch;
-}
-
-#skills .skills-group {
-  scroll-margin-top: var(--strip-height);
 }
 
 #skills .skills-group + .skills-group {
