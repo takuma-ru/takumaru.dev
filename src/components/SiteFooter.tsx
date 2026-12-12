@@ -1,3 +1,4 @@
+import { Button, ButtonIcon } from './Button';
 import { SearchEntry } from './SearchEntry';
 import { linkAttributes } from '../lib/links';
 import { getLocaleBundle, type Locale } from '../data/portfolio';
@@ -36,14 +37,14 @@ export function SiteFooter({ locale = 'en', alternateHref, breadcrumbs = [] }: S
             </span>
             <div class="theme-segments" role="group" aria-labelledby="theme-control-label">
               {footer.themeOptions.map((option) => (
-                <button
+                <Button
                   key={option.value}
                   type="button"
                   data-theme-value={option.value}
                   aria-pressed={option.value === 'system' ? 'true' : 'false'}
                 >
                   {option.label}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -66,7 +67,9 @@ export function SiteFooter({ locale = 'en', alternateHref, breadcrumbs = [] }: S
       <dialog id="site-search" class="site-search" aria-labelledby="search-heading">
         <form method="dialog">
           <h2 id="search-heading">{locale === 'ja' ? 'サイト内検索' : 'Search site'}</h2>
-          <button aria-label={locale === 'ja' ? '閉じる' : 'Close'}>×</button>
+          <Button variant="icon" type="submit" aria-label={locale === 'ja' ? '閉じる' : 'Close'}>
+            <ButtonIcon name="close" />
+          </Button>
         </form>
         <input type="search" aria-labelledby="search-heading" autocomplete="off"
           placeholder={locale === 'ja' ? '作品、ノート、タグを検索' : 'Search works, notes and tags'} />

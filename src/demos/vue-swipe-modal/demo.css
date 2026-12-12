@@ -39,77 +39,6 @@ html:lang(ja) .vsm-sheet-hint {
   gap: 12px 16px;
 }
 
-.vsm-open-btn,
-.vsm-close-btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 10px 18px;
-  border: 0;
-  border-radius: 12px;
-  font: inherit;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
-  letter-spacing: 0.1px;
-  cursor: pointer;
-}
-
-.vsm-open-btn {
-  background: var(--color-accent);
-  color: var(--color-background);
-}
-
-.vsm-open-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-accent) 86%, var(--color-text));
-}
-
-.vsm-open-btn:active:not(:disabled) {
-  background: color-mix(in srgb, var(--color-accent) 76%, var(--color-background));
-}
-
-.vsm-open-btn:disabled {
-  opacity: 0.65;
-  cursor: wait;
-}
-
-.vsm-close-btn {
-  flex-shrink: 0;
-  background: color-mix(in srgb, var(--color-text) 10%, var(--color-background));
-  color: var(--color-text);
-  border: 1px solid color-mix(in srgb, var(--color-text-muted) 26%, transparent);
-}
-
-.vsm-close-btn:hover {
-  background: color-mix(in srgb, var(--color-accent) 20%, var(--color-background));
-}
-
-.vsm-close-btn:active {
-  background: var(--color-accent);
-  color: var(--color-background);
-}
-
-.vsm-open-btn:focus-visible,
-.vsm-close-btn:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .vsm-open-btn,
-  .vsm-close-btn {
-    transition: background-color var(--md-sys-motion-duration-short3) var(--md-easing-standard),
-      color var(--md-sys-motion-duration-short3) var(--md-easing-standard),
-      transform var(--md-sys-motion-duration-short3) var(--md-easing-standard);
-  }
-  .vsm-open-btn:active:not(:disabled),
-  .vsm-close-btn:active {
-    transform: scale(0.97);
-  }
-}
-
 .vsm-state-readout {
   display: inline-flex;
   flex-wrap: wrap;
@@ -259,22 +188,6 @@ dialog.swipe-modal.modal-style.vsm-sheet .swipe-modal-drag-handle {
 @media (forced-colors: active) {
   .vsm-demo-card {
     border: 1px solid CanvasText;
-  }
-  .vsm-open-btn,
-  .vsm-close-btn {
-    background: ButtonFace;
-    color: ButtonText;
-    border: 1px solid ButtonBorder;
-  }
-  .vsm-open-btn:hover:not(:disabled),
-  .vsm-close-btn:hover {
-    border-color: Highlight;
-    color: Highlight;
-  }
-  .vsm-open-btn:focus-visible,
-  .vsm-close-btn:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
   }
   .vsm-state-readout {
     border: 1px solid CanvasText;

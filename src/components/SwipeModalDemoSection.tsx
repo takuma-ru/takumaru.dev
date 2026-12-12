@@ -1,3 +1,4 @@
+import { Button } from './Button';
 import type { Locale } from '../data/portfolio';
 
 interface DemoSectionCopy {
@@ -105,9 +106,9 @@ export function SwipeModalDemoSection({ locale, highlightedExampleHtml }: SwipeM
         data-locale={locale}
       >
         <div class="vsm-demo-bar">
-          <button type="button" class="vsm-open-btn" disabled>
+          <Button class="vsm-open-btn" disabled>
             {copy.openLabel}
-          </button>
+          </Button>
           <div class="vsm-state-readout" data-vsm-state="closed">
             <code class="vsm-state-key">v-model</code>
             <span class="vsm-state-sep" aria-hidden="true">

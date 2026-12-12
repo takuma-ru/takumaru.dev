@@ -226,7 +226,7 @@ const SwipeModalDemo = defineComponent({
             {
               ref: triggerRef,
               type: 'button',
-              class: 'vsm-open-btn',
+              class: 'button vsm-open-btn',
               'aria-haspopup': 'dialog',
               'aria-expanded': isOpen.value ? 'true' : 'false',
               onClick: openSheet,
@@ -284,7 +284,7 @@ const SwipeModalDemo = defineComponent({
                     'button',
                     {
                       type: 'button',
-                      class: 'vsm-close-btn',
+                      class: 'button vsm-close-btn',
                       'aria-label': copy.closeAriaLabel,
                       onClick: closeSheet,
                     },

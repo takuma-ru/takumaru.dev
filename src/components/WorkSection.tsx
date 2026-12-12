@@ -1,3 +1,4 @@
+import { Button, ButtonIcon } from './Button';
 import { SearchEntry } from './SearchEntry';
 import { getLocaleBundle, type Locale } from '../data/portfolio';
 import type { WorkItem } from '../lib/content';
@@ -81,31 +82,29 @@ export function WorkSection({ selectedWorks, archiveWorks, locale = 'en' }: Work
   return (
     <section id="work" aria-labelledby="work-title">
       <div class="work-header">
-        <div class="work-heading">
-          <h2 id="work-title" tabindex={-1}>{bundle.work.heading}</h2>
+        <h2 id="work-title" tabindex={-1}>{bundle.work.heading}</h2>
+        <div class="work-actions">
           <SearchEntry locale={locale} />
-        </div>
-        <div class="carousel-controls" role="group" aria-label={bundle.work.controlsAriaLabel}>
-          <button
-            type="button"
-            class="carousel-btn"
-            data-carousel-prev
-            aria-controls="selected-work-track"
-            aria-label={bundle.work.prevLabel}
-            disabled
-          >
-            <span aria-hidden="true">←</span>
-          </button>
-          <button
-            type="button"
-            class="carousel-btn"
-            data-carousel-next
-            aria-controls="selected-work-track"
-            aria-label={bundle.work.nextLabel}
-            disabled={selectedWorks.length <= 1}
-          >
-            <span aria-hidden="true">→</span>
-          </button>
+          <div class="carousel-controls" role="group" aria-label={bundle.work.controlsAriaLabel}>
+            <Button
+              variant="icon"
+              data-carousel-prev
+              aria-controls="selected-work-track"
+              aria-label={bundle.work.prevLabel}
+              disabled
+            >
+              <ButtonIcon name="previous" />
+            </Button>
+            <Button
+              variant="icon"
+              data-carousel-next
+              aria-controls="selected-work-track"
+              aria-label={bundle.work.nextLabel}
+              disabled={selectedWorks.length <= 1}
+            >
+              <ButtonIcon name="next" />
+            </Button>
+          </div>
         </div>
       </div>
       <div
