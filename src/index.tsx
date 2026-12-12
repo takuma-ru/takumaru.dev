@@ -10,7 +10,6 @@ import { NoteDetailPage } from './components/NoteDetailPage';
 import { PortfolioPage } from './components/PortfolioPage';
 import { getSwipeModalExampleCode } from './components/SwipeModalDemoSection';
 import { WorkDetailPage } from './components/WorkDetailPage';
-import { hasWorkSample } from './components/WorkSample';
 import {
   getLocaleBundle,
   KNOWS_ABOUT_TOPICS,
@@ -131,7 +130,6 @@ async function renderWorkDetail(
     { name: work.title, path: currentPath },
   ] as const;
   const hasSwipeModalDemo = work.slug === 'vue-swipe-modal';
-  const demoAsset = hasSwipeModalDemo ? '/demos/vue-swipe-modal' : hasWorkSample(work.slug) ? '/work-sample' : undefined;
   const [nextWork, highlightedBodyHtml, highlightedDemoHtml] = await Promise.all([
     getNextWork(c.env.DB, slug, locale),
     highlightRichHtmlCodeBlocks(work.safeBodyHtml),
@@ -163,8 +161,8 @@ async function renderWorkDetail(
       discipline: work.discipline,
       authorName: bundle.authorName,
       sameAs: work.externalUrls.length > 0 ? work.externalUrls : undefined,
-      extraStyles: demoAsset ? [demoAsset + '.css'] : undefined,
-      extraScripts: demoAsset ? [demoAsset + '.js'] : undefined,
+      extraStyles: hasSwipeModalDemo ? ['/demos/vue-swipe-modal.css'] : undefined,
+      extraScripts: hasSwipeModalDemo ? ['/demos/vue-swipe-modal.js'] : undefined,
     }
   );
 }

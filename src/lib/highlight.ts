@@ -9,6 +9,7 @@ export type HighlightLanguage =
   | 'html'
   | 'vue'
   | 'javascript'
+  | 'tsx'
   | 'typescript'
   | 'css'
   | 'json'
@@ -31,7 +32,7 @@ const LANGUAGE_ALIASES: Record<string, HighlightLanguage> = {
   typescript: 'typescript',
   mts: 'typescript',
   cts: 'typescript',
-  tsx: 'typescript',
+  tsx: 'tsx',
   css: 'css',
   json: 'json',
   jsonc: 'json',
@@ -51,6 +52,7 @@ const GRAMMAR_LOADERS: Record<Exclude<HighlightLanguage, 'text'>, () => Language
   html: () => import('@shikijs/langs-precompiled/html') as unknown as LanguageInput,
   vue: () => import('@shikijs/langs-precompiled/vue') as unknown as LanguageInput,
   javascript: () => import('@shikijs/langs-precompiled/javascript') as unknown as LanguageInput,
+  tsx: () => import('@shikijs/langs-precompiled/tsx') as unknown as LanguageInput,
   typescript: () => import('@shikijs/langs-precompiled/typescript') as unknown as LanguageInput,
   css: () => import('@shikijs/langs-precompiled/css') as unknown as LanguageInput,
   json: () => import('@shikijs/langs-precompiled/json') as unknown as LanguageInput,

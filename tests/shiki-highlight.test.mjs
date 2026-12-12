@@ -80,7 +80,7 @@ test('rich links derive their target from the destination and retain safe rel to
 
 test('precomputed Shiki outputs stay synchronized with live Shiki JS engine rendering', async () => {
   const entries = Object.entries(precomputedMod.PRECOMPUTED_HIGHLIGHTS);
-  assert.equal(entries.length, 6);
+  assert.equal(entries.length, 9);
   for (const [key, cachedHtml] of entries) {
     const splitAt = key.indexOf('\0');
     const lang = key.slice(0, splitAt);

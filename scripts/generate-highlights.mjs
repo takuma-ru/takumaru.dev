@@ -31,6 +31,7 @@ try {
   await esbuild.build({
     entryPoints: [
       resolve(rootDir, 'src/lib/highlight.ts'),
+      resolve(rootDir, 'src/data/work-examples.ts'),
       resolve(rootDir, 'src/components/SwipeModalDemoSection.tsx'),
     ],
     bundle: true,
@@ -46,6 +47,11 @@ try {
   const demoMod = require(join(tempDir, 'components/SwipeModalDemoSection.js'));
 
   const entries = new Map();
+  const { workExamples } = require(join(tempDir, 'data/work-examples.js'));
+  for (const { code, lang } of Object.values(workExamples)) {
+    const html = await highlightMod.highlightCodeBlock(code, lang, { bypassPrecomputed: true });
+    entries.set(`${lang}\0${code}`, html);
+  }
 
   for (const locale of ['en', 'ja']) {
     const code = demoMod.getSwipeModalExampleCode(locale);

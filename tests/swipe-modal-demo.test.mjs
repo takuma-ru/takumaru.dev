@@ -128,22 +128,6 @@ test('EN and JA vue-swipe-modal pages render demo assets, instructions, and Vue 
   assert.match(jaHtml, /最小限の Vue 実装例/);
 });
 
-test('each published work loads only its own demo in both languages', async () => {
-  const env = { DB: createSqliteD1Adapter(sqliteDb) };
-  const works = sqliteDb.prepare('SELECT slug FROM works WHERE published = 1').all();
-  for (const { slug } of works) {
-    for (const prefix of ['', '/ja']) {
-      const response = await workerApp.fetch(new Request(`https://takumaru.dev${prefix}/works/${slug}`), env);
-      const html = await response.text();
-      assert.equal(response.status, 200);
-      assert.equal(html.includes('src="/work-sample.js"'), slug !== 'vue-swipe-modal', slug);
-      assert.equal(html.includes('href="/work-sample.css"'), slug !== 'vue-swipe-modal', slug);
-      assert.equal(html.includes(`data-work-sample="${slug}"`), slug !== 'vue-swipe-modal', slug);
-      assert.equal(html.includes('src="/demos/vue-swipe-modal.js"'), slug === 'vue-swipe-modal', slug);
-    }
-  }
-});
-
 test('unrelated pages do not load Vue or swipe-modal demo assets', async () => {
   const env = { DB: createSqliteD1Adapter(sqliteDb) };
   const paths = [

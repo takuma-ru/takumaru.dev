@@ -3,7 +3,7 @@ import type { WorkItem } from '../lib/content';
 import type { BreadcrumbItem } from './Breadcrumbs';
 import { SiteFooter } from './SiteFooter';
 import { SwipeModalDemoSection } from './SwipeModalDemoSection';
-import { WorkSample } from './WorkSample';
+import { WorkExamples } from './WorkExamples';
 
 export interface WorkDetailPageProps {
   readonly work: WorkItem;
@@ -80,11 +80,12 @@ export function WorkDetailPage({
           )}
           {hasSwipeModalDemo ? (
             <SwipeModalDemoSection locale={locale} highlightedExampleHtml={highlightedDemoHtml} />
-          ) : <WorkSample slug={work.slug} locale={locale} />}
+          ) : null}
           <div
             class="rich-html work-detail-body"
             dangerouslySetInnerHTML={{ __html: work.safeBodyHtml }}
           />
+          <WorkExamples slug={work.slug} locale={locale} />
           {nextWork && (
             <a class="next-work" href={`${bundle.worksBasePath}/${encodeURIComponent(nextWork.slug)}`}>
               <span>{locale === 'ja' ? '次の作品' : 'Next work'} →</span>
