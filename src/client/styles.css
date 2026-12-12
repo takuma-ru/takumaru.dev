@@ -1277,7 +1277,6 @@ pre.shiki span[style*="--shiki-dark-font-weight"] {
   body:has(.work-detail > article) {
     --detail-frame: min(86%, 110rem);
     --reading-width: clamp(49rem, 49vw, 62rem);
-    --reading-size: clamp(1.125rem, 1.05vw, 1.375rem);
   }
 
   /* Center prose-only notes on their reading column. */
@@ -1293,35 +1292,9 @@ pre.shiki span[style*="--shiki-dark-font-weight"] {
     padding-inline: 0;
   }
 
-  .work-detail article .work-detail-header h1 {
-    font-size: clamp(2.5rem, 2.8vw, 4rem);
-    line-height: 1.12;
-  }
-
-  .work-detail-body,
-  .work-detail .work-demo-intro {
-    font-size: var(--reading-size);
-    line-height: 1.6;
-  }
-
   .work-detail-body > :is(p, ul, ol, dl, blockquote, h2, h3, h4):not(:has(img)),
   .work-detail .work-demo-intro {
     max-width: var(--reading-width);
-  }
-
-  html:lang(ja) .work-detail-body :is(p, li),
-  html:lang(ja) .work-detail .work-demo-intro {
-    line-height: 1.65;
-  }
-
-  .work-detail-body :not(pre) > code {
-    font-size: .9em;
-    line-height: inherit;
-  }
-
-  .work-detail :is(pre, pre code) {
-    font-size: clamp(1rem, .9vw, 1.1875rem);
-    line-height: 1.5;
   }
 }
 
