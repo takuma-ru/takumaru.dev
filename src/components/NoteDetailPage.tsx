@@ -1,3 +1,4 @@
+import { SearchEntry } from './SearchEntry';
 import { TopicLinks } from './NotesSection';
 import { getLocaleBundle, type Locale } from '../data/portfolio';
 import type { NoteItem } from '../lib/content';
@@ -50,6 +51,7 @@ export function NoteDetailPage({
       <main class={sections.length ? "page-content work-detail note-with-outline" : "page-content work-detail"}>
         <nav class="work-detail-nav">
           <a href={bundle.homeNotesHref}>{bundle.notes.backToNotesLabel}</a>
+          <SearchEntry locale={locale} />
         </nav>
         <article>
           <div class="work-detail-header">

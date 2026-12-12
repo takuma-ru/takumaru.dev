@@ -1,5 +1,5 @@
 const dialog = document.querySelector('.site-search');
-const entry = document.querySelector('.search-entry');
+const entries = document.querySelectorAll('.search-entry');
 const input = dialog.querySelector('input');
 const list = dialog.querySelector('ul');
 const status = dialog.querySelector('[role="status"]');
@@ -27,9 +27,9 @@ function render() {
   status.textContent = ja ? `${matches.length} 件` : `${matches.length} results`;
 }
 
-async function openSearch() {
+async function openSearch(invoker = document.activeElement) {
   if (document.querySelector('dialog[open]')) return;
-  opener = document.activeElement;
+  opener = invoker;
   input.value = '';
   dialog.showModal();
   input.focus({ preventScroll: true });
@@ -52,8 +52,14 @@ async function openSearch() {
   render();
 }
 
-entry.hidden = false;
-entry.addEventListener('click', openSearch);
+const platform = navigator.userAgentData?.platform || navigator.platform;
+const shortcut = /mac|iphone|ipad|ipod/i.test(platform) ? '⌘ K' : 'Ctrl K';
+for (const entry of entries) {
+  const hint = entry.querySelector('kbd');
+  if (hint) hint.textContent = shortcut;
+  entry.addEventListener('click', () => openSearch(entry));
+  entry.hidden = false;
+}
 input.addEventListener('input', render);
 document.addEventListener('keydown', event => {
   if (event.isComposing || event.defaultPrevented || event.altKey || event.shiftKey) return;
@@ -66,6 +72,11 @@ document.addEventListener('keydown', event => {
 });
 dialog.addEventListener('keydown', event => {
   if (event.isComposing) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    dialog.close();
+    return;
+  }
   const links = Array.from(list.querySelectorAll('a'));
   const pos = links.indexOf(document.activeElement);
   if (event.key === 'Enter' && document.activeElement === input) {
@@ -79,7 +90,7 @@ dialog.addEventListener('keydown', event => {
   }
 });
 dialog.addEventListener('close', () => {
-  const target = opener instanceof HTMLElement && opener !== document.body && opener.isConnected ? opener : entry;
+  const target = opener instanceof HTMLElement && opener !== document.body && opener.isConnected ? opener : entries[0];
   target.focus({ preventScroll: true });
 });
 list.addEventListener('click', event => {

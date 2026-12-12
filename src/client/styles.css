@@ -1324,7 +1324,7 @@ pre.shiki span[style*="--shiki-dark-font-weight"] {
 .footer-links {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: flex-end;
   gap: 16px;
 }
@@ -1763,7 +1763,7 @@ body {
 .next-work strong { grid-column: 1; font-size: 1.35rem; width: fit-content; }
 .next-work .preview-box { grid-area: 1 / 2 / 3 / 3; }
 .next-work img { object-fit: contain; }
-.search-entry, .site-search button {
+.site-search button {
   min-height: 44px;
   background: transparent;
   color: inherit;
@@ -1771,7 +1771,50 @@ body {
   font: inherit;
   cursor: pointer;
 }
-.search-entry { text-decoration: underline; }
+.search-entry:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 44px;
+  padding: 0 .75rem;
+  color: var(--color-text);
+  background: var(--color-card);
+  border: 1px solid color-mix(in srgb, var(--color-card-icon) 55%, transparent);
+  border-radius: 12px;
+  line-height: 1.25;
+  font-family: inherit;
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.search-entry:hover { border-color: var(--color-accent); }
+.search-entry:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.search-entry kbd { display: none; }
+@media (min-width: 48rem) and (hover: hover) and (pointer: fine) {
+  .search-entry kbd {
+    display: inline-block;
+    padding: .1rem .35rem;
+    color: var(--color-text-muted);
+    border: 1px solid var(--color-card-icon);
+    border-radius: .3rem;
+    font: inherit;
+    font-size: .75rem;
+  }
+}
+.work-heading,
+.work-detail-nav:has(.search-entry) {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+.work-detail-nav:has(.search-entry) { justify-content: space-between; }
+@media (max-width: 32rem) {
+  .work-heading { flex: 1 1 auto; justify-content: space-between; }
+  .work-heading .search-entry:not([hidden]) { width: 44px; padding: 0; flex: none; }
+  .work-heading .search-entry span { display: none; }
+  .work-header .carousel-controls { margin-inline-start: auto; }
+}
 .site-search {
   color: var(--color-text);
   background: var(--color-background);

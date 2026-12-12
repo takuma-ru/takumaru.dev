@@ -1,3 +1,4 @@
+import { SearchEntry } from './components/SearchEntry';
 import { NotesSection } from './components/NotesSection';
 import { SiteFooter } from './components/SiteFooter';
 import { type Context, Hono } from 'hono';
@@ -246,7 +247,10 @@ async function renderTopic(c: Context<{ Bindings: Env }>, locale: Locale) {
     <>
       <div class="surface" aria-hidden="true" />
       <main class="page-content work-detail">
-        <nav class="work-detail-nav"><a href={bundle.homeNotesHref}>{bundle.notes.backToNotesLabel}</a></nav>
+        <nav class="work-detail-nav">
+          <a href={bundle.homeNotesHref}>{bundle.notes.backToNotesLabel}</a>
+          <SearchEntry locale={locale} />
+        </nav>
         <h1>{topic.label}</h1>
         <p>{topic.description}</p>
         <NotesSection notes={topic.notes} locale={locale} />

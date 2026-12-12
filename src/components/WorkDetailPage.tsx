@@ -1,3 +1,4 @@
+import { SearchEntry } from './SearchEntry';
 import { getLocaleBundle, type Locale } from '../data/portfolio';
 import type { WorkItem } from '../lib/content';
 import type { BreadcrumbItem } from './Breadcrumbs';
@@ -54,6 +55,7 @@ export function WorkDetailPage({
       <main class="page-content work-detail">
         <nav class="work-detail-nav">
           <a href={bundle.homeWorkHref}>{bundle.work.backToWorkLabel}</a>
+          <SearchEntry locale={locale} />
         </nav>
         <article>
           <div class="work-detail-header">

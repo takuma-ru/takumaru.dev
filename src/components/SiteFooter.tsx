@@ -1,3 +1,4 @@
+import { SearchEntry } from './SearchEntry';
 import { linkAttributes } from '../lib/links';
 import { getLocaleBundle, type Locale } from '../data/portfolio';
 import { Breadcrumbs, type BreadcrumbItem } from './Breadcrumbs';
@@ -47,9 +48,7 @@ export function SiteFooter({ locale = 'en', alternateHref, breadcrumbs = [] }: S
             </div>
           </div>
           <div class="footer-links">
-            <button class="search-entry" type="button" hidden aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
-              {locale === 'ja' ? 'サイト内検索' : 'Search site'}
-            </button>
+            <SearchEntry locale={locale} />
             {alternateHref ? (
               <a
                 class="work-link"
@@ -64,7 +63,7 @@ export function SiteFooter({ locale = 'en', alternateHref, breadcrumbs = [] }: S
           </div>
         </div>
       </footer>
-      <dialog class="site-search" aria-labelledby="search-heading">
+      <dialog id="site-search" class="site-search" aria-labelledby="search-heading">
         <form method="dialog">
           <h2 id="search-heading">{locale === 'ja' ? 'サイト内検索' : 'Search site'}</h2>
           <button aria-label={locale === 'ja' ? '閉じる' : 'Close'}>×</button>
