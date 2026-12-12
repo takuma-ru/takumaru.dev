@@ -467,7 +467,8 @@ a {
   display: inline-block;
   color: inherit;
   text-decoration: none;
-  background: radial-gradient(circle at center, currentColor 1px, transparent 1px) left bottom / 5px 2px repeat-x;
+  background: linear-gradient(currentColor, currentColor) left bottom / var(--link-fill, 0%) 2px no-repeat,
+    radial-gradient(circle at center, currentColor 1px, transparent 1px) left bottom / 5px 2px repeat-x;
   padding-bottom: 4px;
   font-weight: 600;
   letter-spacing: 0.1px;
@@ -480,6 +481,83 @@ a[target="_blank"]::after {
   content: "\202f↗" / "";
   font-size: .8em;
   line-height: 0;
+}
+
+@property --link-fill {
+  syntax: "<percentage>";
+  initial-value: 0%;
+  inherits: false;
+}
+
+a:is(:hover, :focus-visible) {
+  --link-fill: 100%;
+}
+
+a[target="_blank"]::after {
+  position: relative;
+  left: 0;
+  top: 0;
+}
+
+a[target="_blank"]:is(:hover, :focus-visible)::after {
+  left: .12em;
+  top: -.12em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  a { transition: --link-fill 180ms ease-out; }
+  a[target="_blank"]::after { transition: left 160ms ease-out, top 160ms ease-out; }
+
+  .theme-reveal::view-transition-old(root),
+  .theme-reveal::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: none;
+  }
+
+  .theme-reveal::view-transition-new(root) {
+    animation: theme-circle 360ms ease-out both;
+  }
+
+  @keyframes theme-circle {
+    from { clip-path: circle(0 at var(--theme-origin)); }
+    to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
+  }
+}
+
+.experience-timeline {
+  position: relative;
+  padding-inline-start: 1rem;
+}
+
+.experience-timeline::before {
+  content: "";
+  position: absolute;
+  inset-block: .25rem;
+  inset-inline-start: 0;
+  width: 2px;
+  background: var(--color-accent);
+  transform-origin: top;
+  transform: scaleY(var(--growth, 1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .experience-timeline::before { transform: none; }
+  a[target="_blank"]:is(:hover, :focus-visible)::after { left: 0; top: 0; }
+}
+
+.reading-progress {
+  position: fixed;
+  z-index: 20;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--color-accent);
+  pointer-events: none;
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+@media (forced-colors: active) {
+  .reading-progress, .experience-timeline::before { background: Highlight; }
 }
 
 a:focus-visible,

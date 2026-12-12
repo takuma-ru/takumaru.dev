@@ -47,10 +47,12 @@ export function AboutSection({ locale = 'en' }: AboutSectionProps) {
             aria-labelledby="work-experience-heading"
           >
             <h3 id="work-experience-heading">{about.experienceHeading}</h3>
-            <p class="about-role">
-              {about.experienceRole} · <time datetime={about.experiencePeriodIso}>{about.experiencePeriod}</time>
-            </p>
-            <p>{about.experienceParagraph}</p>
+            <div class="experience-timeline">
+              <p class="about-role">
+                {about.experienceRole} · <time datetime={about.experiencePeriodIso}>{about.experiencePeriod}</time>
+              </p>
+              <p>{about.experienceParagraph}</p>
+            </div>
           </section>
           <section
             class="about-subsection"

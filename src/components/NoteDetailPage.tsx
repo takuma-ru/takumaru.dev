@@ -24,6 +24,7 @@ export function NoteDetailPage({
   const outlineLabel = locale === 'ja' ? '目次' : 'On this page';
   return (
     <>
+      <div class="reading-progress" aria-hidden="true" />
       <div class="surface" aria-hidden="true" />
       <div class="detail-refresh-slot">
         <span class="detail-refresh">

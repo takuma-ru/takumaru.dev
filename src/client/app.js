@@ -96,6 +96,10 @@ function standardProgress(progress) {
 const nativeCollapse =
   CSS.supports('animation-timeline:scroll(root)') && CSS.supports('animation-range:1px 2px');
 
+const experience = document.querySelector('.experience-timeline');
+const readingBar = document.querySelector('.reading-progress');
+const noteArticle = readingBar && document.querySelector('main article');
+
 let pendingFrame = 0;
 let geometry;
 
@@ -134,6 +138,17 @@ function draw() {
   const frameTop = fixed ? 0 : restHeight - pageY;
   // Read the current window positions together, including after deep links and layout shifts.
   const rects = windows.map((element) => element.getBoundingClientRect());
+  const experienceRect = experience?.getBoundingClientRect();
+  const articleRect = noteArticle?.getBoundingClientRect();
+  if (experienceRect && !reduced.matches) {
+    const growth = (innerHeight * 0.78 - experienceRect.top) / Math.max(1, experienceRect.height);
+    experience.style.setProperty('--growth', Math.max(0, Math.min(1, growth)));
+  }
+  if (articleRect) {
+    const distance = articleRect.height - innerHeight;
+    const read = distance > 0 ? -articleRect.top / distance : Number(articleRect.bottom <= innerHeight);
+    readingBar.style.transform = `scaleX(${Math.max(0, Math.min(1, read))})`;
+  }
   if (surface) {
     surface.style.transform = `translate3d(-50%, ${originY}px, 0)`;
   }
@@ -1331,10 +1346,40 @@ function initThemeControl() {
 
   renderSelected(controller.get());
 
+  const root = document.documentElement;
+  let transition;
+  let requested;
   for (const button of buttons) {
     button.addEventListener('click', () => {
-      const next = controller.set(button.dataset.themeValue);
-      renderSelected(next);
+      requested = button.dataset.themeValue;
+      transition?.skipTransition();
+      if (requested === controller.get()) return;
+      const apply = () => renderSelected(controller.set(requested));
+      if (!document.startViewTransition || reduced.matches || forcedColors.matches) {
+        apply();
+        return;
+      }
+      const rect = button.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      root.style.setProperty('--theme-origin', `${x}px ${y}px`);
+      root.style.setProperty('--theme-radius', `${radius}px`);
+      root.classList.add('theme-reveal');
+      try {
+        const active = document.startViewTransition(apply);
+        transition = active;
+        active.ready.catch(() => {});
+        active.finished.finally(() => {
+          if (transition === active) {
+            root.classList.remove('theme-reveal');
+            transition = undefined;
+          }
+        });
+      } catch {
+        root.classList.remove('theme-reveal');
+        apply();
+      }
     });
   }
 
@@ -1355,6 +1400,11 @@ initWorkTransitions();
 initThemeControl();
 initTextReveal();
 
+if (noteArticle) {
+  new ResizeObserver(scheduleDraw).observe(noteArticle);
+  addEventListener('hashchange', scheduleDraw);
+  addEventListener('pageshow', scheduleDraw);
+}
 addEventListener('scroll', scheduleDraw, { passive: true });
 new ResizeObserver(measure).observe(document.body);
 addEventListener('resize', measure);
