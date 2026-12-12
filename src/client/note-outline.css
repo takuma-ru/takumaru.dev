@@ -42,3 +42,10 @@
     margin-top: 40px;
   }
 }
+
+@media (min-width: 75rem) {
+  .note-with-outline article {
+    grid-template-columns: minmax(0, 1fr) clamp(16rem, 18vw, 22rem);
+    column-gap: clamp(2.5rem, 4vw, 5rem);
+  }
+}
