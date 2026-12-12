@@ -7,6 +7,7 @@ import { WorkSample } from './WorkSample';
 
 export interface WorkDetailPageProps {
   readonly work: WorkItem;
+  readonly nextWork?: WorkItem | null;
   readonly locale?: Locale;
   readonly breadcrumbs: readonly BreadcrumbItem[];
   readonly alternateHref?: string | null;
@@ -15,6 +16,7 @@ export interface WorkDetailPageProps {
 
 export function WorkDetailPage({
   work,
+  nextWork,
   locale = 'en',
   breadcrumbs,
   alternateHref,
@@ -55,7 +57,7 @@ export function WorkDetailPage({
         </nav>
         <article>
           <div class="work-detail-header">
-            <h1 tabindex={-1} data-work-title={selectedSlug}>{work.title}</h1>
+            <h1 tabindex={-1} data-work-title={work.slug}>{work.title}</h1>
             <p class="work-detail-meta" data-work-meta={selectedSlug}>
               {work.discipline ? `${work.discipline} · ` : null}
               <time datetime={work.year}>{work.year}</time>
@@ -83,6 +85,17 @@ export function WorkDetailPage({
             class="rich-html work-detail-body"
             dangerouslySetInnerHTML={{ __html: work.safeBodyHtml }}
           />
+          {nextWork && (
+            <a class="next-work" href={`${bundle.worksBasePath}/${encodeURIComponent(nextWork.slug)}`}>
+              <span>{locale === 'ja' ? '次の作品' : 'Next work'} →</span>
+              <strong data-work-title={nextWork.slug}>{nextWork.title}</strong>
+              {nextWork.thumbnailPath && (
+                <span class="preview-box has-thumb" data-work-thumb={nextWork.slug}>
+                  <img src={nextWork.thumbnailPath} alt="" loading="lazy" decoding="async" />
+                </span>
+              )}
+            </a>
+          )}
         </article>
       </main>
       <SiteFooter breadcrumbs={breadcrumbs} locale={locale} alternateHref={alternateHref} />

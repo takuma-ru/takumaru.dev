@@ -1760,3 +1760,64 @@ body {
     mask-position: center, calc(50% + var(--spread)) center, calc(50% - var(--spread)) center;
   }
 }
+
+.next-work {
+  display: grid;
+  grid-template-columns: 1fr minmax(80px, 32%);
+  align-items: center;
+  gap: .35rem 1rem;
+  border-block-start: 1px solid var(--color-card-icon);
+  margin-block-start: 3rem;
+  padding-block: 1.25rem;
+  color: inherit;
+  text-decoration: none;
+}
+.next-work > span:first-child, .site-search small { color: var(--color-text-muted); }
+.next-work strong { grid-column: 1; font-size: 1.35rem; width: fit-content; }
+.next-work .preview-box { grid-area: 1 / 2 / 3 / 3; }
+.next-work img { object-fit: contain; }
+.search-entry, .site-search button {
+  min-height: 44px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.search-entry { text-decoration: underline; }
+.site-search {
+  color: var(--color-text);
+  background: var(--color-background);
+  width: min(34rem, calc(100% - 2rem));
+  max-height: 80dvh;
+  border: 1px solid var(--color-card-icon);
+  border-radius: .75rem;
+  padding: 1.25rem;
+}
+.site-search[open] { display: flex; flex-direction: column; gap: .5rem; }
+.site-search::backdrop { background: rgb(0 0 0 / .55); }
+.site-search form, .site-search a { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.site-search h2, .site-search p, .site-search ul { margin: 0; }
+.site-search button { font-size: 1.6rem; min-width: 44px; }
+.site-search input { font: inherit; color: inherit; background: var(--color-card); border: 1px solid var(--color-card-icon); border-radius: .4rem; padding: .65rem; }
+.site-search p, .site-search small { font-size: .85rem; }
+.site-search ul { overflow-y: auto; padding: .25rem; list-style: none; overscroll-behavior: contain; }
+.site-search a { color: inherit; padding: .65rem .4rem; min-height: 44px; }
+.site-search a:is(:hover, :focus-visible) { background: var(--color-card); }
+
+.work-list .preview-box img { object-fit: contain; }
+@supports (animation-timeline: view(inline)) {
+  @media (prefers-reduced-motion: no-preference) {
+    .work-list .preview-box { view-timeline: --thumb inline; }
+    .work-list .preview-box img {
+      width: calc(100% - 12px);
+      animation: thumb-pan 1s linear both;
+      animation-timeline: --thumb;
+    }
+    .work-list .preview-box[style*="view-transition-name"] img { animation: none; width: 100%; }
+  }
+}
+@keyframes thumb-pan {
+  from { transform: translateX(-6px); }
+  to { transform: translateX(6px); }
+}

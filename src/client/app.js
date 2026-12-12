@@ -1086,6 +1086,15 @@ function initWorkTransitions() {
     }
 
     const targetWorkSlug = parseWorkSlug(entryUrl);
+    const sourceSlug = parseWorkSlug(location.href);
+    if (sourceSlug && targetWorkSlug && isSameLocale(location.href, entryUrl)) {
+      const reverse = navType === 'traverse' && event.activation.entry.index < event.activation.from.index;
+      const slug = reverse ? sourceSlug : targetWorkSlug;
+      const container = document.querySelector(reverse ? '.work-detail article' : '.next-work');
+      const names = assignWorkTransitionNames(slug, getCardTargets(container, slug));
+      writeStorageState('next-work-transition', { from: sourceSlug, to: targetWorkSlug, slug, ...names });
+      return;
+    }
     if (targetWorkSlug && isSameLocale(location.href, entryUrl)) {
       const candidates = clickedWorkCard
         ? getCardTargets(clickedWorkCard, targetWorkSlug)
@@ -1191,7 +1200,19 @@ function initWorkTransitions() {
     const currentWorkSlug = parseWorkSlug(location.href);
     const currentNoteSlug = parseNoteSlug(location.href);
 
-    if (currentWorkSlug && isHomeUrl(fromUrl) && isSameLocale(location.href, fromUrl)) {
+    const fromWork = parseWorkSlug(fromUrl);
+    if (currentWorkSlug && fromWork && isSameLocale(location.href, fromUrl)) {
+      const pair = readStorageState('next-work-transition');
+      clearStorageState('next-work-transition');
+      if (pair?.from === fromWork && pair.to === currentWorkSlug) {
+        const container = document.querySelector(pair.slug === currentWorkSlug ? '.work-detail article' : '.next-work');
+        const targets = getCardTargets(container, pair.slug);
+        assignWorkTransitionNames(pair.slug, {
+          thumb: pair.thumbNamed ? targets.thumb : null,
+          title: pair.titleNamed ? targets.title : null, meta: null,
+        }, { incoming: true });
+      }
+    } else if (currentWorkSlug && isHomeUrl(fromUrl) && isSameLocale(location.href, fromUrl)) {
       const saved = readReturnState();
       const matchedSaved = saved?.slug === currentWorkSlug ? saved : null;
       if (!matchedSaved || matchedSaved.fromCard !== false) {

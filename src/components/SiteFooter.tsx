@@ -47,6 +47,9 @@ export function SiteFooter({ locale = 'en', alternateHref, breadcrumbs = [] }: S
             </div>
           </div>
           <div class="footer-links">
+            <button class="search-entry" type="button" hidden aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
+              {locale === 'ja' ? 'サイト内検索' : 'Search site'}
+            </button>
             {alternateHref ? (
               <a
                 class="work-link"
@@ -61,6 +64,17 @@ export function SiteFooter({ locale = 'en', alternateHref, breadcrumbs = [] }: S
           </div>
         </div>
       </footer>
+      <dialog class="site-search" aria-labelledby="search-heading">
+        <form method="dialog">
+          <h2 id="search-heading">{locale === 'ja' ? 'サイト内検索' : 'Search site'}</h2>
+          <button aria-label={locale === 'ja' ? '閉じる' : 'Close'}>×</button>
+        </form>
+        <input type="search" aria-labelledby="search-heading" autocomplete="off"
+          placeholder={locale === 'ja' ? '作品、ノート、タグを検索' : 'Search works, notes and tags'} />
+        <p role="status" />
+        <ul />
+      </dialog>
+      <script type="module" src="/site-search.js" />
       <div class="footer-opening" aria-hidden="true" />
     </>
   );

@@ -354,6 +354,28 @@ export async function getPortfolioContent(
   };
 }
 
+export async function getNextWork(db: D1Database, slug: string, locale: Locale) {
+  // Rank only IDs, then load one candidate body for the publication check.
+  const ranked = db.prepare(`
+    WITH ordered AS (
+      SELECT id, slug, row_number() OVER (
+        ORDER BY CASE kind WHEN 'selected' THEN 0 ELSE 1 END, sort_order, id
+      ) AS position FROM works WHERE published = 1
+    )
+    SELECT ${WORK_SELECT_COLUMNS} FROM works WHERE id = (
+      SELECT candidate.id FROM ordered candidate JOIN ordered current ON current.slug = ?1
+      WHERE candidate.id != current.id
+      ORDER BY (candidate.position <= current.position), candidate.position LIMIT 1 OFFSET ?2
+    )`);
+  for (let offset = 0; ; offset++) {
+    const row = await ranked.bind(slug, offset).first<WorkRow>();
+    if (!row) return null;
+    if (locale === 'ja' ? hasPublishedJapaneseWork(row) : hasPublishedEnglishWork(row)) {
+      return mapWorkRow(row, locale);
+    }
+  }
+}
+
 export async function getWorkBySlug(
   db: D1Database,
   slug: string,

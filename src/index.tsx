@@ -17,7 +17,7 @@ import {
   type Locale,
   PROFILE_SAME_AS,
 } from './data/portfolio';
-import { getNoteBySlug, getPortfolioContent, getWorkBySlug, getTopicPage, topicPath } from './lib/content';
+import { getNextWork, getNoteBySlug, getPortfolioContent, getWorkBySlug, getTopicPage, topicPath } from './lib/content';
 import { registerCrawlRoutes } from './lib/crawl';
 import { highlightCodeBlock, highlightRichHtmlCodeBlocks } from './lib/highlight';
 import type { SeoRenderProps } from './lib/seo';
@@ -132,13 +132,15 @@ async function renderWorkDetail(
   ] as const;
   const hasSwipeModalDemo = work.slug === 'vue-swipe-modal';
   const demoAsset = hasSwipeModalDemo ? '/demos/vue-swipe-modal' : hasWorkSample(work.slug) ? '/work-sample' : undefined;
-  const [highlightedBodyHtml, highlightedDemoHtml] = await Promise.all([
+  const [nextWork, highlightedBodyHtml, highlightedDemoHtml] = await Promise.all([
+    getNextWork(c.env.DB, slug, locale),
     highlightRichHtmlCodeBlocks(work.safeBodyHtml),
     hasSwipeModalDemo ? highlightCodeBlock(getSwipeModalExampleCode(locale), 'vue') : Promise.resolve(undefined),
   ]);
 
   return c.render(
     <WorkDetailPage
+      nextWork={nextWork}
       work={{ ...work, safeBodyHtml: highlightedBodyHtml }}
       locale={locale}
       breadcrumbs={breadcrumbs}
@@ -259,6 +261,26 @@ async function renderTopic(c: Context<{ Bindings: Env }>, locale: Locale) {
       description: topic.description, headline: topic.label,
     }
   );
+}
+
+for (const locale of ['en', 'ja'] as const) {
+  const bundle = getLocaleBundle(locale);
+  app.get(`${locale === 'ja' ? '/ja' : ''}/search-index.json`, async (c) => {
+    const content = await getPortfolioContent(c.env.DB, locale);
+    const works = [...content.selectedWorks, ...content.archiveWorks].map(work => ({
+      kind: 'work', title: work.title, keywords: work.discipline ?? '',
+      href: work.hasBody ? `${bundle.worksBasePath}/${encodeURIComponent(work.slug)}` : `${locale === 'ja' ? '/ja' : '/'}#work-${encodeURIComponent(work.slug)}`,
+    }));
+    const notes = content.notes.map(note => ({
+      kind: 'note', title: note.title, keywords: note.topics.map(topic => topic.label).join(' '),
+      href: `${bundle.notesBasePath}/${encodeURIComponent(note.slug)}`,
+    }));
+    const tags = new Map(content.notes.flatMap(note => note.topics.map(topic => [topic.slug, {
+      kind: 'tag', title: topic.label, keywords: topic.slug, href: topicPath(topic.slug, locale),
+    }] as const)));
+    c.header('Cache-Control', 'public, max-age=60');
+    return c.json([...works, ...notes, ...tags.values()]);
+  });
 }
 
 app.get('/notes/topics/:slug', (c) => renderTopic(c, 'en'));

@@ -64,7 +64,7 @@ function WorkCardItem({ card, worksBasePath }: { readonly card: WorkItem; readon
   const meta = card.discipline ? `${card.discipline} · ${card.year}` : card.year;
   const slugAttr = card.hasBody ? card.slug : undefined;
   return (
-    <li>
+    <li id={`work-${card.slug}`}>
       <h3 data-work-title={slugAttr}>
         <WorkTitle item={card} worksBasePath={worksBasePath} />
       </h3>
@@ -123,7 +123,7 @@ export function WorkSection({ selectedWorks, archiveWorks, locale = 'en' }: Work
         <summary>{bundle.work.archiveSummary}</summary>
         <ul>
           {archiveWorks.map((entry) => (
-            <li key={entry.slug}>
+            <li key={entry.slug} id={`work-${entry.slug}`}>
               <WorkThumbnail
                 item={entry}
                 className="archive-thumb"
