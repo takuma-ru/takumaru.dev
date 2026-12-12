@@ -3,6 +3,7 @@ import type { WorkItem } from '../lib/content';
 import type { BreadcrumbItem } from './Breadcrumbs';
 import { SiteFooter } from './SiteFooter';
 import { SwipeModalDemoSection } from './SwipeModalDemoSection';
+import { WorkSample } from './WorkSample';
 
 export interface WorkDetailPageProps {
   readonly work: WorkItem;
@@ -77,7 +78,7 @@ export function WorkDetailPage({
           )}
           {hasSwipeModalDemo ? (
             <SwipeModalDemoSection locale={locale} highlightedExampleHtml={highlightedDemoHtml} />
-          ) : null}
+          ) : <WorkSample slug={work.slug} locale={locale} />}
           <div
             class="rich-html work-detail-body"
             dangerouslySetInnerHTML={{ __html: work.safeBodyHtml }}
