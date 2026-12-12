@@ -566,6 +566,8 @@ test('0007 SSR pages, work-to-note links, sitemap, and scripts/check-seo.mjs pas
       assert.equal(sitemapRes.status, 200);
       const sitemapXml = await sitemapRes.text();
       for (const prefix of ['', '/ja']) {
+        // Neither homepage has a tracked page-level modification time.
+        assert.match(sitemapXml, new RegExp(`<url>\\s*<loc>https://takumaru\\.dev${prefix || '/'}</loc>\\s*</url>`));
         const entry = new RegExp(`<loc>https://takumaru\\.dev${prefix}/notes/${NOTE_SLUG}</loc>\\s*<lastmod>([^<]+)</lastmod>`);
         assert.equal(entry.exec(sitemapXml)?.[1], expectedLastmod, `${prefix}/notes/${NOTE_SLUG} with updated_at ${updatedAt}`);
       }

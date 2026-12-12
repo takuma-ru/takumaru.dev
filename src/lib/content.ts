@@ -469,8 +469,6 @@ export async function getPublicRouteEntries(db: D1Database): Promise<PublicRoute
   const workRows = (worksResult.results ?? []) as WorkRow[];
   const noteRows = (notesResult.results ?? []) as NoteRow[];
 
-  const enDates: (string | undefined)[] = [];
-  const jaDates: (string | undefined)[] = [];
   const workEntries: PublicRouteEntry[] = [];
   const noteEntries: PublicRouteEntry[] = [];
 
@@ -478,14 +476,12 @@ export async function getPublicRouteEntries(db: D1Database): Promise<PublicRoute
     const encodedSlug = encodeURIComponent(row.slug);
     const updatedDate = extractIsoDate(row.updated_at);
     if (hasPublishedEnglishWork(row)) {
-      enDates.push(updatedDate);
       workEntries.push({
         path: `/works/${encodedSlug}`,
         ...(updatedDate ? { lastmod: updatedDate } : {}),
       });
     }
     if (hasPublishedJapaneseWork(row)) {
-      jaDates.push(updatedDate);
       workEntries.push({
         path: `/ja/works/${encodedSlug}`,
         ...(updatedDate ? { lastmod: updatedDate } : {}),
@@ -501,7 +497,6 @@ export async function getPublicRouteEntries(db: D1Database): Promise<PublicRoute
     const lastmod = maxIsoDate([noteDate, updatedDate]);
     if (hasPublishedEnglishNote(row)) {
       for (const topic of localizeTopics(row, 'en')) topicPaths.add(topicPath(topic.slug, 'en'));
-      enDates.push(lastmod);
       noteEntries.push({
         path: `/notes/${encodedSlug}`,
         ...(lastmod ? { lastmod } : {}),
@@ -509,7 +504,6 @@ export async function getPublicRouteEntries(db: D1Database): Promise<PublicRoute
     }
     if (hasPublishedJapaneseNote(row)) {
       for (const topic of localizeTopics(row, 'ja')) topicPaths.add(topicPath(topic.slug, 'ja'));
-      jaDates.push(lastmod);
       noteEntries.push({
         path: `/ja/notes/${encodedSlug}`,
         ...(lastmod ? { lastmod } : {}),
@@ -517,12 +511,9 @@ export async function getPublicRouteEntries(db: D1Database): Promise<PublicRoute
     }
   }
 
-  const enHomeLastmod = maxIsoDate(enDates);
-  const jaHomeLastmod = maxIsoDate(jaDates);
-
   return [
-    { path: '/', ...(enHomeLastmod ? { lastmod: enHomeLastmod } : {}) },
-    { path: '/ja', ...(jaHomeLastmod ? { lastmod: jaHomeLastmod } : {}) },
+    { path: '/' },
+    { path: '/ja' },
     ...workEntries,
     ...noteEntries,
     ...Array.from(topicPaths, (path) => ({ path })),
