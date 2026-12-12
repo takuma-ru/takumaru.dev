@@ -3,19 +3,39 @@ const media = matchMedia('(any-hover: hover) and (any-pointer: fine) and (prefer
 const segmenter = typeof Intl.Segmenter === 'function' && new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const mask = document.createElement('canvas');
 const ink = mask.getContext('2d', { willReadFrequently: true });
-const overlay = document.createElement('span');
-overlay.className = 'glyph-hover';
-overlay.setAttribute('aria-hidden', 'true');
+const releasing = new Set();
+let active;
 const range = document.createRange();
 let sample;
 let frame;
 let point;
 
+function finishRelease(item) {
+  releasing.delete(item);
+  item.animation.onfinish = null;
+  item.animation.cancel();
+  item.overlay.remove();
+}
+
+function release() {
+  if (!active) return;
+  const { overlay, node, index } = active;
+  active = null;
+  // At most one glyph starts releasing per input frame.
+  if (releasing.size >= 32) finishRelease(releasing.values().next().value);
+  const animation = overlay.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-out', fill: 'forwards' });
+  const item = { node, index, overlay, animation };
+  releasing.add(item);
+  animation.onfinish = () => finishRelease(item);
+}
+
 function clear() {
   cancelAnimationFrame(frame);
   frame = 0;
   point = sample = null;
-  overlay.remove();
+  active?.overlay.remove();
+  active = null;
+  for (const item of releasing) finishRelease(item);
 }
 
 function caretAt(x, y) {
@@ -30,7 +50,7 @@ function caretAt(x, y) {
 function prepare(node, part, box) {
   const parent = node.parentElement;
   const style = getComputedStyle(parent);
-  const latin = /^[\p{Script=Latin}\p{Number}]/u.test(part.segment);
+  const latin = /^[\p{Script=Latin}\u0000-\u024f\u2000-\u206f]/u.test(part.segment);
   const weight = Number(style.fontWeight);
   const font = `${style.fontStyle} ${weight} ${style.fontSize} ${style.fontFamily}`;
   mask.width = Math.ceil(box.width);
@@ -42,13 +62,17 @@ function prepare(node, part, box) {
   ink.fillText(glyph, 0, baseline);
 
   // Retain the Japanese face, including the static rounded heading font.
+  const overlay = document.createElement('span');
+  overlay.className = 'glyph-hover';
+  overlay.setAttribute('aria-hidden', 'true');
+  const japanese = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(glyph);
   const vary = latin && style.fontFamily.startsWith('Allo');
   Object.assign(overlay.style, {
     left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px',
     font, lineHeight: box.height + 'px', letterSpacing: '0px', color: style.color,
-    fontWeight: vary ? Math.min(900, weight + 110) : weight,
+    fontWeight: vary ? 900 : japanese ? Math.max(700, weight) : weight,
     fontVariationSettings: vary ? '"ROND" 80' : style.fontVariationSettings,
-    webkitTextStrokeWidth: vary ? '0px' : '0.044em',
+    webkitTextStrokeWidth: vary ? '0px' : japanese ? '0.055em' : '0.044em',
     backgroundImage: 'none', transform: 'none',
   });
   if (style.color === 'rgba(0, 0, 0, 0)') {
@@ -64,7 +88,7 @@ function prepare(node, part, box) {
     });
   }
   overlay.dataset.glyph = glyph;
-  return { node, index: part.index, box, pixels: ink.getImageData(0, 0, mask.width, mask.height).data };
+  return { overlay, node, index: part.index, box, pixels: ink.getImageData(0, 0, mask.width, mask.height).data };
 }
 
 function paint() {
@@ -73,7 +97,7 @@ function paint() {
   const caret = caretAt(x, y);
   const node = caret?.[0];
   if (node?.nodeType !== Node.TEXT_NODE || !target.contains(node) ||
-      node.parentElement.closest('[aria-hidden="true"],input,textarea,select,[contenteditable],svg')) return clear();
+      node.parentElement.closest('[aria-hidden="true"],input,textarea,select,[contenteditable],svg')) return release();
   const parts = segmenter.segment(node.data);
   for (const offset of [caret[1], caret[1] - 1]) {
     const part = parts.containing(offset);
@@ -88,11 +112,18 @@ function paint() {
     }
     const pixel = Math.floor(y - box.top) * mask.width + Math.floor(x - box.left);
     if (sample && sample.pixels[pixel * 4 + 3] >= 24) {
-      if (!overlay.isConnected) document.body.append(overlay);
+      if (active !== sample) {
+        release();
+        for (const item of releasing) {
+          if (item.node === node && item.index === part.index) finishRelease(item);
+        }
+        active = sample;
+        document.body.append(sample.overlay);
+      }
       return;
     }
   }
-  overlay.remove();
+  release();
 }
 
 function move(event) {
@@ -108,7 +139,12 @@ function configure() {
 }
 
 media.addEventListener('change', configure);
-document.documentElement.addEventListener('pointerleave', clear);
+document.documentElement.addEventListener('pointerleave', () => {
+  cancelAnimationFrame(frame);
+  frame = 0;
+  point = sample = null;
+  release();
+});
 for (const type of ['scroll', 'resize', 'blur', 'pagehide', 'pageswap', 'pointerdown', 'keydown', 'selectionchange']) {
   window.addEventListener(type, clear, { capture: true, passive: true });
 }
