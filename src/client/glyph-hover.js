@@ -55,6 +55,9 @@ function prepare(node, part, box) {
   const font = `${style.fontStyle} ${weight} ${style.fontSize} ${style.fontFamily}`;
   mask.width = Math.ceil(box.width);
   mask.height = Math.ceil(box.height);
+  const lang = parent.closest('[lang]')?.lang || document.documentElement.lang;
+  mask.lang = lang;
+  ink.lang = lang;
   ink.font = font;
   const glyph = style.textTransform === 'uppercase' ? part.segment.toUpperCase() : part.segment;
   const metrics = ink.measureText(glyph);
@@ -64,6 +67,7 @@ function prepare(node, part, box) {
   // Retain the Japanese face, including the static rounded heading font.
   const overlay = document.createElement('span');
   overlay.className = 'glyph-hover';
+  overlay.lang = lang;
   overlay.setAttribute('aria-hidden', 'true');
   const japanese = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(glyph);
   const vary = latin && style.fontFamily.startsWith('Allo');
