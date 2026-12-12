@@ -46,9 +46,9 @@ function prepare(node, part, box) {
   Object.assign(overlay.style, {
     left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px',
     font, lineHeight: box.height + 'px', letterSpacing: '0px', color: style.color,
-    fontWeight: vary ? Math.min(900, weight + 55) : weight,
+    fontWeight: vary ? Math.min(900, weight + 110) : weight,
     fontVariationSettings: vary ? '"ROND" 80' : style.fontVariationSettings,
-    webkitTextStrokeWidth: vary ? '0px' : '0.022em',
+    webkitTextStrokeWidth: vary ? '0px' : '0.044em',
     backgroundImage: 'none', transform: 'none',
   });
   if (style.color === 'rgba(0, 0, 0, 0)') {
