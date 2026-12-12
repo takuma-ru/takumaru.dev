@@ -554,12 +554,22 @@ test('0007 SSR pages, work-to-note links, sitemap, and scripts/check-seo.mjs pas
       assert.doesNotMatch(html, /\/home\/|Downloads|session-handoffs|conversation\.md|real-android-|tail9fc5e4|android-vt-note/i);
     }
 
-    // 4. Sitemap includes both EN and JA note URLs with 2026-12-11 lastmod.
-    const sitemapRes = await fetch(`${baseUrl}/sitemap.xml`);
-    assert.equal(sitemapRes.status, 200);
-    const sitemapXml = await sitemapRes.text();
-    assert.match(sitemapXml, new RegExp(`<loc>https://takumaru\\.dev/notes/${NOTE_SLUG}</loc>\\s*<lastmod>2026-12-11</lastmod>`));
-    assert.match(sitemapXml, new RegExp(`<loc>https://takumaru\\.dev/ja/notes/${NOTE_SLUG}</loc>\\s*<lastmod>2026-12-11</lastmod>`));
+    // 4. Both locales use the later of publication and the last edit (SQLite UTC).
+    const setUpdatedAt = db.prepare('UPDATE notes SET updated_at = ? WHERE slug = ?');
+    for (const [updatedAt, expectedLastmod] of [
+      ['2026-12-10 12:00:00', NOTE_DATE],
+      ['2026-12-11 23:59:59', NOTE_DATE],
+      ['2026-12-12 00:00:00', '2026-12-12'],
+    ]) {
+      setUpdatedAt.run(updatedAt, NOTE_SLUG);
+      const sitemapRes = await fetch(`${baseUrl}/sitemap.xml`);
+      assert.equal(sitemapRes.status, 200);
+      const sitemapXml = await sitemapRes.text();
+      for (const prefix of ['', '/ja']) {
+        const entry = new RegExp(`<loc>https://takumaru\\.dev${prefix}/notes/${NOTE_SLUG}</loc>\\s*<lastmod>([^<]+)</lastmod>`);
+        assert.equal(entry.exec(sitemapXml)?.[1], expectedLastmod, `${prefix}/notes/${NOTE_SLUG} with updated_at ${updatedAt}`);
+      }
+    }
 
     // 5. Run scripts/check-seo.mjs end-to-end against the real worker + migrated DB.
     const { stdout } = await execFileAsync(
