@@ -79,6 +79,11 @@ function prepare(node, part, box) {
     webkitTextStrokeWidth: vary ? '0px' : japanese ? '0.055em' : '0.044em',
     backgroundImage: 'none', transform: 'none',
   });
+  if (vary && /^ja(?:-|$)/i.test(lang)) {
+    // The glyph can paint below its original range after Japanese GPOS placement.
+    // Keep its line height and baseline, extending only the overlay's paint box.
+    overlay.style.height = `calc(${box.height}px + 0.08em)`;
+  }
   if (style.color === 'rgba(0, 0, 0, 0)') {
     const art = parent.closest('h2, #about h3, #skills h3');
     if (!art) return null;
