@@ -545,19 +545,8 @@ a[target="_blank"]:is(:hover, :focus-visible)::after {
   a[target="_blank"]:is(:hover, :focus-visible)::after { left: 0; top: 0; }
 }
 
-.reading-progress {
-  position: fixed;
-  z-index: 20;
-  inset: 0 0 auto;
-  height: 2px;
-  background: var(--color-accent);
-  pointer-events: none;
-  transform-origin: left;
-  transform: scaleX(0);
-}
-
 @media (forced-colors: active) {
-  .reading-progress, .experience-timeline::before { background: Highlight; }
+  .experience-timeline::before { background: Highlight; }
 }
 
 a:focus-visible,
@@ -1739,40 +1728,24 @@ body {
     .error-numerals {
       background-image: var(--art);
       background-size: 100vmax auto;
-      background-position: calc(var(--art-left, 0px) + var(--offset-x, 0px)) calc(var(--art-top, 0px) + var(--offset-y, 0px));
       background-clip: text;
       color: transparent;
     }
   }
 }
 
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .art-ripple {
-    position: fixed;
-    inset: 0 auto auto 0;
-    --ripple-radius: 112px;
-    width: calc(2 * var(--ripple-radius));
-    aspect-ratio: 1;
-    pointer-events: none;
-    z-index: -1;
-    background-image: var(--art);
-    background-repeat: no-repeat;
-    mask-image: radial-gradient(closest-side, black, rgb(0 0 0 / 75%) 30%, rgb(0 0 0 / 18%) 70%, transparent);
-    opacity: 0;
-    transition: opacity 320ms ease-out;
-  }
+/* The generated character adds ink without entering selection or inline layout. */
+.glyph-hover {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+  user-select: none;
+  white-space: pre;
+  contain: layout paint;
+}
 
-  @supports (mask-image: radial-gradient(black, transparent)) {
-    .art-ripple.active {
-      opacity: .24;
-      transition-duration: 80ms;
-    }
-  }
-
-  .wordmark-glyph[data-near] {
-    mask-image: var(--glyph), var(--glyph), var(--glyph);
-    mask-position: center, calc(50% + var(--spread)) center, calc(50% - var(--spread)) center;
-  }
+.glyph-hover::before {
+  content: attr(data-glyph);
 }
 
 .next-work {

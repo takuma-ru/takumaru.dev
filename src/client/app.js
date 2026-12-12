@@ -97,8 +97,6 @@ const nativeCollapse =
   CSS.supports('animation-timeline:scroll(root)') && CSS.supports('animation-range:1px 2px');
 
 const experience = document.querySelector('.experience-timeline');
-const readingBar = document.querySelector('.reading-progress');
-const noteArticle = readingBar && document.querySelector('main article');
 
 let pendingFrame = 0;
 let geometry;
@@ -139,15 +137,9 @@ function draw() {
   // Read the current window positions together, including after deep links and layout shifts.
   const rects = windows.map((element) => element.getBoundingClientRect());
   const experienceRect = experience?.getBoundingClientRect();
-  const articleRect = noteArticle?.getBoundingClientRect();
   if (experienceRect && !reduced.matches) {
     const growth = (innerHeight * 0.78 - experienceRect.top) / Math.max(1, experienceRect.height);
     experience.style.setProperty('--growth', Math.max(0, Math.min(1, growth)));
-  }
-  if (articleRect) {
-    const distance = articleRect.height - innerHeight;
-    const read = distance > 0 ? -articleRect.top / distance : Number(articleRect.bottom <= innerHeight);
-    readingBar.style.transform = `scaleX(${Math.max(0, Math.min(1, read))})`;
   }
   if (surface) {
     surface.style.transform = `translate3d(-50%, ${originY}px, 0)`;
@@ -168,12 +160,7 @@ function draw() {
   windows.forEach((element, index) => {
     const { left, top, bottom } = rects[index];
     if (bottom >= 0 && top <= innerHeight) {
-      if (element.matches('.error-numerals')) {
-        element.style.setProperty('--art-left', `${originX - left}px`);
-        element.style.setProperty('--art-top', `${originY - top}px`);
-      } else {
-        element.style.backgroundPosition = `${originX - left}px ${originY - top}px`;
-      }
+      element.style.backgroundPosition = `${originX - left}px ${originY - top}px`;
     }
   });
 }
@@ -1417,11 +1404,6 @@ initWorkTransitions();
 initThemeControl();
 initTextReveal();
 
-if (noteArticle) {
-  new ResizeObserver(scheduleDraw).observe(noteArticle);
-  addEventListener('hashchange', scheduleDraw);
-  addEventListener('pageshow', scheduleDraw);
-}
 addEventListener('scroll', scheduleDraw, { passive: true });
 new ResizeObserver(measure).observe(document.body);
 addEventListener('resize', measure);
