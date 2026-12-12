@@ -17,15 +17,46 @@ function attach() {
   const options = { passive: true, signal: controller.signal };
   let frame = 0;
   let point;
+  let previous;
+  let settleTimer;
+  const magnification = 1.045;
+
+  function settle() {
+    ripple.classList.remove('active');
+    previous = null;
+  }
+
+  function refract(art) {
+    // Cap the trailing distance for fast motion and after a pointer jump.
+    const dx = previous ? point.clientX - previous.x : 0;
+    const dy = previous ? point.clientY - previous.y : 0;
+    const lag = Math.min(0.35, 14 / (Math.hypot(dx, dy) || 1));
+    const x = point.clientX - dx * lag;
+    const y = point.clientY - dy * lag;
+    previous = { x, y };
+
+    // Anchor the magnified sample at the trailing centre in parallax surface coordinates.
+    const left = (art.left - x) * magnification + dx * lag * 0.5;
+    const top = (art.top - y) * magnification + dy * lag * 0.5;
+    ripple.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+    ripple.style.backgroundSize = `${art.width * magnification}px auto`;
+    ripple.style.backgroundPosition = `calc(var(--ripple-radius) + ${left}px) calc(var(--ripple-radius) + ${top}px)`;
+    ripple.hidden = false;
+    ripple.classList.add('active');
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(settle, 120);
+  }
 
   function paint() {
     frame = 0;
     const logoBox = logo && point && logo.parentElement.contains(point.target) ? logo.getBoundingClientRect() : null;
     const numberBox = numerals && point?.target === numerals ? numerals.getBoundingClientRect() : null;
     if (point) {
-      ripple.style.transform = `translate3d(${point.clientX - 120}px, ${point.clientY - 120}px, 0)`;
+      refract(surface.getBoundingClientRect());
+    } else {
+      clearTimeout(settleTimer);
+      settle();
     }
-    ripple.classList.toggle('active', Boolean(point));
     glyphs.forEach((glyph, index) => {
       let spread = 0;
       if (logoBox) {
@@ -59,7 +90,12 @@ function attach() {
   document.addEventListener('pointerup', event => { if (event.pointerType !== 'mouse') clear(); }, options);
   document.addEventListener('pointercancel', clear, options);
   document.documentElement.addEventListener('pointerleave', clear, options);
-  window.addEventListener('scroll', clear, options);
+  function viewportChanged() {
+    ripple.hidden = true;
+    clear();
+  }
+  window.addEventListener('scroll', viewportChanged, options);
+  window.addEventListener('resize', viewportChanged, options);
   window.addEventListener('blur', clear, options);
   document.addEventListener('keydown', clear, options);
   enabled.addEventListener('change', () => {

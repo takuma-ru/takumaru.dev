@@ -1750,17 +1750,23 @@ body {
   .art-ripple {
     position: fixed;
     inset: 0 auto auto 0;
-    width: 240px;
+    --ripple-radius: 112px;
+    width: calc(2 * var(--ripple-radius));
     aspect-ratio: 1;
     pointer-events: none;
     z-index: -1;
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--color-accent) 12%, transparent), transparent);
+    background-image: var(--art);
+    background-repeat: no-repeat;
+    mask-image: radial-gradient(closest-side, black, rgb(0 0 0 / 75%) 30%, rgb(0 0 0 / 18%) 70%, transparent);
     opacity: 0;
-    transition: opacity 180ms ease-out;
+    transition: opacity 320ms ease-out;
   }
 
-  .art-ripple.active {
-    opacity: 1;
+  @supports (mask-image: radial-gradient(black, transparent)) {
+    .art-ripple.active {
+      opacity: .24;
+      transition-duration: 80ms;
+    }
   }
 
   .wordmark-glyph[data-near] {
