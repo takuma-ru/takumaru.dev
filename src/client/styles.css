@@ -1720,3 +1720,43 @@ body {
     display: none;
   }
 }
+
+.error-numerals {
+  width: fit-content;
+  font: 700 clamp(5rem, 20vw, 14rem)/1 Allo, sans-serif;
+}
+
+@supports (background-clip: text) {
+  @media (forced-colors: none) {
+    .error-numerals {
+      background-image: var(--art);
+      background-size: 100vmax auto;
+      background-position: calc(var(--art-left, 0px) + var(--offset-x, 0px)) calc(var(--art-top, 0px) + var(--offset-y, 0px));
+      background-clip: text;
+      color: transparent;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .art-ripple {
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 240px;
+    aspect-ratio: 1;
+    pointer-events: none;
+    z-index: -1;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--color-accent) 12%, transparent), transparent);
+    opacity: 0;
+    transition: opacity 180ms ease-out;
+  }
+
+  .art-ripple.active {
+    opacity: 1;
+  }
+
+  .wordmark-glyph[data-near] {
+    mask-image: var(--glyph), var(--glyph), var(--glyph);
+    mask-position: center, calc(50% + var(--spread)) center, calc(50% - var(--spread)) center;
+  }
+}

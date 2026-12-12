@@ -5,7 +5,7 @@ const surface = document.querySelector('.surface');
 const header = document.querySelector('header');
 const workNav = document.querySelector('.work-nav');
 const topLink = document.querySelector('a[href="#top"]');
-const windows = [...document.querySelectorAll('.wordmark, h2, #about h3, #skills h3, .footer-opening, .detail-refresh-slot')];
+const windows = [...document.querySelectorAll('.wordmark, .error-numerals, h2, #about h3, #skills h3, .footer-opening, .detail-refresh-slot')];
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 const forcedColors = matchMedia('(forced-colors:active)');
 
@@ -168,7 +168,12 @@ function draw() {
   windows.forEach((element, index) => {
     const { left, top, bottom } = rects[index];
     if (bottom >= 0 && top <= innerHeight) {
-      element.style.backgroundPosition = `${originX - left}px ${originY - top}px`;
+      if (element.matches('.error-numerals')) {
+        element.style.setProperty('--art-left', `${originX - left}px`);
+        element.style.setProperty('--art-top', `${originY - top}px`);
+      } else {
+        element.style.backgroundPosition = `${originX - left}px ${originY - top}px`;
+      }
     }
   });
 }

@@ -280,6 +280,7 @@ export function Layout(props: LayoutProps) {
           <link key={href} rel="stylesheet" href={href} />
         ))}
         <script blocking="render" defer src="/app.js" />
+        <script type="module" src="/art-pointer.js" />
         {safeExtraScripts.map((src) => (
           <script key={src} type="module" src={src} />
         ))}

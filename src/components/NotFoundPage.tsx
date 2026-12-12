@@ -18,6 +18,7 @@ export function NotFoundPage({ message, locale = 'en' }: NotFoundPageProps) {
           <a href={bundle.homePath}>{bundle.notFound.backToPortfolioLabel}</a>
         </nav>
         <div class="work-detail-header">
+          <div class="error-numerals" aria-hidden="true">404</div>
           <h1 tabindex={-1}>{bundle.notFound.title}</h1>
           <p class="work-detail-meta">{resolvedMessage}</p>
         </div>
