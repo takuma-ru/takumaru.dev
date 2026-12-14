@@ -24,7 +24,7 @@ function releaseOutside(keep) {
   for (const layer of layers) {
     if (keep?.has(layer) || layer.animation) continue;
     layer.animation = layer.overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: 300, easing: 'ease-out', fill: 'forwards',
+      duration: 500, easing: 'ease-out', fill: 'forwards',
     });
     layer.animation.onfinish = () => removeLayer(layer);
   }
@@ -128,7 +128,12 @@ function createLayer(position) {
     });
   }
   overlay.dataset.glyph = glyph;
-  return { ...position, overlay, weight, vary, japanese };
+  // Preserve small counters in body kanji when the system fallback has heavy strokes.
+  const denseKanji = /^\p{Script=Han}/u.test(glyph) && parseFloat(style.fontSize) <= 18;
+  const japanesePeak = denseKanji ? 700 : 750;
+  const peakStroke = japanese ? (denseKanji ? 0.055 : 0.06) : 0.044;
+  const peak = vary ? 900 : japanese ? Math.max(japanesePeak, weight) : weight;
+  return { ...position, overlay, weight, vary, peak, peakStroke };
 }
 
 // Walk through ordinary inline formatting, but stop at controls, blocks and line breaks.
@@ -210,10 +215,10 @@ function emphasize(position, strength, keep) {
     layer.animation.cancel();
     layer.animation = null;
   }
-  const { overlay, vary, japanese, weight } = layer;
-  const peak = vary ? 900 : japanese ? Math.max(700, weight) : weight;
+  const { overlay, vary, weight, peak, peakStroke } = layer;
   overlay.style.fontWeight = Math.round(weight + strength * (peak - weight));
-  overlay.style.webkitTextStrokeWidth = vary ? '0px' : (strength * (japanese ? 0.055 : 0.044)) + 'em';
+  const stroke = vary ? (strength === 1 ? 0.016 : 0) : strength * peakStroke;
+  overlay.style.webkitTextStrokeWidth = stroke + 'em';
   if (overlay.style.transform !== 'none') overlay.style.transform = `scaleX(${1 + strength * 0.025})`;
   keep.add(layer);
 }
@@ -225,7 +230,7 @@ function emphasizeNeighbors(position) {
   emphasize(position, 1, keep);
   for (const direction of [-1, 1]) {
     let next = position;
-    for (const strength of [0.75, 0.5, 0.25]) {
+    for (const strength of [0.68, 0.35, 0.12]) {
       next = adjacent(next, direction, position.box);
       if (!next) break;
       emphasize(next, strength, keep);
