@@ -28,7 +28,7 @@ function releaseOutside(keep) {
     });
     layer.animation.onfinish = () => removeLayer(layer);
   }
-  // Keep up to five live letters and 32 fading ones even on high-refresh displays.
+  // Keep up to seven live letters and 32 fading ones even on high-refresh displays.
   for (const layer of layers) {
     if (layers.size <= (keep?.size ?? 0) + 32) break;
     if (layer.animation) removeLayer(layer);
@@ -225,7 +225,7 @@ function emphasizeNeighbors(position) {
   emphasize(position, 1, keep);
   for (const direction of [-1, 1]) {
     let next = position;
-    for (const strength of [2 / 3, 1 / 3]) {
+    for (const strength of [0.75, 0.5, 0.25]) {
       next = adjacent(next, direction, position.box);
       if (!next) break;
       emphasize(next, strength, keep);
