@@ -24,11 +24,11 @@ function releaseOutside(keep) {
   for (const layer of layers) {
     if (keep?.has(layer) || layer.animation) continue;
     layer.animation = layer.overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: 500, easing: 'ease-out', fill: 'forwards',
+      duration: 650, easing: 'ease-out', fill: 'forwards',
     });
     layer.animation.onfinish = () => removeLayer(layer);
   }
-  // Keep up to seven live letters and 32 fading ones even on high-refresh displays.
+  // Keep up to nine live letters and 32 fading ones even on high-refresh displays.
   for (const layer of layers) {
     if (layers.size <= (keep?.size ?? 0) + 32) break;
     if (layer.animation) removeLayer(layer);
@@ -230,7 +230,7 @@ function emphasizeNeighbors(position) {
   emphasize(position, 1, keep);
   for (const direction of [-1, 1]) {
     let next = position;
-    for (const strength of [0.68, 0.35, 0.12]) {
+    for (const strength of [0.75, 0.48, 0.25, 0.09]) {
       next = adjacent(next, direction, position.box);
       if (!next) break;
       emphasize(next, strength, keep);
