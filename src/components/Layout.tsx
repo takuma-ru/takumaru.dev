@@ -23,6 +23,36 @@ const HEAD_BOOT_SCRIPT = `(() => {
   const root = document.documentElement;
   root.classList.add('loading-art');
 
+  const navigationType = performance.getEntriesByType('navigation')[0]?.type;
+  if ((location.pathname === '/' || location.pathname === '/ja') && navigationType === 'reload') {
+    // Set this before the stylesheet so native history restoration stays instant even if app.js is delayed.
+    root.style.scrollBehavior = 'auto';
+    window.addEventListener(
+      'pageshow',
+      () => requestAnimationFrame(() => requestAnimationFrame(() => root.style.removeProperty('scroll-behavior'))),
+      { once: true }
+    );
+
+    if (CSS.supports('animation-timeline: scroll(root)') && CSS.supports('animation-range: 1px 2px')) {
+      root.classList.add('banner-restoring');
+      let frames = 0;
+      const revealRestoredBanner = () => {
+        const scrollAnimations = [...document.querySelectorAll('.pinned, .window, .texture')]
+          .flatMap((element) => element.getAnimations())
+          .filter((animation) => animation.timeline?.constructor?.name === 'ScrollTimeline');
+        if (
+          (scrollAnimations.length > 0 && scrollAnimations.every((animation) => animation.currentTime !== null)) ||
+          ++frames >= 8
+        ) {
+          root.classList.remove('banner-restoring');
+          return;
+        }
+        requestAnimationFrame(revealRestoredBanner);
+      };
+      requestAnimationFrame(revealRestoredBanner);
+    }
+  }
+
   const THEME_KEY = 'theme-preference';
   const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
   const darkThemeMeta = document.querySelector('meta[name="theme-color"][data-theme-hint="dark"]');
