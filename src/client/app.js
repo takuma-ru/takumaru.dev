@@ -1406,6 +1406,45 @@ initWorkTransitions();
 initThemeControl();
 initTextReveal();
 
+// Restrict speculation to known HTML navigation links, leaving next-work to
+// the viewport observer so it is never requested merely by hovering it.
+function initNavigationPrefetch() {
+  if (!HTMLScriptElement.supports?.('speculationrules') || navigator.connection?.saveData) return;
+
+  const eligible = (link) => {
+    const url = new URL(link.href, location.href);
+    return url.origin === location.origin &&
+      !(url.pathname === location.pathname && url.search === location.search) &&
+      !link.hasAttribute('download') && (!link.target || link.target === '_self');
+  };
+  for (const link of document.querySelectorAll('a[href]')) {
+    if (link.classList.contains('next-work') || !eligible(link)) continue;
+    const path = new URL(link.href).pathname;
+    if (/^\/(?:ja\/)?(?:works\/[^/]+|notes\/(?:topics\/)?[^/]+)\/?$/.test(path) ||
+        link.matches('.footer-links a[hreflang]')) {
+      link.setAttribute('data-prefetch-intent', '');
+    }
+  }
+  const rules = document.createElement('script');
+  rules.type = 'speculationrules';
+  rules.textContent = JSON.stringify({ prefetch: [{ source: 'document', where: { selector_matches: 'a[data-prefetch-intent]' }, eagerness: 'moderate' }] });
+  document.head.append(rules);
+
+  const next = document.querySelector('a.next-work[href]');
+  if (next && eligible(next) && 'IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      const nextRules = document.createElement('script');
+      nextRules.type = 'speculationrules';
+      nextRules.textContent = JSON.stringify({ prefetch: [{ source: 'list', urls: [next.href], eagerness: 'immediate' }] });
+      document.head.append(nextRules);
+    });
+    observer.observe(next);
+  }
+}
+initNavigationPrefetch();
+
 addEventListener('scroll', scheduleDraw, { passive: true });
 new ResizeObserver(measure).observe(document.body);
 addEventListener('resize', measure);
