@@ -6,6 +6,7 @@ const header = document.querySelector('header');
 const workNav = document.querySelector('.work-nav');
 const topLink = document.querySelector('a[href="#top"]');
 const windows = [...document.querySelectorAll('.wordmark, .error-numerals, h2, #about h3, #skills h3, .footer-opening, .detail-refresh-slot')];
+const footerOpeningIndex = windows.findIndex((element) => element.matches('.footer-opening'));
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 const forcedColors = matchMedia('(forced-colors:active)');
 
@@ -152,9 +153,8 @@ function draw() {
     pin?.style.setProperty('--banner-top', `${frameTop}px`);
     if (pin) {
       const trim = Math.min(restHeight - minimum, Math.max(0, distance - restHeight));
-      pin.style.setProperty('--trim', `${trim}px`);
-      const wordmarkProgress = trim / Math.max(1, restHeight - minimum);
-      pin.style.setProperty('--wordmark-delay', `${-wordmarkProgress}s`);
+      const release = Math.min(minimum, Math.max(0, innerHeight - rects[footerOpeningIndex].top));
+      pin.style.setProperty('--trim', `${trim + release}px`);
     }
   }
   windows.forEach((element, index) => {
