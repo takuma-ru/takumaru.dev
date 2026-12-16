@@ -257,11 +257,6 @@ html:has(.pinned) {
   pointer-events: none;
 }
 
-/* Scroll timelines resolve restored positions after their first frame; avoid painting their fallback geometry. */
-html.banner-restoring .pinned {
-  visibility: hidden;
-}
-
 .window {
   position: relative;
   height: 100%;

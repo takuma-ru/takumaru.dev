@@ -55,24 +55,6 @@ const HEAD_BOOT_SCRIPT = `(() => {
       { once: true }
     );
 
-    if (CSS.supports('animation-timeline: scroll(root)') && CSS.supports('animation-range: 1px 2px')) {
-      root.classList.add('banner-restoring');
-      let frames = 0;
-      const revealRestoredBanner = () => {
-        const scrollAnimations = [...document.querySelectorAll('.pinned, .window, .texture')]
-          .flatMap((element) => element.getAnimations())
-          .filter((animation) => animation.timeline?.constructor?.name === 'ScrollTimeline');
-        if (
-          (scrollAnimations.length > 0 && scrollAnimations.every((animation) => animation.currentTime !== null)) ||
-          ++frames >= 8
-        ) {
-          root.classList.remove('banner-restoring');
-          return;
-        }
-        requestAnimationFrame(revealRestoredBanner);
-      };
-      requestAnimationFrame(revealRestoredBanner);
-    }
   }
 
   const THEME_KEY = 'theme-preference';
