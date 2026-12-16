@@ -80,18 +80,25 @@ const isOpen = ref(false);
 export interface SwipeModalDemoSectionProps {
   readonly locale: Locale;
   readonly highlightedExampleHtml?: string;
+  readonly outlineIds?: readonly string[];
 }
 
 export function getSwipeModalExampleCode(locale: Locale): string {
   return DEMO_SECTION_COPY[locale].exampleCode;
 }
 
-export function SwipeModalDemoSection({ locale, highlightedExampleHtml }: SwipeModalDemoSectionProps) {
+export function getSwipeModalOutlineHeadings(locale: Locale): readonly string[] {
   const copy = DEMO_SECTION_COPY[locale];
+  return [copy.heading, copy.exampleHeading];
+}
+
+export function SwipeModalDemoSection({ locale, highlightedExampleHtml, outlineIds = [] }: SwipeModalDemoSectionProps) {
+  const copy = DEMO_SECTION_COPY[locale];
+  const demoHeadingId = outlineIds[0] ?? 'work-demo-heading';
 
   return (
-    <section class="work-demo" aria-labelledby="work-demo-heading">
-      <h2 id="work-demo-heading">{copy.heading}</h2>
+    <section class="work-demo" aria-labelledby={demoHeadingId}>
+      <h2 id={demoHeadingId} tabindex={outlineIds[0] ? -1 : undefined}>{copy.heading}</h2>
       <p class="work-demo-intro">
         {copy.introBeforeCode}
         <code>{copy.introMiddleCode}</code>
@@ -122,7 +129,7 @@ export function SwipeModalDemoSection({ locale, highlightedExampleHtml }: SwipeM
         </div>
       </div>
       <div class="work-demo-example">
-        <h3>{copy.exampleHeading}</h3>
+        <h3 id={outlineIds[1]} tabindex={outlineIds[1] ? -1 : undefined}>{copy.exampleHeading}</h3>
         {highlightedExampleHtml ? (
           <div dangerouslySetInnerHTML={{ __html: highlightedExampleHtml }} />
         ) : (

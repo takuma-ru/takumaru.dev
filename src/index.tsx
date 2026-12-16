@@ -6,11 +6,12 @@ import type { PropsWithChildren } from 'hono/jsx';
 import { jsxRenderer } from 'hono/jsx-renderer';
 import { Layout } from './components/Layout';
 import { NotFoundPage } from './components/NotFoundPage';
-import { noteOutline } from './lib/note-outline';
+import { detailOutline } from './lib/detail-outline';
 import { NoteDetailPage } from './components/NoteDetailPage';
 import { PortfolioPage } from './components/PortfolioPage';
-import { getSwipeModalExampleCode } from './components/SwipeModalDemoSection';
+import { getSwipeModalExampleCode, getSwipeModalOutlineHeadings } from './components/SwipeModalDemoSection';
 import { WorkDetailPage } from './components/WorkDetailPage';
+import { getWorkExampleHeadings } from './components/WorkExamples';
 import {
   getLocaleBundle,
   KNOWS_ABOUT_TOPICS,
@@ -131,15 +132,21 @@ async function renderWorkDetail(
     { name: work.title, path: currentPath },
   ] as const;
   const hasSwipeModalDemo = work.slug === 'vue-swipe-modal';
+  const beforeOutlineLabels = hasSwipeModalDemo ? getSwipeModalOutlineHeadings(locale) : [];
+  const afterOutlineLabels = getWorkExampleHeadings(work.slug, locale).map(({ label }) => label);
+  const outline = detailOutline(work.safeBodyHtml, beforeOutlineLabels, afterOutlineLabels);
   const [nextWork, highlightedBodyHtml, highlightedDemoHtml] = await Promise.all([
     getNextWork(c.env.DB, slug, locale),
-    highlightRichHtmlCodeBlocks(work.safeBodyHtml),
+    highlightRichHtmlCodeBlocks(outline.body),
     hasSwipeModalDemo ? highlightCodeBlock(getSwipeModalExampleCode(locale), 'vue') : Promise.resolve(undefined),
   ]);
 
   return c.render(
     <WorkDetailPage
       nextWork={nextWork}
+      sections={outline.sections}
+      beforeOutlineIds={outline.beforeIds}
+      afterOutlineIds={outline.afterIds}
       work={{ ...work, safeBodyHtml: highlightedBodyHtml }}
       locale={locale}
       breadcrumbs={breadcrumbs}
@@ -162,8 +169,14 @@ async function renderWorkDetail(
       discipline: work.discipline,
       authorName: bundle.authorName,
       sameAs: work.externalUrls.length > 0 ? work.externalUrls : undefined,
-      extraStyles: hasSwipeModalDemo ? ['/demos/vue-swipe-modal.css'] : undefined,
-      extraScripts: hasSwipeModalDemo ? ['/demos/vue-swipe-modal.js'] : undefined,
+      extraStyles: [
+        ...(outline.sections.length ? ['/detail-outline.css'] : []),
+        ...(hasSwipeModalDemo ? ['/demos/vue-swipe-modal.css'] : []),
+      ],
+      extraScripts: [
+        ...(outline.sections.length ? ['/detail-outline.js'] : []),
+        ...(hasSwipeModalDemo ? ['/demos/vue-swipe-modal.js'] : []),
+      ],
     }
   );
 }
@@ -200,7 +213,7 @@ async function renderNoteDetail(
     { name: note.title, path: currentPath },
   ] as const;
 
-  const outline = noteOutline(note.safeBodyHtml);
+  const outline = detailOutline(note.safeBodyHtml);
   const highlightedBodyHtml = await highlightRichHtmlCodeBlocks(outline.body);
 
   return c.render(
@@ -218,8 +231,8 @@ async function renderNoteDetail(
       canonicalPath: currentPath,
       alternates: buildAlternates(note.hasEn, note.hasJa, enPath, jaPath),
       pageType: 'note',
-      extraStyles: outline.sections.length ? ['/note-outline.css'] : undefined,
-      extraScripts: outline.sections.length ? ['/note-outline.js'] : undefined,
+      extraStyles: outline.sections.length ? ['/detail-outline.css'] : undefined,
+      extraScripts: outline.sections.length ? ['/detail-outline.js'] : undefined,
       breadcrumbs,
       imagePath: '/background.webp',
       publishedTime: note.dateTime,

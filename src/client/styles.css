@@ -1234,7 +1234,7 @@ pre.shiki span[style*="--shiki-dark-font-weight"] {
   }
 
   /* Center prose-only notes on their reading column. */
-  body:has(.work-detail [data-note-title]):not(:has(.note-outline, article pre, article img)) {
+  body:has(.work-detail [data-note-title]):not(:has(.detail-outline, article pre, article img)) {
     --detail-frame: var(--reading-width);
   }
 

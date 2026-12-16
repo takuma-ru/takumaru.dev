@@ -1,4 +1,4 @@
-const outline = document.querySelector('.note-outline');
+const outline = document.querySelector('.detail-outline');
 if (outline) {
   const links = [...outline.querySelectorAll('a')];
   const headings = links.map(link => document.getElementById(link.getAttribute('href').slice(1)));

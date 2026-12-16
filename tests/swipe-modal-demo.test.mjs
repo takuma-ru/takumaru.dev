@@ -107,6 +107,9 @@ test('EN and JA vue-swipe-modal pages render demo assets, instructions, and Vue 
   assert.match(enHtml, /Open bottom sheet/);
   assert.match(enHtml, /@takuma-ru\/vue-swipe-modal/);
   assert.match(enHtml, /class="shiki[^"]*"[^>]*data-lang="vue"/);
+  assert.match(enHtml, /<nav class="detail-outline"[\s\S]*?href="#section-live-demo">Live demo<\/a>/);
+  assert.match(enHtml, /id="section-live-demo" tabindex="-1"/);
+  assert.match(enHtml, /id="section-minimal-vue-example" tabindex="-1"/);
   const enExamplePre = enHtml.match(/<div class="work-demo-example">[\s\S]*?(<pre\b[\s\S]*?<\/pre>)/)?.[1] ?? '';
   const enExampleText = enExamplePre
     .replace(/<[^>]+>/g, '')
@@ -126,6 +129,35 @@ test('EN and JA vue-swipe-modal pages render demo assets, instructions, and Vue 
   assert.match(jaHtml, /ボトムシートを開く/);
   assert.match(jaHtml, /ライブデモ/);
   assert.match(jaHtml, /最小限の Vue 実装例/);
+  assert.match(jaHtml, /<nav class="detail-outline"[\s\S]*?href="#section-ライブデモ">ライブデモ<\/a>/);
+  assert.match(jaHtml, /id="section-ライブデモ" tabindex="-1"/);
+  assert.match(jaHtml, /id="section-最小限の-vue-実装例" tabindex="-1"/);
+});
+
+test('existing work examples contribute their rendered headings to the shared outline in both locales', async () => {
+  const env = { DB: createSqliteD1Adapter(sqliteDb) };
+  const pages = [
+    ['/works/rlse-ts', ['A release configuration', 'rlse.config.ts']],
+    ['/ja/works/rlse-ts', ['リリース設定の実例', 'rlse.config.ts']],
+    ['/works/auto-story-generator', ['From React component to Storybook story', 'Source · TestA.tsx', 'Generated story · TestA.stories.tsx']],
+    ['/ja/works/auto-story-generator', ['React コンポーネントからストーリーを生成する', '入力 · TestA.tsx', '生成結果 · TestA.stories.tsx']],
+  ];
+
+  for (const [path, expectedLabels] of pages) {
+    const response = await workerApp.fetch(new Request(`https://takumaru.dev${path}`), env);
+    assert.equal(response.status, 200, path);
+    const html = await response.text();
+    const outline = html.match(/<nav class="detail-outline"[\s\S]*?<\/nav>/)?.[0] ?? '';
+    const entries = [...outline.matchAll(/<a href="#([^"]+)">([\s\S]*?)<\/a>/g)];
+    const labels = entries.map(([, , label]) => label.replace(/<[^>]+>/g, '').trim());
+
+    for (const expected of expectedLabels) {
+      assert.ok(labels.includes(expected), `${path} outline includes ${expected}`);
+    }
+    for (const [, id] of entries) {
+      assert.ok(html.includes(`id="${id}" tabindex="-1"`), `${path} outline target ${id} is focusable`);
+    }
+  }
 });
 
 test('unrelated pages do not load Vue or swipe-modal demo assets', async () => {
