@@ -10,6 +10,17 @@ const footerOpeningIndex = windows.findIndex((element) => element.matches('.foot
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 const forcedColors = matchMedia('(forced-colors:active)');
 
+// Native scroll restoration should not inherit the homepage's smooth scroll behavior.
+if (workNav && performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+  const root = document.documentElement;
+  root.style.scrollBehavior = 'auto';
+  window.addEventListener(
+    'pageshow',
+    () => requestAnimationFrame(() => requestAnimationFrame(() => root.style.removeProperty('scroll-behavior'))),
+    { once: true }
+  );
+}
+
 // Share the decoded full-size artwork between the banner and all masked surfaces.
 async function finishArtTransition() {
   const transition = frame?.getAnimations().find((effect) => effect.transitionProperty === 'clip-path');
