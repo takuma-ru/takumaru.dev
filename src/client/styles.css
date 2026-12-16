@@ -378,7 +378,7 @@ html:has(.pinned) {
     translate: 0 var(--rest-height);
   }
   to {
-    translate: 0 0;
+    translate: 0 calc(-1 * var(--footer-release, 0px));
   }
 }
 
@@ -387,13 +387,8 @@ html:has(.pinned) {
     translate: 0 calc(-1 * var(--rest-height));
   }
   to {
-    translate: 0 0;
+    translate: 0 var(--footer-release, 0px);
   }
-}
-
-@keyframes release-at-footer {
-  from { translate: 0 0; }
-  to { translate: 0 var(--footer-shift); }
 }
 
 @supports (animation-timeline: scroll(root)) and (animation-range: 1px 2px) {
@@ -403,22 +398,17 @@ html:has(.pinned) {
     animation-timeline: scroll(root);
     animation-range: calc(var(--rest-height) * 2) calc(var(--rest-height) * 3 - var(--collapsed-banner-height));
   }
-  /* The footer opening is the final block in the scrollport. */
   .pinned {
-    --footer-release-range: calc(100% - var(--opening-height)) calc(100% - var(--opening-height) + var(--collapsed-banner-height));
-    --footer-shift: calc(-1 * var(--collapsed-banner-height));
-    animation-name: collapse-banner, approach-top, release-at-footer;
-    animation-fill-mode: both, both, forwards;
-    animation-range: calc(var(--rest-height) * 2) calc(var(--rest-height) * 3 - var(--collapsed-banner-height)), 0px var(--rest-height), var(--footer-release-range);
+    animation-name: collapse-banner, approach-top;
+    animation-range: calc(var(--rest-height) * 2) calc(var(--rest-height) * 3 - var(--collapsed-banner-height)), 0px var(--rest-height);
   }
   .window {
     animation-name: hold-art;
   }
   .texture {
-    --footer-shift: var(--collapsed-banner-height);
-    animation: align-window auto var(--md-easing-linear) both, release-at-footer auto var(--md-easing-linear) forwards;
+    animation: align-window auto var(--md-easing-linear) both;
     animation-timeline: scroll(root);
-    animation-range: 0px var(--rest-height), var(--footer-release-range);
+    animation-range: 0px var(--rest-height);
   }
 }
 

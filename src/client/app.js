@@ -149,11 +149,13 @@ function draw() {
     // Native scroll timelines compensate for the window's approach to the top.
     img.style.transform = `translate3d(-50%, ${nativeCollapse ? originY : originY - frameTop}px, 0)`;
   }
-  if (!nativeCollapse) {
-    pin?.style.setProperty('--banner-top', `${frameTop}px`);
-    if (pin) {
+  if (pin) {
+    const release = Math.min(minimum, Math.max(0, innerHeight - rects[footerOpeningIndex].top));
+    if (nativeCollapse) {
+      pin.style.setProperty('--footer-release', `${release}px`);
+    } else {
+      pin.style.setProperty('--banner-top', `${frameTop}px`);
       const trim = Math.min(restHeight - minimum, Math.max(0, distance - restHeight));
-      const release = Math.min(minimum, Math.max(0, innerHeight - rects[footerOpeningIndex].top));
       pin.style.setProperty('--trim', `${trim + release}px`);
     }
   }
