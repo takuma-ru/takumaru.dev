@@ -59,7 +59,7 @@ async function loadArtwork() {
       URL.revokeObjectURL(objectURL);
     }
   } finally {
-    if (!reduced.matches && frame) {
+    if (!root.classList.contains('banner-skip-reveal') && !reduced.matches && frame) {
       root.style.setProperty('--art-hidden', '0%');
       await finishArtTransition();
       root.classList.add('art-opening');
@@ -68,7 +68,7 @@ async function loadArtwork() {
     if (document.readyState !== 'complete') {
       await new Promise((resolve) => window.addEventListener('load', resolve, { once: true }));
     }
-    root.classList.remove('loading-art', 'art-opening');
+    root.classList.remove('loading-art', 'art-opening', 'banner-skip-reveal');
     root.classList.add('logo-ready');
     root.style.removeProperty('--art-hidden');
   }

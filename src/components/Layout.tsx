@@ -25,6 +25,28 @@ const HEAD_BOOT_SCRIPT = `(() => {
 
   const navigationType = performance.getEntriesByType('navigation')[0]?.type;
   if ((location.pathname === '/' || location.pathname === '/ja') && navigationType === 'reload') {
+    let restoreFrames = 0;
+    const markRestoredScroll = () => {
+      if (scrollY > 0) {
+        root.classList.add('banner-skip-reveal');
+        return;
+      }
+      if (++restoreFrames < 8) {
+        requestAnimationFrame(markRestoredScroll);
+      }
+    };
+    requestAnimationFrame(markRestoredScroll);
+
+    window.addEventListener(
+      'pageshow',
+      () => {
+        if (scrollY > 0) {
+          root.classList.add('banner-skip-reveal');
+        }
+      },
+      { once: true }
+    );
+
     // Set this before the stylesheet so native history restoration stays instant even if app.js is delayed.
     root.style.scrollBehavior = 'auto';
     window.addEventListener(

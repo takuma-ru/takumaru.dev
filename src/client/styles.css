@@ -331,6 +331,11 @@ html.banner-restoring .pinned {
   transition: clip-path var(--md-sys-motion-duration-short3) var(--md-easing-standard);
 }
 
+html.banner-skip-reveal.loading-art .window {
+  clip-path: none;
+  transition: none;
+}
+
 .loading-art.art-opening .window {
   clip-path: inset(0);
   transition-duration: var(--md-sys-motion-duration-medium4);
