@@ -59,15 +59,21 @@ try {
     entries.set(`vue\0${code}`, html);
   }
 
-  const migration0007 = readFileSync(
-    resolve(rootDir, 'migrations/0007_add_android_view_transition_note.sql'),
-    'utf8'
-  );
-  for (const match of migration0007.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)) {
-    const rawCode = decodeHtmlEntities(sqlUnescape(match[1]));
-    const lang = highlightMod.detectUnlabelledLanguage(rawCode);
-    const html = await highlightMod.highlightCodeBlock(rawCode, lang, { bypassPrecomputed: true });
-    entries.set(`${lang}\0${rawCode}`, html);
+  for (const migrationFile of [
+    'migrations/0007_add_android_view_transition_note.sql',
+    'migrations/0009_add_six_engineering_notes.sql',
+  ]) {
+    const sql = readFileSync(resolve(rootDir, migrationFile), 'utf8');
+    for (const match of sql.matchAll(/<pre(?:\s[^>]*)?>\s*<code(?:\s+class="([^"]*)")?[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/g)) {
+      const classText = match[1] ?? '';
+      const langMatch = /(?:^|\s)(?:language|lang)-([a-z0-9-]+)(?=\s|$)/i.exec(classText);
+      const rawCode = decodeHtmlEntities(sqlUnescape(match[2]));
+      const lang = langMatch?.[1]
+        ? highlightMod.normalizeHighlightLanguage(langMatch[1])
+        : highlightMod.detectUnlabelledLanguage(rawCode);
+      const html = await highlightMod.highlightCodeBlock(rawCode, lang, { bypassPrecomputed: true });
+      entries.set(`${lang}\0${rawCode}`, html);
+    }
   }
 
   const sorted = [...entries.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));

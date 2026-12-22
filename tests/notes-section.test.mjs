@@ -21,6 +21,7 @@ function createDb() {
     '0006_fix_work_note_links.sql',
     '0007_add_android_view_transition_note.sql',
     '0008_note_topics.sql',
+    '0009_add_six_engineering_notes.sql',
   ]) {
     db.exec(readFileSync(resolve(rootDir, 'migrations', name), 'utf8'));
   }
@@ -119,6 +120,12 @@ test('EN and JA NotesSection render date, linked title, and summary only while A
   const env = { DB: wrapSqliteAsD1(db) };
 
   const expectedSlugs = [
+    'webkit-view-transition-startup',
+    'prefetch-first-transition-frame',
+    'font-transfer-unicode-range',
+    'allo-japanese-optical-baseline',
+    'hover-between-glyphs',
+    'banner-reload-flash',
     'android-chrome-thumbnail-view-transitions',
     'where-the-server-hands-off-to-the-client',
     'running-release-checks-in-parallel',
@@ -200,7 +207,7 @@ test('topic visibility follows editorial status and published translations', asy
   const db = createDb();
   const env = { DB: wrapSqliteAsD1(db) };
   const load = (path) => workerApp.fetch(new Request('https://takumaru.dev' + path), env);
-  for (const slug of ['client-side-development', 'ui-animation', 'developer-tools']) {
+  for (const slug of ['client-side-development', 'ui-animation', 'developer-tools', 'typography']) {
     for (const prefix of ['', '/ja']) {
       const topicPath = `${prefix}/notes/topics/${slug}`;
       const res = await load(topicPath);

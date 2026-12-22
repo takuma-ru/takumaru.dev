@@ -50,6 +50,7 @@ function createMigratedDb() {
     '0006_fix_work_note_links.sql',
     '0007_add_android_view_transition_note.sql',
     '0008_note_topics.sql',
+    '0009_add_six_engineering_notes.sql',
   ]) {
     db.exec(readFileSync(resolve(rootDir, 'migrations', name), 'utf8'));
   }
@@ -188,7 +189,7 @@ after(async () => {
   }
 });
 
-test('all 26 published EN/JA Work and Note OG cards are generated as 1200x630 PNGs and unpublished slugs are excluded', async () => {
+test('all 38 published EN/JA Work and Note OG cards are generated as 1200x630 PNGs and unpublished slugs are excluded', async () => {
   const db = createMigratedDb();
   const works = db.prepare('SELECT slug, published, published_ja, body_html, body_html_ja FROM works').all();
   const notes = db.prepare('SELECT slug, published, published_ja, body_html, body_html_ja FROM notes').all();
@@ -230,10 +231,10 @@ test('all 26 published EN/JA Work and Note OG cards are generated as 1200x630 PN
     }
   }
 
-  assert.equal(generatedCount, 26);
+  assert.equal(generatedCount, 38);
 });
 
-test('all 26 Work and Note SSR pages emit localized absolute OG/Twitter social tags, 1200x630 dimensions, and keep visible thumbnails intact', async () => {
+test('all 38 Work and Note SSR pages emit localized absolute OG/Twitter social tags, 1200x630 dimensions, and keep visible thumbnails intact', async () => {
   const db = createMigratedDb();
   const env = { DB: wrapSqliteAsD1(db) };
 
@@ -245,7 +246,7 @@ test('all 26 Work and Note SSR pages emit localized absolute OG/Twitter social t
     .all();
 
   assert.equal(publishedWorks.length, 7);
-  assert.equal(publishedNotes.length, 6);
+  assert.equal(publishedNotes.length, 12);
 
   for (const work of publishedWorks) {
     for (const locale of ['en', 'ja']) {
@@ -347,7 +348,7 @@ test('unrelated routes keep existing OG images and thumbnails intact while nonex
   assert.equal(unsafeSeo.imageHeight, 480);
 });
 
-test('scripts/check-seo.mjs verifies all 26 generated OG images and pages end-to-end', async () => {
+test('scripts/check-seo.mjs verifies all 38 generated OG images and pages end-to-end', async () => {
   const db = createMigratedDb();
   const { server, baseUrl } = await startWorkerTestServer(workerApp, db);
   try {
@@ -370,7 +371,7 @@ test('scripts/check-seo.mjs verifies all 26 generated OG images and pages end-to
     assert.deepEqual(report.failures, []);
 
     const ogAssets = report.info.checkedAssets.filter((p) => p.startsWith('/og/'));
-    assert.equal(ogAssets.length, 26);
+    assert.equal(ogAssets.length, 38);
   } finally {
     await new Promise((resolveClose) => server.close(resolveClose));
   }
