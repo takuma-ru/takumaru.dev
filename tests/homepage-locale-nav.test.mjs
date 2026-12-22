@@ -138,15 +138,23 @@ test('Detail pages omit topbar locale-nav and orphan CSS while keeping back link
   const db = createDb();
   const env = { DB: wrapSqliteAsD1(db) };
 
-  for (const [path, expectedHref, expectedLang, expectedBackHref, expectedBreadcrumbLabel] of [
-    ['/works/takumaru-dev', '/ja/works/takumaru-dev', 'ja', '/#work', 'Breadcrumb'],
-    ['/ja/works/takumaru-dev', '/works/takumaru-dev', 'en', '/ja#work', 'パンくずリスト'],
+  for (const [
+    path,
+    expectedHref,
+    expectedLang,
+    expectedBackHref,
+    expectedBreadcrumbLabel,
+    expectedIndents,
+  ] of [
+    ['/works/takumaru-dev', '/ja/works/takumaru-dev', 'ja', '/#work', 'Breadcrumb', ['0rem', '1rem', '2rem']],
+    ['/ja/works/takumaru-dev', '/works/takumaru-dev', 'en', '/ja#work', 'パンくずリスト', ['0rem', '1rem', '2rem', '3rem']],
     [
       '/notes/android-chrome-thumbnail-view-transitions',
       '/ja/notes/android-chrome-thumbnail-view-transitions',
       'ja',
       '/#notes',
       'Breadcrumb',
+      ['0rem', '1rem', '2rem'],
     ],
     [
       '/ja/notes/android-chrome-thumbnail-view-transitions',
@@ -154,6 +162,7 @@ test('Detail pages omit topbar locale-nav and orphan CSS while keeping back link
       'en',
       '/ja#notes',
       'パンくずリスト',
+      ['0rem', '1rem', '2rem', '3rem'],
     ],
   ]) {
     const res = await workerApp.fetch(new Request(`https://takumaru.dev${path}`), env);
@@ -175,7 +184,7 @@ test('Detail pages omit topbar locale-nav and orphan CSS while keeping back link
     assert.ok(list);
     assert.deepEqual(
       [...list.matchAll(/<li style="margin-inline-start:(\d+rem)">/g)].map(match => match[1]),
-      ['0rem', '1rem', '2rem']
+      expectedIndents
     );
     assert.doesNotMatch(list, /breadcrumb-sep/);
     assert.ok(html.includes('"@type":"BreadcrumbList"'));

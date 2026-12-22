@@ -19,6 +19,7 @@ import {
   PROFILE_SAME_AS,
 } from './data/portfolio';
 import { getNextWork, getNoteBySlug, getPortfolioContent, getWorkBySlug, getTopicPage, topicPath } from './lib/content';
+import { buildPathBreadcrumbs } from './lib/breadcrumbs';
 import { registerCrawlRoutes } from './lib/crawl';
 import { highlightCodeBlock, highlightRichHtmlCodeBlocks } from './lib/highlight';
 import type { SeoRenderProps } from './lib/seo';
@@ -126,11 +127,7 @@ async function renderWorkDetail(
   const currentPath = locale === 'ja' ? jaPath : enPath;
   const alternateHref =
     locale === 'en' ? (work.hasJa ? jaPath : null) : work.hasEn ? enPath : null;
-  const breadcrumbs = [
-    { name: bundle.homeBreadcrumbLabel, path: bundle.homePath },
-    { name: bundle.workBreadcrumbLabel, path: bundle.homeWorkHref },
-    { name: work.title, path: currentPath },
-  ] as const;
+  const breadcrumbs = buildPathBreadcrumbs(currentPath, work.title);
   const hasSwipeModalDemo = work.slug === 'vue-swipe-modal';
   const beforeOutlineLabels = hasSwipeModalDemo ? getSwipeModalOutlineHeadings(locale) : [];
   const afterOutlineLabels = getWorkExampleHeadings(work.slug, locale).map(({ label }) => label);
@@ -207,11 +204,7 @@ async function renderNoteDetail(
   const currentPath = locale === 'ja' ? jaPath : enPath;
   const alternateHref =
     locale === 'en' ? (note.hasJa ? jaPath : null) : note.hasEn ? enPath : null;
-  const breadcrumbs = [
-    { name: bundle.homeBreadcrumbLabel, path: bundle.homePath },
-    { name: bundle.notesBreadcrumbLabel, path: bundle.homeNotesHref },
-    { name: note.title, path: currentPath },
-  ] as const;
+  const breadcrumbs = buildPathBreadcrumbs(currentPath, note.title);
 
   const outline = detailOutline(note.safeBodyHtml);
   const highlightedBodyHtml = await highlightRichHtmlCodeBlocks(outline.body);
@@ -251,11 +244,7 @@ async function renderTopic(c: Context<{ Bindings: Env }>, locale: Locale) {
   const bundle = getLocaleBundle(locale);
   const path = topicPath(slug, locale);
   const alternates = buildAlternates(topic.hasEn, topic.hasJa, topicPath(slug, 'en'), topicPath(slug, 'ja'));
-  const breadcrumbs = [
-    { name: bundle.homeBreadcrumbLabel, path: bundle.homePath },
-    { name: bundle.notesBreadcrumbLabel, path: bundle.homeNotesHref },
-    { name: topic.label, path },
-  ];
+  const breadcrumbs = buildPathBreadcrumbs(path, topic.label);
   return c.render(
     <>
       <div class="surface" aria-hidden="true" />

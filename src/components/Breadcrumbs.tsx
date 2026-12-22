@@ -1,7 +1,6 @@
-export interface BreadcrumbItem {
-  readonly name: string;
-  readonly path: string;
-}
+import type { BreadcrumbItem } from '../lib/breadcrumbs';
+
+export type { BreadcrumbItem };
 
 export interface BreadcrumbsProps {
   readonly items: readonly BreadcrumbItem[];
@@ -19,13 +18,18 @@ export function Breadcrumbs({ items, ariaLabel }: BreadcrumbsProps) {
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
           return (
-            <li key={item.path} style={{ marginInlineStart: `${index}rem` }}>
+            <li
+              key={`${index}:${item.path ?? item.name}`}
+              style={{ marginInlineStart: `${index}rem` }}
+            >
               {isLast ? (
                 <span aria-current="page">{item.name}</span>
-              ) : (
-                <a class="work-link" href={item.path}>
+              ) : item.path ? (
+                <a class="work-link" href={item.path} lang={item.lang}>
                   {item.name}
                 </a>
+              ) : (
+                <span lang={item.lang}>{item.name}</span>
               )}
             </li>
           );

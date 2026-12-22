@@ -1,4 +1,7 @@
 import { FOOTER_COPY, SKILLS_COPY } from '../data/portfolio';
+import type { BreadcrumbItem } from './breadcrumbs';
+
+export type { BreadcrumbItem };
 
 export type Locale = 'en' | 'ja';
 export type PageType = 'home' | 'work' | 'note' | 'topic' | 'not_found';
@@ -7,11 +10,6 @@ export interface AlternatePaths {
   readonly en?: string;
   readonly ja?: string;
   readonly xDefault?: string;
-}
-
-export interface BreadcrumbItem {
-  readonly name: string;
-  readonly path: string;
 }
 
 export interface SeoRenderProps {

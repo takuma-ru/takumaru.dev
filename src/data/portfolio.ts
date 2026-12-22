@@ -154,6 +154,7 @@ export interface LocaleBundle {
   readonly homeBreadcrumbLabel: string;
   readonly workBreadcrumbLabel: string;
   readonly notesBreadcrumbLabel: string;
+  readonly topicsBreadcrumbLabel: string;
   readonly hero: {
     readonly exploreWorkLabel: string;
     readonly pullCopy: string;
@@ -430,8 +431,9 @@ const EN_LOCALE_BUNDLE: LocaleBundle = {
   alternateLocale: 'ja',
   breadcrumbAriaLabel: 'Breadcrumb',
   homeBreadcrumbLabel: 'Home',
-  workBreadcrumbLabel: 'Work',
+  workBreadcrumbLabel: 'Works',
   notesBreadcrumbLabel: 'Notes',
+  topicsBreadcrumbLabel: 'Topics',
   hero: {
     exploreWorkLabel: 'Explore work ↓',
     pullCopy: 'PULL DOWN',
@@ -487,6 +489,7 @@ export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
     homeBreadcrumbLabel: 'ホーム',
     workBreadcrumbLabel: '制作実績',
     notesBreadcrumbLabel: 'ノート',
+    topicsBreadcrumbLabel: 'トピック',
     hero: {
       exploreWorkLabel: '制作実績を見る ↓',
       pullCopy: '下に引いて更新',
