@@ -142,6 +142,7 @@ dialog.addEventListener('keydown', event => {
 });
 
 dialog.addEventListener('close', () => {
+  if (dialog.open) return;
   const target = opener instanceof HTMLElement && opener !== document.body && opener.isConnected ? opener : entries[0];
   target.focus({ preventScroll: true });
 });
