@@ -1,14 +1,11 @@
 // The source text stays in its original shaping, selection and accessibility tree.
 const media = matchMedia('(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none)');
 const segmenter = typeof Intl.Segmenter === 'function' && new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-const mask = document.createElement('canvas');
-const ink = mask.getContext('2d', { willReadFrequently: true });
 const layers = new Set();
 const range = document.createRange();
 const headingLabels = new WeakMap();
 const maxRoundness = 100; // ROND max from both shipped Allo WOFF2 fvar tables.
 const supported = /^[\p{Script=Latin}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Number}\p{Punctuation}][\p{Mark}]*$/u;
-let sample;
 let center;
 let frame;
 let point;
@@ -94,7 +91,7 @@ function release() {
 function clear() {
   cancelAnimationFrame(frame);
   frame = 0;
-  point = sample = center = null;
+  point = center = null;
   for (const layer of layers) removeLayer(layer);
 }
 
@@ -130,20 +127,6 @@ function typography({ node, part }) {
   const lang = parent.closest('[lang]')?.lang || document.documentElement.lang;
   const glyph = style.textTransform === 'uppercase' ? part.segment.toUpperCase() : part.segment;
   return { parent, style, headingElement: heading, heading: Boolean(heading), weight, font, baseVariation: style.fontVariationSettings, baseRoundness, lang, glyph };
-}
-
-function sampleInk(position) {
-  const { font, lang, glyph } = typography(position);
-  const { box } = position;
-  mask.width = Math.ceil(box.width);
-  mask.height = Math.ceil(box.height);
-  mask.lang = lang;
-  ink.lang = lang;
-  ink.font = font;
-  const metrics = ink.measureText(glyph);
-  const baseline = (box.height + metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2;
-  ink.fillText(glyph, 0, baseline);
-  return { ...position, pixels: ink.getImageData(0, 0, mask.width, mask.height).data };
 }
 
 function createLayer(position) {
@@ -264,27 +247,73 @@ function wholeGrapheme({ node, part }) {
   return true;
 }
 
-function adjacent(position, direction, centerBox) {
-  let { node, part } = position;
-  let offset = direction > 0 ? part.index + part.segment.length : part.index - 1;
+function eligible(node) {
+  return !node.parentElement.closest('[aria-hidden="true"],input,textarea,select,[contenteditable],svg');
+}
+
+function positionAt(node, offset) {
+  const part = segmenter.segment(node.data).containing(offset);
+  return part && glyphAt(node, part);
+}
+
+function stepPosition(position, direction) {
+  const { node, part } = position;
+  const offset = direction > 0 ? part.index + part.segment.length : part.index - 1;
   if (offset < 0 || offset >= node.length) {
     const sibling = inlineTextSibling(node, direction);
-    if (!sibling) return null;
-    const otherParts = segmenter.segment(sibling.data);
-    const other = otherParts.containing(direction > 0 ? 0 : sibling.length - 1);
-    node = sibling;
-    part = other;
-  } else {
-    part = segmenter.segment(node.data).containing(offset);
+    return sibling && positionAt(sibling, direction > 0 ? 0 : sibling.length - 1);
   }
-  const next = glyphAt(node, part);
-  const middle = next.box.top + next.box.height / 2;
-  const centerMiddle = centerBox.top + centerBox.height / 2;
-  if (!next.box.width || middle <= centerBox.top || middle >= centerBox.bottom ||
-      centerMiddle <= next.box.top || centerMiddle >= next.box.bottom) return null;
+  return positionAt(node, offset);
+}
+
+function inRect(box, x, y) {
+  return box.width > 0 && box.height > 0 &&
+    x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+}
+
+function sameLine(a, b) {
+  const aMid = a.top + a.height / 2;
+  const bMid = b.top + b.height / 2;
+  return aMid > b.top && aMid < b.bottom && bMid > a.top && bMid < a.bottom;
+}
+
+function centerX(box) {
+  return box.left + box.width / 2;
+}
+
+function isNormalSpace({ node, part }) {
+  const ch = part.segment;
+  if (ch === ' ') return true;
+  if (ch !== '\t' && ch !== '\n' && ch !== '\r' && ch !== '\r\n' && ch !== '\f') return false;
+  const ws = getComputedStyle(node.parentElement).whiteSpace;
+  return ch === '\t'
+    ? ws === 'normal' || ws === 'nowrap' || ws === 'pre-line'
+    : ws === 'normal' || ws === 'nowrap';
+}
+
+function isVisibleGlyph(position) {
+  const visible = document.elementFromPoint(centerX(position.box), position.box.top + position.box.height / 2);
+  return Boolean(visible?.contains(position.node) && wholeGrapheme(position));
+}
+
+function adjacent(position, direction, centerBox) {
+  let next = stepPosition(position, direction);
+  while (next && !next.box.width && isNormalSpace(next) && sameLine(centerBox, next.box)) {
+    next = stepPosition(next, direction);
+  }
+  if (!next || !next.box.width || !sameLine(centerBox, next.box)) return null;
   // An overflow clip or overlapping control can hide part of the source line.
-  const visible = document.elementFromPoint(next.box.left + next.box.width / 2, middle);
-  return visible?.contains(node) && wholeGrapheme(next) ? next : null;
+  return isVisibleGlyph(next) ? next : null;
+}
+
+function findSide(space, direction) {
+  let pos = stepPosition(space, direction);
+  while (pos && isNormalSpace(pos) && sameLine(space.box, pos.box)) {
+    pos = stepPosition(pos, direction);
+  }
+  if (!pos || !pos.box.width || !sameLine(space.box, pos.box) ||
+      !supported.test(pos.part.segment) || !eligible(pos.node)) return null;
+  return isVisibleGlyph(pos) ? pos : null;
 }
 
 function emphasize(position, strength, keep) {
@@ -336,28 +365,67 @@ function emphasizeNeighbors(position) {
   releaseOutside(keep);
 }
 
-function paint() {
-  frame = 0;
-  const { clientX: x, clientY: y, target } = point;
+function hitAt(x, y) {
   const caret = caretAt(x, y);
   const node = caret?.[0];
-  if (node?.nodeType !== Node.TEXT_NODE || !target.contains(node) ||
-      node.parentElement.closest('[aria-hidden="true"],input,textarea,select,[contenteditable],svg')) return release();
-  const parts = segmenter.segment(node.data);
-  for (const offset of [caret[1], caret[1] - 1]) {
-    const part = parts.containing(offset);
-    if (!part || !supported.test(part.segment)) continue;
-    const position = glyphAt(node, part);
-    const box = position.box;
-    if (x < box.left || x >= box.right || y < box.top || y >= box.bottom) continue;
-    if (!samePosition(sample, position)) sample = sampleInk(position);
-    const pixel = Math.floor(y - box.top) * mask.width + Math.floor(x - box.left);
-    if (sample.pixels[pixel * 4 + 3] >= 24 && wholeGrapheme(position)) {
-      emphasizeNeighbors(position);
-      return;
+  if (node?.nodeType !== Node.TEXT_NODE || !eligible(node)) return null;
+  const topElement = document.elementFromPoint(x, y);
+  if (!topElement) return null;
+  const offset = caret[1];
+  const after = offset < node.length
+    ? positionAt(node, offset)
+    : (() => {
+        const next = inlineTextSibling(node, 1);
+        return next && positionAt(next, 0);
+      })();
+  const before = offset > 0
+    ? positionAt(node, offset - 1)
+    : (() => {
+        const prev = inlineTextSibling(node, -1);
+        return prev && positionAt(prev, prev.length - 1);
+      })();
+
+  const hits = [];
+  for (const pos of [after, before]) {
+    if (!pos || !supported.test(pos.part.segment) || !inRect(pos.box, x, y)) continue;
+    if (eligible(pos.node) && wholeGrapheme(pos) && topElement.contains(pos.node)) {
+      hits.push(pos);
     }
   }
-  release();
+  if (hits.length) {
+    return hits.reduce((best, pos) =>
+      Math.abs(x - centerX(pos.box)) < Math.abs(x - centerX(best.box)) ? pos : best);
+  }
+
+  let space = [after, before].find(pos => pos && isNormalSpace(pos) && inRect(pos.box, x, y));
+  if (!space) {
+    for (const [candidate, direction] of [[after, 1], [before, -1]]) {
+      let cur = candidate;
+      while (cur && isNormalSpace(cur) && !cur.box.width) {
+        const next = stepPosition(cur, direction);
+        if (!next || !sameLine(cur.box, next.box)) break;
+        cur = next;
+        if (isNormalSpace(cur) && inRect(cur.box, x, y)) {
+          space = cur;
+          break;
+        }
+      }
+      if (space) break;
+    }
+  }
+  if (!space || !topElement.contains(space.node)) return null;
+
+  const left = findSide(space, -1);
+  const right = findSide(space, 1);
+  if (!left || !right) return null;
+  return Math.abs(x - centerX(left.box)) <= Math.abs(x - centerX(right.box)) ? left : right;
+}
+
+function paint() {
+  frame = 0;
+  const hit = hitAt(point.clientX, point.clientY);
+  if (hit) emphasizeNeighbors(hit);
+  else release();
 }
 
 function move(event) {
@@ -369,14 +437,14 @@ function move(event) {
 function configure() {
   clear();
   document.removeEventListener('pointermove', move);
-  if (media.matches && segmenter && ink) document.addEventListener('pointermove', move, { passive: true });
+  if (media.matches && segmenter) document.addEventListener('pointermove', move, { passive: true });
 }
 
 media.addEventListener('change', configure);
 document.documentElement.addEventListener('pointerleave', () => {
   cancelAnimationFrame(frame);
   frame = 0;
-  point = sample = null;
+  point = null;
   release();
 });
 for (const type of ['scroll', 'resize', 'blur', 'pagehide', 'pageswap', 'pointerdown', 'keydown', 'selectionchange']) {
