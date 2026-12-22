@@ -415,7 +415,7 @@ export const FOOTER_COPY_JA: FooterCopy = {
 
 const EN_LOCALE_BUNDLE: LocaleBundle = {
   locale: 'en',
-  siteTitle: 'takuma-ru — Portfolio',
+  siteTitle: SITE_BRAND,
   homeTitle: 'takumaru (takuma-ru) — Vue & TypeScript Frontend Engineer',
   homePath: '/',
   homeWorkHref: '/#work',
@@ -471,7 +471,7 @@ export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
   en: EN_LOCALE_BUNDLE,
   ja: {
     locale: 'ja',
-    siteTitle: 'takuma-ru — ポートフォリオ',
+    siteTitle: SITE_BRAND,
     homeTitle: 'takumaru（takuma-ru）｜Vue・TypeScriptのフロントエンドエンジニア',
     homePath: '/ja',
     homeWorkHref: '/ja#work',
