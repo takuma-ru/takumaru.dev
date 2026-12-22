@@ -1,4 +1,4 @@
-const pin = document.querySelector('.pinned');
+const bannerFrame = document.querySelector('.banner-frame');
 const frame = document.querySelector('.window');
 const img = document.querySelector('.texture');
 const surface = document.querySelector('.surface');
@@ -6,7 +6,6 @@ const header = document.querySelector('header');
 const workNav = document.querySelector('.work-nav');
 const topLink = document.querySelector('a[href="#top"]');
 const windows = [...document.querySelectorAll('.wordmark, .error-numerals, h2, #about h3, #skills h3, .footer-opening, .detail-refresh-slot')];
-const footerOpeningIndex = windows.findIndex((element) => element.matches('.footer-opening'));
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 const forcedColors = matchMedia('(forced-colors:active)');
 
@@ -59,7 +58,8 @@ async function loadArtwork() {
       URL.revokeObjectURL(objectURL);
     }
   } finally {
-    if (!root.classList.contains('banner-skip-reveal') && !reduced.matches && frame) {
+    const reloaded = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+    if (!root.classList.contains('banner-skip-reveal') && !(reloaded && scrollY > 0) && !reduced.matches && frame) {
       root.style.setProperty('--art-hidden', '0%');
       await finishArtTransition();
       root.classList.add('art-opening');
@@ -128,13 +128,9 @@ function scheduleDraw() {
 function draw() {
   pendingFrame = 0;
   const { restHeight, collapsedHeight, maxScroll, artTravel, originX } = geometry;
-  const minimum = Math.min(collapsedHeight, restHeight);
   const pageY = Math.min(maxScroll, Math.max(0, scrollY));
-  const fixed = pageY >= restHeight;
-  const distance = Math.max(0, pageY - restHeight);
   const progress = maxScroll && !reduced.matches && !forcedColors.matches ? pageY / maxScroll : 0;
   const originY = -artTravel * progress;
-  const frameTop = fixed ? 0 : restHeight - pageY;
   // Read the current window positions together, including after deep links and layout shifts.
   const rects = windows.map((element) => element.getBoundingClientRect());
   const experienceRect = experience?.getBoundingClientRect();
@@ -142,22 +138,16 @@ function draw() {
     const growth = (innerHeight * 0.78 - experienceRect.top) / Math.max(1, experienceRect.height);
     experience.style.setProperty('--growth', Math.max(0, Math.min(1, growth)));
   }
+  const artTransform = `translate3d(-50%, ${originY}px, 0)`;
   if (surface) {
-    surface.style.transform = `translate3d(-50%, ${originY}px, 0)`;
+    surface.style.transform = artTransform;
   }
   if (img) {
-    // Native scroll timelines compensate for the window's approach to the top.
-    img.style.transform = `translate3d(-50%, ${nativeCollapse ? originY : originY - frameTop}px, 0)`;
+    img.style.transform = artTransform;
   }
-  if (pin) {
-    const release = Math.min(minimum, Math.max(0, innerHeight - rects[footerOpeningIndex].top));
-    if (nativeCollapse) {
-      pin.style.setProperty('--footer-release', `${release}px`);
-    } else {
-      pin.style.setProperty('--banner-top', `${frameTop}px`);
-      const trim = Math.min(restHeight - minimum, Math.max(0, distance - restHeight));
-      pin.style.setProperty('--trim', `${trim + release}px`);
-    }
+  if (bannerFrame && !nativeCollapse) {
+    const trim = Math.min(Math.max(0, restHeight - collapsedHeight), Math.max(0, pageY - 2 * restHeight));
+    bannerFrame.style.setProperty('--collapse-trim', `${trim}px`);
   }
   windows.forEach((element, index) => {
     const { left, top, bottom } = rects[index];
@@ -169,7 +159,7 @@ function draw() {
 
 const detailSlot = document.querySelector('.detail-refresh-slot');
 const detailRefresh = detailSlot?.querySelector('.detail-refresh');
-const refreshLabel = pin?.querySelector('.refresh-label') ?? detailRefresh;
+const refreshLabel = bannerFrame?.querySelector('.refresh-label') ?? detailRefresh;
 const refreshText = refreshLabel?.querySelector('[role="status"]');
 const pullThreshold = 96;
 let pullStart = null;
@@ -183,9 +173,9 @@ function endPull() {
   pullStart = null;
   pulling = armed = false;
   pullVibrationSent = false;
-  if (pin?.style.getPropertyValue('--pull-distance')) {
-    pin.classList.add('returning');
-    pin.style.removeProperty('--pull-distance');
+  if (bannerFrame?.style.getPropertyValue('--pull-distance')) {
+    bannerFrame.classList.add('returning');
+    bannerFrame.style.removeProperty('--pull-distance');
   }
   if (detailSlot?.style.getPropertyValue('--detail-pull')) {
     if (parseFloat(detailSlot.style.getPropertyValue('--detail-pull')) > 0) {
@@ -221,9 +211,9 @@ function movePull(event) {
   }
   const extra = Math.max(0, dy - pullThreshold);
   const stretch = Math.max(0, Math.min(dy, pullThreshold)) + 32 * Math.log1p(extra / 32);
-  if (pin) {
-    pin.classList.remove('returning');
-    pin.style.setProperty('--pull-distance', `${stretch}px`);
+  if (bannerFrame) {
+    bannerFrame.classList.remove('returning');
+    bannerFrame.style.setProperty('--pull-distance', `${stretch}px`);
   }
   if (detailSlot) {
     detailSlot.classList.remove('returning');
@@ -263,9 +253,9 @@ if (refreshLabel && refreshText) {
     { passive: true }
   );
 
-  pin?.addEventListener('transitionend', (event) => {
+  bannerFrame?.addEventListener('transitionend', (event) => {
     if (event.propertyName === 'height') {
-      pin.classList.remove('returning');
+      bannerFrame.classList.remove('returning');
     }
   });
 
@@ -292,7 +282,7 @@ if (refreshLabel && refreshText) {
       if (!refreshing) {
         return;
       }
-      const returningTarget = pin ?? detailSlot;
+      const returningTarget = bannerFrame ?? detailSlot;
       const returning = returningTarget
         ?.getAnimations()
         .find((animation) => animation.transitionProperty === 'height');

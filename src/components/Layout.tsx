@@ -25,36 +25,26 @@ const HEAD_BOOT_SCRIPT = `(() => {
 
   const navigationType = performance.getEntriesByType('navigation')[0]?.type;
   if ((location.pathname === '/' || location.pathname === '/ja') && navigationType === 'reload') {
-    let restoreFrames = 0;
     const markRestoredScroll = () => {
       if (scrollY > 0) {
         root.classList.add('banner-skip-reveal');
-        return;
-      }
-      if (++restoreFrames < 8) {
-        requestAnimationFrame(markRestoredScroll);
+        window.removeEventListener('scroll', markRestoredScroll);
       }
     };
-    requestAnimationFrame(markRestoredScroll);
-
-    window.addEventListener(
-      'pageshow',
-      () => {
-        if (scrollY > 0) {
-          root.classList.add('banner-skip-reveal');
-        }
-      },
-      { once: true }
-    );
+    document.addEventListener('DOMContentLoaded', markRestoredScroll, { once: true });
+    window.addEventListener('scroll', markRestoredScroll, { passive: true });
 
     // Set this before the stylesheet so native history restoration stays instant even if app.js is delayed.
     root.style.scrollBehavior = 'auto';
     window.addEventListener(
       'pageshow',
-      () => requestAnimationFrame(() => requestAnimationFrame(() => root.style.removeProperty('scroll-behavior'))),
+      () => {
+        markRestoredScroll();
+        window.removeEventListener('scroll', markRestoredScroll);
+        requestAnimationFrame(() => requestAnimationFrame(() => root.style.removeProperty('scroll-behavior')));
+      },
       { once: true }
     );
-
   }
 
   const THEME_KEY = 'theme-preference';

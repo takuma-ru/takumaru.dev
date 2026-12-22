@@ -124,7 +124,7 @@ a.archive-thumb {
 }
 
 :root {
-  --collapsed-banner-height: 24px;
+  --collapsed-banner-height: min(24px, var(--rest-height));
   --rest-height: calc(100dvh / 3);
   --opening-height: calc(100svh / 3);
   --gutter: 24px;
@@ -229,44 +229,49 @@ body {
   --art: url('data:image/webp;base64,UklGRpYBAABXRUJQVlA4IIoBAADwDACdASpIAIAAPrVSoUynNbGoJzOcorAWiUDfHPIgBQ/79aBU7Up+7OBZ390X4C1SzfsESlpWbpHZsDVc4YP6jXoJH7Hm/tvy5tgAIAOadxNceOHcyuyWxLmC7SB2EcWU9tqNTSSUeEx75uTPRYoAAP7ow/OMH7oWXOVbsf6L/3wnmLzvyQBz/DiP4jHNsr7VMZS/Q3re8Bxq/Iuh1rISUwAILucHRox04G/PtYDkO2vOE1mvAIADWMy93bYb/AKnPyqF5gBXwUkpyBsxQgjthi0Q1feZc/w3Jy86kB73h/CqBfd7NTK1iLdbrkBl2CIr5Q8cq6tEljDkjAT8yZxN374PijV4z7lSL7sYxC7kScLJSSq4neTU63XNgi5Zeeu3crzwf5MdymZvsLtKRghMy2GOg9bW/vU7l7EpMDWrjP/EPWyV+UQTCIV/zl0qLR3hplsZYme2n8/DB0vnJ/FaOkSooF5g6Y113JoAldjGpUUq07fD1+5W1qjdFh3r8iU8NCxPlTIAgAAA');
 }
 
+body:has(.pinned) {
+  position: relative;
+}
+
 .page-content {
   min-height: 100dvh;
 }
 
 .hero-space {
-  height: calc(100svh - 2 * var(--rest-height));
+  height: calc(100svh - var(--rest-height));
 }
 
 html:has(.pinned) {
   scroll-padding-top: var(--collapsed-banner-height);
 }
 
-.banner-slot {
-  height: var(--rest-height);
+.banner-track {
+  position: absolute;
+  inset: var(--rest-height) 0 calc(var(--opening-height) + 100dvh - var(--collapsed-banner-height)) 0;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .pinned {
-  position: fixed;
-  inset: 0 0 auto;
-  translate: 0 var(--banner-top, var(--rest-height));
-  z-index: 1;
-  height: var(--rest-height);
-  overflow: hidden;
-  transform: translateY(calc(-1 * var(--trim, 0px)));
-  will-change: transform;
-  pointer-events: none;
+  position: sticky;
+  top: 0;
+  height: var(--collapsed-banner-height);
+}
+
+.banner-frame {
+  position: relative;
+  height: calc(var(--rest-height) + var(--pull-distance, 0px));
+  clip-path: inset(0 0 var(--collapse-trim, 0px) 0);
 }
 
 .window {
   position: relative;
   height: 100%;
-  transform: translateY(var(--trim, 0px));
-  will-change: transform;
 }
 
 .texture,
 .surface {
-  position: absolute;
+  position: fixed;
   width: 100vmax;
   left: 50%;
   top: 0;
@@ -352,7 +357,6 @@ html.banner-skip-reveal.loading-art .window {
 }
 
 .surface {
-  position: fixed;
   z-index: -1;
   pointer-events: none;
   aspect-ratio: 1440 / 2560;
@@ -362,58 +366,18 @@ html.banner-skip-reveal.loading-art .window {
 
 @keyframes collapse-banner {
   from {
-    transform: translateY(0);
+    clip-path: inset(0);
   }
   to {
-    transform: translateY(min(0px, calc(var(--collapsed-banner-height) - 100%)));
-  }
-}
-
-@keyframes hold-art {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(max(0px, calc(100% - var(--collapsed-banner-height))));
-  }
-}
-
-@keyframes approach-top {
-  from {
-    translate: 0 var(--rest-height);
-  }
-  to {
-    translate: 0 calc(-1 * var(--footer-release, 0px));
-  }
-}
-
-@keyframes align-window {
-  from {
-    translate: 0 calc(-1 * var(--rest-height));
-  }
-  to {
-    translate: 0 var(--footer-release, 0px);
+    clip-path: inset(0 0 max(0px, calc(100% - var(--collapsed-banner-height))) 0);
   }
 }
 
 @supports (animation-timeline: scroll(root)) and (animation-range: 1px 2px) {
-  .pinned,
-  .window {
+  .banner-frame {
     animation: collapse-banner auto var(--md-easing-linear) both;
     animation-timeline: scroll(root);
     animation-range: calc(var(--rest-height) * 2) calc(var(--rest-height) * 3 - var(--collapsed-banner-height));
-  }
-  .pinned {
-    animation-name: collapse-banner, approach-top;
-    animation-range: calc(var(--rest-height) * 2) calc(var(--rest-height) * 3 - var(--collapsed-banner-height)), 0px var(--rest-height);
-  }
-  .window {
-    animation-name: hold-art;
-  }
-  .texture {
-    animation: align-window auto var(--md-easing-linear) both;
-    animation-timeline: scroll(root);
-    animation-range: 0px var(--rest-height);
   }
 }
 
@@ -1414,10 +1378,6 @@ body {
   isolation: isolate;
 }
 
-.pinned {
-  height: calc(var(--rest-height) + var(--pull-distance, 0px));
-}
-
 .detail-refresh-slot {
   position: relative;
   height: calc(var(--detail-pull, 0px) + env(safe-area-inset-top, 0px) * var(--detail-pull-progress, 0));
@@ -1439,7 +1399,7 @@ body {
   .detail-refresh-slot {
     transition: box-shadow var(--md-sys-motion-duration-short3) var(--md-easing-standard);
   }
-  .pinned.returning {
+  .banner-frame.returning {
     transition: height var(--md-sys-motion-duration-medium1) var(--md-easing-standard);
   }
   .detail-refresh-slot.returning {
