@@ -1,6 +1,5 @@
-import { SearchEntry } from './components/SearchEntry';
+import { DetailPageShell } from './components/DetailPageShell';
 import { NotesSection } from './components/NotesSection';
-import { SiteFooter } from './components/SiteFooter';
 import { type Context, Hono } from 'hono';
 import type { PropsWithChildren } from 'hono/jsx';
 import { jsxRenderer } from 'hono/jsx-renderer';
@@ -246,19 +245,22 @@ async function renderTopic(c: Context<{ Bindings: Env }>, locale: Locale) {
   const alternates = buildAlternates(topic.hasEn, topic.hasJa, topicPath(slug, 'en'), topicPath(slug, 'ja'));
   const breadcrumbs = buildPathBreadcrumbs(path, topic.label);
   return c.render(
-    <>
-      <div class="surface" aria-hidden="true" />
-      <main class="page-content work-detail">
-        <nav class="work-detail-nav">
-          <a href={bundle.homeNotesHref}>{bundle.notes.backToNotesLabel}</a>
-          <SearchEntry locale={locale} />
-        </nav>
-        <h1>{topic.label}</h1>
-        <p>{topic.description}</p>
-        <NotesSection notes={topic.notes} locale={locale} />
-      </main>
-      <SiteFooter locale={locale} breadcrumbs={breadcrumbs} alternateHref={locale === 'ja' ? alternates?.en : alternates?.ja} />
-    </>,
+    <DetailPageShell
+      locale={locale}
+      backHref={bundle.homeNotesHref}
+      backLabel={bundle.notes.backToNotesLabel}
+      breadcrumbs={breadcrumbs}
+      alternateHref={locale === 'ja' ? alternates?.en : alternates?.ja}
+      sections={[]}
+      header={
+        <div class="work-detail-header">
+          <h1>{topic.label}</h1>
+          <p class="work-detail-meta topic-description">{topic.description}</p>
+        </div>
+      }
+    >
+      <NotesSection notes={topic.notes} locale={locale} />
+    </DetailPageShell>,
     {
       lang: locale, pageType: 'topic', canonicalPath: path, alternates, breadcrumbs,
       title: `${topic.label} — ${bundle.notesBreadcrumbLabel} — ${bundle.siteTitle}`,

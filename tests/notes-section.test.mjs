@@ -192,9 +192,28 @@ test('EN and JA NotesSection render date, linked title, and summary only while A
 });
 
 test('topic visibility follows editorial status and published translations', async () => {
+  const styles = readFileSync(resolve(rootDir, 'src/client/styles.css'), 'utf8');
+  assert.match(styles, /\.work-detail\s+\.editorial\s*\{\s*padding-inline:\s*0;\s*\}/);
+  assert.match(styles, /body:has\(\.work-detail\s+h1\[data-note-title\]\):not\(:has\(\.detail-outline,\s*article pre,\s*article img\)\)/);
+  assert.match(styles, /\.work-detail\s+\.topic-description\s*\{[^}]*max-width:\s*var\(--reading-width\);/);
+
   const db = createDb();
   const env = { DB: wrapSqliteAsD1(db) };
   const load = (path) => workerApp.fetch(new Request('https://takumaru.dev' + path), env);
+  for (const slug of ['client-side-development', 'ui-animation', 'developer-tools']) {
+    for (const prefix of ['', '/ja']) {
+      const topicPath = `${prefix}/notes/topics/${slug}`;
+      const res = await load(topicPath);
+      assert.equal(res.status, 200, topicPath);
+      const html = await res.text();
+      assert.match(
+        html,
+        /<main class="page-content work-detail"><nav class="work-detail-nav"><a href="(?:\/ja|\/)#notes">[\s\S]*?<\/nav><article><div class="work-detail-header"><h1>[^<]+<\/h1><p class="work-detail-meta topic-description">[^<]+<\/p><\/div><div class="detail-primary"><section class="editorial" id="notes" aria-labelledby="notes-heading">[\s\S]*?<\/section><\/div><\/article><\/main><footer class="site-footer">/,
+        `${topicPath} should use DetailPageShell frame and matching sibling footer`
+      );
+      assert.doesNotMatch(html, /<h1\b[^>]*data-note-title=/, `${topicPath} h1 must not carry data-note-title`);
+    }
+  }
   const path = '/notes/topics/developer-tools';
   db.exec("UPDATE notes SET published_ja = 0 WHERE id IN (SELECT note_id FROM note_topics WHERE topic_slug = 'developer-tools')");
   assert.equal((await load('/ja' + path)).status, 404);

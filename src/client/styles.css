@@ -1114,6 +1114,10 @@ pre.shiki span[style*="--shiki-dark-font-weight"] {
   max-width: calc(64ch + 2 * var(--gutter));
 }
 
+.work-detail .editorial {
+  padding-inline: 0;
+}
+
 .work-detail-nav {
   margin-bottom: 16px;
 }
@@ -1183,7 +1187,7 @@ pre.shiki span[style*="--shiki-dark-font-weight"] {
   }
 
   /* Center prose-only notes on their reading column. */
-  body:has(.work-detail [data-note-title]):not(:has(.detail-outline, article pre, article img)) {
+  body:has(.work-detail h1[data-note-title]):not(:has(.detail-outline, article pre, article img)) {
     --detail-frame: var(--reading-width);
   }
 
@@ -1196,7 +1200,8 @@ pre.shiki span[style*="--shiki-dark-font-weight"] {
   }
 
   .work-detail-body > :is(p, ul, ol, dl, blockquote, h2, h3, h4):not(:has(img)),
-  .work-detail .work-demo-intro {
+  .work-detail .work-demo-intro,
+  .work-detail .topic-description {
     max-width: var(--reading-width);
   }
 }
