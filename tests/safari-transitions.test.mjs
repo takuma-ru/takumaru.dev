@@ -312,7 +312,7 @@ function createHomeDom({ lang, workSlugs = [], noteSlugs = [] }) {
     },
     querySelectorAll(sel) {
       for (const item of workItems) {
-        if (sel.includes(`.work-list > li:has(`) && sel.includes(`"${item.slug}"`)) {
+        if ((sel.includes('.work-list > li:has(') || sel.includes('.work-grid > li:has(')) && sel.includes(`"${item.slug}"`)) {
           return [item.li];
         }
       }
@@ -1262,5 +1262,183 @@ test('EN and JA /notes index and /notes/topics/:slug support list-to-detail tran
     });
     await fwdTopicPage.dispatchWindow('pagereveal', { viewTransition: vtTopicTag.viewTransition });
     assert.equal(fwdTopicDom.noteItems[0].title.style.viewTransitionName, '');
+  }
+});
+
+test('EN and JA /works index (Selected + Archive), Home carousel, and direct entry support thumb/title/meta transitions and scroll return', async () => {
+  assert.match(appJsSource, /works\(\?:\\\/\[\^\/\]\+\)\?/);
+
+  const db = createDb();
+  const env = { DB: wrapSqliteAsD1(db) };
+
+  for (const [locale, homePath, indexPath, selectedSlug, archiveSlug] of [
+    ['en', '/', '/works', 'dathra', 'chisk-taskmgt'],
+    ['ja', '/ja', '/ja/works', 'dathra', 'chisk-taskmgt'],
+  ]) {
+    const selectedPath = `${indexPath}/${selectedSlug}`;
+    const archivePath = `${indexPath}/${archiveSlug}`;
+    const [homeHtml, indexHtml, selectedHtml, archiveHtml] = await Promise.all([
+      workerApp.fetch(new Request(`https://takumaru.dev${homePath}`), env).then((r) => r.text()),
+      workerApp.fetch(new Request(`https://takumaru.dev${indexPath}`), env).then((r) => r.text()),
+      workerApp.fetch(new Request(`https://takumaru.dev${selectedPath}`), env).then((r) => r.text()),
+      workerApp.fetch(new Request(`https://takumaru.dev${archivePath}`), env).then((r) => r.text()),
+    ]);
+
+    // 1. /works Archive item -> /works/chisk-taskmgt -> Back link (push) to /works restores scrollY and pairs thumb/title/meta
+    const storage = new Map();
+    const indexDom = createHomeDom({ lang: locale, workSlugs: [selectedSlug, archiveSlug] });
+    const indexPage = runSimulatedPage({
+      url: indexPath,
+      html: indexHtml,
+      dom: indexDom,
+      sessionStorageMap: storage,
+      perfType: 'navigate',
+    });
+    indexPage.context.scrollTo({ top: 720 });
+
+    const vtArchiveFwd = createPendingVt();
+    await indexPage.dispatchWindow('pageswap', {
+      viewTransition: vtArchiveFwd.viewTransition,
+      activation: {
+        navigationType: 'push',
+        from: { url: `https://takumaru.dev${indexPath}` },
+        entry: { url: `https://takumaru.dev${archivePath}` },
+      },
+    });
+    assert.equal(indexDom.workItems[1].thumb.style.viewTransitionName, `work-thumb-${archiveSlug}`);
+    assert.equal(indexDom.workItems[1].title.style.viewTransitionName, `work-title-${archiveSlug}`);
+    assert.equal(indexDom.workItems[1].meta.style.viewTransitionName, `work-meta-${archiveSlug}`);
+    const savedArchive = JSON.parse(storage.get('work-return-state'));
+    assert.equal(savedArchive.fromPath, indexPath);
+    assert.equal(savedArchive.scrollY, 720);
+
+    const archiveDetailDom = createWorkDetailDom({ lang: locale, slug: archiveSlug });
+    const archiveDetailPage = runSimulatedPage({
+      url: archivePath,
+      html: archiveHtml,
+      dom: archiveDetailDom,
+      sessionStorageMap: storage,
+      perfType: 'navigate',
+    });
+    assert.equal(archiveDetailPage.hasRenderGateInstalled(), true);
+    await archiveDetailPage.dispatchWindow('pagereveal', { viewTransition: vtArchiveFwd.viewTransition });
+    assert.equal(archiveDetailDom.thumb.style.viewTransitionName, `work-thumb-${archiveSlug}`);
+    assert.equal(archiveDetailDom.title.style.viewTransitionName, `work-title-${archiveSlug}`);
+    assert.equal(archiveDetailDom.meta.style.viewTransitionName, `work-meta-${archiveSlug}`);
+    await vtArchiveFwd.finish();
+
+    const vtArchiveBackPush = createPendingVt();
+    await archiveDetailPage.dispatchWindow('pageswap', {
+      viewTransition: vtArchiveBackPush.viewTransition,
+      activation: {
+        navigationType: 'push',
+        from: { url: `https://takumaru.dev${archivePath}` },
+        entry: { url: `https://takumaru.dev${indexPath}` },
+      },
+    });
+    const backIndexDom = createHomeDom({ lang: locale, workSlugs: [selectedSlug, archiveSlug] });
+    const backIndexPage = runSimulatedPage({
+      url: indexPath,
+      html: indexHtml,
+      dom: backIndexDom,
+      sessionStorageMap: storage,
+      perfType: 'navigate',
+    });
+    assert.equal(backIndexPage.context.scrollY, 720);
+    assert.equal(backIndexPage.hasRenderGateInstalled(), true);
+    await backIndexPage.dispatchWindow('pagereveal', { viewTransition: vtArchiveBackPush.viewTransition });
+    assert.equal(backIndexDom.workItems[1].thumb.style.viewTransitionName, `work-thumb-${archiveSlug}`);
+    assert.equal(backIndexDom.workItems[1].title.style.viewTransitionName, `work-title-${archiveSlug}`);
+    assert.equal(backIndexDom.workItems[1].meta.style.viewTransitionName, `work-meta-${archiveSlug}`);
+    await vtArchiveBackPush.finish();
+
+    // 2. Home carousel -> /works/dathra -> Back link (push to /works) must NOT leak Home scrollY onto /works
+    storage.clear();
+    const homeDom = createHomeDom({ lang: locale, workSlugs: [selectedSlug] });
+    const homePage = runSimulatedPage({
+      url: homePath,
+      html: homeHtml,
+      dom: homeDom,
+      sessionStorageMap: storage,
+      perfType: 'navigate',
+    });
+    homePage.context.scrollTo({ top: 540 });
+    const vtHomeFwd = createPendingVt();
+    await homePage.dispatchWindow('pageswap', {
+      viewTransition: vtHomeFwd.viewTransition,
+      activation: {
+        navigationType: 'push',
+        from: { url: `https://takumaru.dev${homePath}` },
+        entry: { url: `https://takumaru.dev${selectedPath}` },
+      },
+    });
+    const selDetailDom = createWorkDetailDom({ lang: locale, slug: selectedSlug });
+    const selDetailPage = runSimulatedPage({
+      url: selectedPath,
+      html: selectedHtml,
+      dom: selDetailDom,
+      sessionStorageMap: storage,
+      perfType: 'navigate',
+    });
+    await selDetailPage.dispatchWindow('pagereveal', { viewTransition: vtHomeFwd.viewTransition });
+    await vtHomeFwd.finish();
+
+    const vtHomeToIndex = createPendingVt();
+    await selDetailPage.dispatchWindow('pageswap', {
+      viewTransition: vtHomeToIndex.viewTransition,
+      activation: {
+        navigationType: 'push',
+        from: { url: `https://takumaru.dev${selectedPath}` },
+        entry: { url: `https://takumaru.dev${indexPath}` },
+      },
+    });
+    const crossIndexDom = createHomeDom({ lang: locale, workSlugs: [selectedSlug, archiveSlug] });
+    const crossIndexPage = runSimulatedPage({
+      url: indexPath,
+      html: indexHtml,
+      dom: crossIndexDom,
+      sessionStorageMap: storage,
+      perfType: 'navigate',
+    });
+    assert.equal(crossIndexPage.context.scrollY, 0);
+    await crossIndexPage.dispatchWindow('pagereveal', { viewTransition: vtHomeToIndex.viewTransition });
+    assert.equal(crossIndexDom.workItems[0].thumb.style.viewTransitionName, `work-thumb-${selectedSlug}`);
+    assert.equal(crossIndexDom.workItems[0].title.style.viewTransitionName, `work-title-${selectedSlug}`);
+    assert.equal(crossIndexDom.workItems[0].meta.style.viewTransitionName, `work-meta-${selectedSlug}`);
+    await vtHomeToIndex.finish();
+
+    // 3. Direct entry to /works/chisk-taskmgt -> Back link (push to /works) pairs reverse transitions
+    storage.clear();
+    const directDetailDom = createWorkDetailDom({ lang: locale, slug: archiveSlug });
+    const directDetailPage = runSimulatedPage({
+      url: archivePath,
+      html: archiveHtml,
+      dom: directDetailDom,
+      sessionStorageMap: storage,
+      perfType: 'navigate',
+    });
+    const vtDirectBack = createPendingVt();
+    await directDetailPage.dispatchWindow('pageswap', {
+      viewTransition: vtDirectBack.viewTransition,
+      activation: {
+        navigationType: 'push',
+        from: { url: `https://takumaru.dev${archivePath}` },
+        entry: { url: `https://takumaru.dev${indexPath}` },
+      },
+    });
+    const directReturnDom = createHomeDom({ lang: locale, workSlugs: [selectedSlug, archiveSlug] });
+    const directReturnPage = runSimulatedPage({
+      url: indexPath,
+      html: indexHtml,
+      dom: directReturnDom,
+      sessionStorageMap: storage,
+      perfType: 'navigate',
+    });
+    assert.equal(directReturnPage.hasRenderGateInstalled(), true);
+    await directReturnPage.dispatchWindow('pagereveal', { viewTransition: vtDirectBack.viewTransition });
+    assert.equal(directReturnDom.workItems[1].thumb.style.viewTransitionName, `work-thumb-${archiveSlug}`);
+    assert.equal(directReturnDom.workItems[1].title.style.viewTransitionName, `work-title-${archiveSlug}`);
+    assert.equal(directReturnDom.workItems[1].meta.style.viewTransitionName, `work-meta-${archiveSlug}`);
+    await vtDirectBack.finish();
   }
 });

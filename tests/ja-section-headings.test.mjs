@@ -97,7 +97,6 @@ test('JA homepage renders EN structural headings with lang=en while preserving J
 
   for (const snippet of [
     '<h2 id="work-title" tabindex="-1" lang="en">Selected work</h2>',
-    '<details class="archive"><summary lang="en">Archive</summary>',
     '<h2 id="notes-heading" lang="en">Notes</h2>',
     '<h2 id="about-heading" lang="en">About</h2>',
     '<h3 id="professional-summary-heading" lang="en">Professional summary</h3>',
@@ -116,6 +115,7 @@ test('JA homepage renders EN structural headings with lang=en while preserving J
   // Preserved Japanese actions, accessibility, content, search, and SEO
   for (const preserved of [
     '制作実績を見る ↓',
+    '<a class="work-link" href="/ja/works">すべての作品を見る（7件）</a>',
     'aria-label="制作実績の操作"',
     'aria-label="前の制作実績"',
     'aria-label="次の制作実績"',
@@ -146,16 +146,30 @@ test('All JA footers reuse Elsewhere with lang=en while preserving JA editorial 
 
   const routes = [
     {
+      path: '/ja/works',
+      status: 200,
+      expected: [
+        '<a href="/ja#work">← ポートフォリオに戻る</a>',
+        '<h1 tabindex="-1" lang="en">Works</h1>',
+        '<h2 id="selected-work-heading" lang="en">Selected work</h2>',
+        '<h2 id="archive-work-heading" lang="en">Archive</h2>',
+        'aria-label="パンくずリスト"',
+        '<a class="work-link" href="/" lang="en">Home</a>',
+        '<a class="work-link" href="/ja">日本語</a>',
+        '<span aria-current="page">制作実績</span>',
+      ],
+    },
+    {
       path: '/ja/works/vue-swipe-modal',
       status: 200,
       expected: [
-        '← 制作実績に戻る',
+        '<a href="/ja/works">← 制作実績に戻る</a>',
         'ライブデモ',
         '最小限の Vue 実装例',
         'aria-label="パンくずリスト"',
         '<a class="work-link" href="/" lang="en">Home</a>',
         '<a class="work-link" href="/ja">日本語</a>',
-        '<a class="work-link" href="/ja#work">制作実績</a>',
+        '<a class="work-link" href="/ja/works">制作実績</a>',
       ],
     },
     {
@@ -238,7 +252,7 @@ test('EN pages omit redundant lang=en on structural headings', async () => {
   const db = createDb();
   const env = { DB: wrapSqliteAsD1(db) };
 
-  for (const path of ['/', '/notes', '/works/takumaru-dev', '/notes/topics/developer-tools', '/missing-page']) {
+  for (const path of ['/', '/works', '/notes', '/works/takumaru-dev', '/notes/topics/developer-tools', '/missing-page']) {
     const res = await workerApp.fetch(new Request(`https://takumaru.dev${path}`), env);
     const html = await res.text();
     assert.ok(html.includes('<html lang="en">'));

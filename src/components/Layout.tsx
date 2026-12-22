@@ -174,6 +174,20 @@ const HEAD_BOOT_SCRIPT = `(() => {
     }
   }
 
+  function isWorksIndexUrl(urlString) {
+    if (!urlString) return false;
+    try {
+      const url = new URL(urlString, location.href);
+      return url.origin === location.origin && (url.pathname === '/works' || url.pathname === '/ja/works');
+    } catch {
+      return false;
+    }
+  }
+
+  function isWorkListUrl(urlString) {
+    return isHomeUrl(urlString) || isWorksIndexUrl(urlString);
+  }
+
   function clearReturnState() {
     try {
       sessionStorage.removeItem(STORAGE_KEY);
@@ -257,13 +271,13 @@ const HEAD_BOOT_SCRIPT = `(() => {
     const fromUrl = nativeActivation
       ? (nativeActivation.from?.url || document.referrer)
       : (handoff ? handoff.from : (perfNavType === 'push' ? document.referrer : ''));
-    if (!reducedMotion && preloadSrc && navType !== 'reload' && isHomeUrl(fromUrl) && isSameLocale(location.href, fromUrl)) {
+    if (!reducedMotion && preloadSrc && navType !== 'reload' && isWorkListUrl(fromUrl) && isSameLocale(location.href, fromUrl)) {
       installRenderGate();
     }
     return;
   }
 
-  if (location.pathname !== '/' && location.pathname !== '/ja') {
+  if (!isWorkListUrl(location.href)) {
     return;
   }
 
@@ -275,15 +289,17 @@ const HEAD_BOOT_SCRIPT = `(() => {
     saved = null;
   }
 
+  const isCurrentWorksIndex = isWorksIndexUrl(location.href);
+  const canUseReferrerFallback = isCurrentWorksIndex || location.hash === '#work';
   const fromUrl = nativeActivation
-    ? (nativeActivation.from?.url || (location.hash === '#work' ? document.referrer : ''))
-    : (handoff ? handoff.from : (perfNavType === 'push' && location.hash === '#work' ? document.referrer : ''));
+    ? (nativeActivation.from?.url || (canUseReferrerFallback ? document.referrer : ''))
+    : (handoff ? handoff.from : (perfNavType === 'push' && canUseReferrerFallback ? document.referrer : ''));
   const fromSlug = parseWorkSlug(fromUrl);
   const isValidWorkReturn =
     Boolean(fromSlug) &&
     navType !== 'reload' &&
     isSameLocale(location.href, fromUrl) &&
-    (navType === 'traverse' || location.hash === '#work');
+    (navType === 'traverse' ? isWorkListUrl(location.href) : (isCurrentWorksIndex || location.hash === '#work'));
 
   const currentLocale = getUrlLocale(location.href);
   if (

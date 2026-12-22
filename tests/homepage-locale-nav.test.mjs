@@ -146,8 +146,10 @@ test('Detail pages omit topbar locale-nav and orphan CSS while keeping back link
     expectedBreadcrumbLabel,
     expectedIndents,
   ] of [
-    ['/works/takumaru-dev', '/ja/works/takumaru-dev', 'ja', '/#work', 'Breadcrumb', ['0rem', '1rem', '2rem']],
-    ['/ja/works/takumaru-dev', '/works/takumaru-dev', 'en', '/ja#work', 'パンくずリスト', ['0rem', '1rem', '2rem', '3rem']],
+    ['/works', '/ja/works', 'ja', '/#work', 'Breadcrumb', ['0rem', '1rem']],
+    ['/ja/works', '/works', 'en', '/ja#work', 'パンくずリスト', ['0rem', '1rem', '2rem']],
+    ['/works/takumaru-dev', '/ja/works/takumaru-dev', 'ja', '/works', 'Breadcrumb', ['0rem', '1rem', '2rem']],
+    ['/ja/works/takumaru-dev', '/works/takumaru-dev', 'en', '/ja/works', 'パンくずリスト', ['0rem', '1rem', '2rem', '3rem']],
     ['/notes', '/ja/notes', 'ja', '/#notes', 'Breadcrumb', ['0rem', '1rem']],
     ['/ja/notes', '/notes', 'en', '/ja#notes', 'パンくずリスト', ['0rem', '1rem', '2rem']],
     [

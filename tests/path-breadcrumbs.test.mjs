@@ -224,9 +224,20 @@ after(() => {
 test('buildPathBreadcrumbs derives aligned items from canonical paths and rejects unsupported shapes', () => {
   const { buildPathBreadcrumbs } = breadcrumbsMod;
 
+  assert.deepEqual(buildPathBreadcrumbs('/works/', 'Works'), [
+    { name: 'Home', path: '/' },
+    { name: 'Works', path: '/works' },
+  ]);
+
+  assert.deepEqual(buildPathBreadcrumbs('/ja/works', '制作実績'), [
+    { name: 'Home', path: '/', lang: 'en' },
+    { name: '日本語', path: '/ja' },
+    { name: '制作実績', path: '/ja/works' },
+  ]);
+
   assert.deepEqual(buildPathBreadcrumbs('/works/takumaru-dev/', 'takumaru.dev'), [
     { name: 'Home', path: '/' },
-    { name: 'Works', path: '/#work' },
+    { name: 'Works', path: '/works' },
     { name: 'takumaru.dev', path: '/works/takumaru-dev' },
   ]);
 
@@ -259,16 +270,42 @@ test('All EN and JA work, note, and topic pages render path-matched breadcrumbs 
 
   const cases = [
     {
+      path: '/works',
+      ariaLabel: 'Breadcrumb',
+      expectedRows: [
+        { indent: '0rem', href: '/', lang: null, text: 'Home', isCurrent: false, isLink: true },
+        { indent: '1rem', href: null, lang: null, text: 'Works', isCurrent: true, isLink: false },
+      ],
+      expectedSchema: [
+        { position: 1, name: 'Home', item: 'https://takumaru.dev/' },
+        { position: 2, name: 'Works', item: 'https://takumaru.dev/works' },
+      ],
+    },
+    {
+      path: '/ja/works',
+      ariaLabel: 'パンくずリスト',
+      expectedRows: [
+        { indent: '0rem', href: '/', lang: 'en', text: 'Home', isCurrent: false, isLink: true },
+        { indent: '1rem', href: '/ja', lang: null, text: '日本語', isCurrent: false, isLink: true },
+        { indent: '2rem', href: null, lang: null, text: '制作実績', isCurrent: true, isLink: false },
+      ],
+      expectedSchema: [
+        { position: 1, name: 'Home', item: 'https://takumaru.dev/' },
+        { position: 2, name: '日本語', item: 'https://takumaru.dev/ja' },
+        { position: 3, name: '制作実績', item: 'https://takumaru.dev/ja/works' },
+      ],
+    },
+    {
       path: '/works/vue-swipe-modal',
       ariaLabel: 'Breadcrumb',
       expectedRows: [
         { indent: '0rem', href: '/', lang: null, text: 'Home', isCurrent: false, isLink: true },
-        { indent: '1rem', href: '/#work', lang: null, text: 'Works', isCurrent: false, isLink: true },
+        { indent: '1rem', href: '/works', lang: null, text: 'Works', isCurrent: false, isLink: true },
         { indent: '2rem', href: null, lang: null, text: 'vue-swipe-modal', isCurrent: true, isLink: false },
       ],
       expectedSchema: [
         { position: 1, name: 'Home', item: 'https://takumaru.dev/' },
-        { position: 2, name: 'Works', item: 'https://takumaru.dev/' },
+        { position: 2, name: 'Works', item: 'https://takumaru.dev/works' },
         { position: 3, name: 'vue-swipe-modal', item: 'https://takumaru.dev/works/vue-swipe-modal' },
       ],
     },
@@ -278,13 +315,13 @@ test('All EN and JA work, note, and topic pages render path-matched breadcrumbs 
       expectedRows: [
         { indent: '0rem', href: '/', lang: 'en', text: 'Home', isCurrent: false, isLink: true },
         { indent: '1rem', href: '/ja', lang: null, text: '日本語', isCurrent: false, isLink: true },
-        { indent: '2rem', href: '/ja#work', lang: null, text: '制作実績', isCurrent: false, isLink: true },
+        { indent: '2rem', href: '/ja/works', lang: null, text: '制作実績', isCurrent: false, isLink: true },
         { indent: '3rem', href: null, lang: null, text: 'vue-swipe-modal', isCurrent: true, isLink: false },
       ],
       expectedSchema: [
         { position: 1, name: 'Home', item: 'https://takumaru.dev/' },
         { position: 2, name: '日本語', item: 'https://takumaru.dev/ja' },
-        { position: 3, name: '制作実績', item: 'https://takumaru.dev/ja' },
+        { position: 3, name: '制作実績', item: 'https://takumaru.dev/ja/works' },
         { position: 4, name: 'vue-swipe-modal', item: 'https://takumaru.dev/ja/works/vue-swipe-modal' },
       ],
     },
@@ -467,6 +504,8 @@ test('check-seo.mjs passes with updated path-matched breadcrumbs across EN and J
     const report = JSON.parse(stdout);
     assert.equal(report.ok, true);
     assert.deepEqual(report.failures, []);
+    assert.ok(report.info.checkedPages.includes('/works'));
+    assert.ok(report.info.checkedPages.includes('/ja/works'));
     assert.ok(report.info.checkedPages.includes('/notes'));
     assert.ok(report.info.checkedPages.includes('/ja/notes'));
     assert.ok(report.info.checkedPages.includes('/notes/topics/developer-tools'));

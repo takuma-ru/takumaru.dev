@@ -104,6 +104,11 @@ test('SSR homepages emit sticky layout-driven hero structure and event-driven re
     assert.ok(html.includes('class="refresh-label"'));
     assert.ok(html.includes('<div class="hero-space" aria-hidden="true"></div>'));
     assert.ok(html.includes('<div class="footer-opening" aria-hidden="true"></div>'));
+    const workNav = html.match(/<nav class="work-nav">([\s\S]*?)<\/nav>/)?.[1] ?? '';
+    assert.match(workNav, /^<a href="#work">[^<]+<\/a><button[^>]*class="button button-icon-on-narrow search-entry"/);
+    const workActions = html.match(/<div class="work-actions">([\s\S]*?)<\/div><\/div>/)?.[1] ?? '';
+    assert.doesNotMatch(workActions, /search-entry/);
+    assert.match(workActions, /carousel-controls/);
 
     // Reload boot script replaces arbitrary rAF frame polling with lifecycle/scroll checks.
     assert.doesNotMatch(html, /restoreFrames/);

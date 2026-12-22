@@ -166,6 +166,9 @@ export interface LocaleBundle {
     readonly prevLabel: string;
     readonly nextLabel: string;
     readonly carouselAriaLabel: string;
+    readonly indexHeading: string;
+    readonly indexTitle: string;
+    readonly indexDescription: string;
     readonly archiveSummary: string;
     readonly backToWorkLabel: string;
     readonly fallbackAltSuffix: string;
@@ -447,6 +450,10 @@ const EN_LOCALE_BUNDLE: LocaleBundle = {
     prevLabel: 'Previous work',
     nextLabel: 'Next work',
     carouselAriaLabel: 'Selected work',
+    indexHeading: 'Works',
+    indexTitle: 'Works — takuma-ru',
+    indexDescription:
+      'Selected work and archived projects by takuma-ru, spanning UI components, developer tooling, and web engineering.',
     archiveSummary: 'Archive',
     backToWorkLabel: '← Back to work',
     fallbackAltSuffix: 'project thumbnail',
@@ -506,6 +513,10 @@ export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
       prevLabel: '前の制作実績',
       nextLabel: '次の制作実績',
       carouselAriaLabel: '制作実績',
+      indexHeading: 'Works',
+      indexTitle: '制作実績 — takuma-ru',
+      indexDescription:
+        'UI コンポーネントや開発者ツール、Web エンジニアリングなど takuma-ru の制作実績とアーカイブ一覧です。',
       archiveSummary: EN_LOCALE_BUNDLE.work.archiveSummary,
       backToWorkLabel: '← 制作実績に戻る',
       fallbackAltSuffix: 'のサムネイル画像',
@@ -550,4 +561,16 @@ export function formatNotesCountLabel(count: number, locale: Locale): string {
   return locale === 'ja'
     ? `${count}件`
     : `${count} ${count === 1 ? 'note' : 'notes'}`;
+}
+
+export function formatViewAllWorksLabel(count: number, locale: Locale): string {
+  return locale === 'ja'
+    ? `すべての作品を見る（${count}件）`
+    : `View all ${count} ${count === 1 ? 'work' : 'works'}`;
+}
+
+export function formatWorksCountLabel(count: number, locale: Locale): string {
+  return locale === 'ja'
+    ? `${count}件`
+    : `${count} ${count === 1 ? 'work' : 'works'}`;
 }

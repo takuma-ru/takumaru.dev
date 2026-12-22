@@ -86,14 +86,14 @@ after(() => {
   }
 });
 
-test('NotesSection cleanup removes unused CSS, locale copy, and reveal selector while preserving Archive CSS', () => {
+test('NotesSection cleanup removes unused CSS, locale copy, and reveal selector', () => {
   const styles = readFileSync(resolve(rootDir, 'src/client/styles.css'), 'utf8');
   assert.doesNotMatch(styles, /details\[open\]\s*>\s*\.note-body/);
   assert.doesNotMatch(styles, /\.editorial\s+summary\b/);
   assert.doesNotMatch(styles, /\.note-index\s+details\b/);
   assert.doesNotMatch(styles, /\.note-permalink-row\b/);
-  assert.match(styles, /\.archive\[open\]\s+\.archive-meta/);
-  assert.match(styles, /\.archive\s+summary\s*\{/);
+  assert.doesNotMatch(styles, /\.archive\[open\]\s+\.archive-meta/);
+  assert.doesNotMatch(styles, /\.archive\s+summary\s*\{/);
   assert.match(styles, /\[data-note-title\]\s*\{\s*view-transition-class:\s*note-title;\s*\}/);
   assert.match(
     styles,
@@ -142,7 +142,7 @@ test('EN and JA homepages show latest 3 notes + count link while /notes and /ja/
     assert.equal(homeRes.status, 200);
     const homeHtml = await homeRes.text();
 
-    assert.match(homeHtml, /<details class="archive"><summary(?: lang="en")?>[^<]+<\/summary>/);
+    assert.doesNotMatch(homeHtml, /<details class="archive">/);
 
     const notesSection = homeHtml.match(/<section class="editorial" id="notes"[\s\S]*?<\/section>/)?.[0] ?? '';
     assert.ok(notesSection.length > 0, `${homePath} should render #notes section`);

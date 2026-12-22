@@ -4,7 +4,7 @@ import type { BreadcrumbItem } from './breadcrumbs';
 export type { BreadcrumbItem };
 
 export type Locale = 'en' | 'ja';
-export type PageType = 'home' | 'work' | 'note' | 'notes' | 'topic' | 'not_found';
+export type PageType = 'home' | 'work' | 'works' | 'note' | 'notes' | 'topic' | 'not_found';
 
 export interface AlternatePaths {
   readonly en?: string;
@@ -533,7 +533,7 @@ function buildJsonLdGraph(params: {
       workNode.image = [explicitImageUrl];
     }
     graph.push(workNode);
-  } else if (pageType === 'topic' || pageType === 'notes') {
+  } else if (pageType === 'topic' || pageType === 'notes' || pageType === 'works') {
     graph.push({ '@type': 'CollectionPage', '@id': canonicalUrl, name: itemHeadline, description, inLanguage: lang });
   } else if (pageType === 'note') {
     const blogPosting: Record<string, unknown> = {

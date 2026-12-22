@@ -1,4 +1,5 @@
 import { ART_PREVIEW_DATA_URI, getLocaleBundle, type Locale, WORDMARK_GLYPHS } from '../data/portfolio';
+import { SearchEntry } from './SearchEntry';
 
 export interface HeroBannerProps {
   readonly locale?: Locale;
@@ -71,6 +72,7 @@ export function HeroBanner({ locale = 'en' }: HeroBannerProps) {
       <div class="hero-space" aria-hidden="true" />
       <nav class="work-nav">
         <a href="#work">{bundle.hero.exploreWorkLabel}</a>
+        <SearchEntry locale={locale} collapseLabelOnNarrow />
       </nav>
     </>
   );

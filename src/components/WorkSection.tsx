@@ -1,11 +1,15 @@
 import { Button, ButtonIcon } from './Button';
-import { SearchEntry } from './SearchEntry';
-import { getEnglishHeadingLang, getLocaleBundle, type Locale } from '../data/portfolio';
+import {
+  formatViewAllWorksLabel,
+  getEnglishHeadingLang,
+  getLocaleBundle,
+  type Locale,
+} from '../data/portfolio';
 import type { WorkItem } from '../lib/content';
 
 export interface WorkSectionProps {
   readonly selectedWorks: readonly WorkItem[];
-  readonly archiveWorks: readonly WorkItem[];
+  readonly totalCount?: number;
   readonly locale?: Locale;
 }
 
@@ -62,7 +66,15 @@ function WorkTitle({ item, worksBasePath }: { readonly item: WorkItem; readonly 
   return <>{item.title}</>;
 }
 
-function WorkCardItem({ card, worksBasePath }: { readonly card: WorkItem; readonly worksBasePath: string }) {
+export function WorkCardItem({
+  card,
+  worksBasePath,
+  loading = 'eager',
+}: {
+  readonly card: WorkItem;
+  readonly worksBasePath: string;
+  readonly loading?: 'eager' | 'lazy';
+}) {
   const meta = card.discipline ? `${card.discipline} · ${card.year}` : card.year;
   const slugAttr = card.hasBody ? card.slug : undefined;
   return (
@@ -70,22 +82,22 @@ function WorkCardItem({ card, worksBasePath }: { readonly card: WorkItem; readon
       <h3 data-work-title={slugAttr}>
         <WorkTitle item={card} worksBasePath={worksBasePath} />
       </h3>
-      <WorkThumbnail item={card} className="preview-box" loading="eager" worksBasePath={worksBasePath} />
+      <WorkThumbnail item={card} className="preview-box" loading={loading} worksBasePath={worksBasePath} />
       <p data-work-meta={slugAttr}>{meta}</p>
     </li>
   );
 }
 
-export function WorkSection({ selectedWorks, archiveWorks, locale = 'en' }: WorkSectionProps) {
+export function WorkSection({ selectedWorks, totalCount, locale = 'en' }: WorkSectionProps) {
   const bundle = getLocaleBundle(locale);
   const headingLang = getEnglishHeadingLang(locale);
+  const showAllLink = typeof totalCount === 'number' && totalCount > 0;
 
   return (
     <section id="work" aria-labelledby="work-title">
       <div class="work-header">
         <h2 id="work-title" tabindex={-1} lang={headingLang}>{bundle.work.heading}</h2>
         <div class="work-actions">
-          <SearchEntry locale={locale} collapseLabelOnNarrow />
           <div class="carousel-controls" role="group" aria-label={bundle.work.controlsAriaLabel}>
             <Button
               variant="icon"
@@ -122,27 +134,13 @@ export function WorkSection({ selectedWorks, archiveWorks, locale = 'en' }: Work
           ))}
         </ul>
       </div>
-      <details class="archive">
-        <summary lang={headingLang}>{bundle.work.archiveSummary}</summary>
-        <ul>
-          {archiveWorks.map((entry) => (
-            <li key={entry.slug} id={`work-${entry.slug}`}>
-              <WorkThumbnail
-                item={entry}
-                className="archive-thumb"
-                loading="lazy"
-                worksBasePath={bundle.worksBasePath}
-              />
-              <div class="archive-meta">
-                <time datetime={entry.year}>{entry.year}</time>
-                <span class="archive-title">
-                  <WorkTitle item={entry} worksBasePath={bundle.worksBasePath} />
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </details>
+      {showAllLink ? (
+        <p class="works-more">
+          <a class="work-link" href={bundle.worksBasePath}>
+            {formatViewAllWorksLabel(totalCount, locale)}
+          </a>
+        </p>
+      ) : null}
     </section>
   );
 }

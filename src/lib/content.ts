@@ -424,6 +424,41 @@ export async function getNoteBySlug(
   return mapNoteRow(row, locale);
 }
 
+export interface WorksIndexContent {
+  readonly selectedWorks: readonly WorkItem[];
+  readonly archiveWorks: readonly WorkItem[];
+  readonly hasEn: boolean;
+  readonly hasJa: boolean;
+}
+
+export async function getWorksIndex(
+  db: D1Database,
+  locale: Locale = 'en'
+): Promise<WorksIndexContent> {
+  const result = await db
+    .prepare(
+      `SELECT ${WORK_SELECT_COLUMNS} FROM works WHERE published = 1 ORDER BY CASE kind WHEN 'selected' THEN 0 ELSE 1 END, sort_order ASC, id ASC`
+    )
+    .all<WorkRow>();
+
+  const rows = (result.results ?? []) as WorkRow[];
+  const filterEn = (row: WorkRow) => hasPublishedEnglishWork(row) || row.body_html === null;
+  const filterJa = (row: WorkRow) => hasPublishedJapaneseWork(row);
+  const hasEn = rows.some(filterEn);
+  const hasJa = rows.some(filterJa);
+
+  const visibleWorks = rows
+    .filter((row) => (locale === 'ja' ? filterJa(row) : filterEn(row)))
+    .map((row) => mapWorkRow(row, locale));
+
+  return {
+    selectedWorks: visibleWorks.filter((work) => work.kind === 'selected'),
+    archiveWorks: visibleWorks.filter((work) => work.kind === 'archive'),
+    hasEn,
+    hasJa,
+  };
+}
+
 export interface NotesIndexContent {
   readonly notes: readonly NoteItem[];
   readonly topics: readonly TopicLink[];
@@ -514,16 +549,22 @@ export async function getPublicRouteEntries(db: D1Database): Promise<PublicRoute
   const workEntries: PublicRouteEntry[] = [];
   const noteEntries: PublicRouteEntry[] = [];
 
+  let hasEnWorks = false;
+  let hasJaWorks = false;
   for (const row of workRows) {
     const encodedSlug = encodeURIComponent(row.slug);
     const updatedDate = extractIsoDate(row.updated_at);
     if (hasPublishedEnglishWork(row)) {
+      hasEnWorks = true;
       workEntries.push({
         path: `/works/${encodedSlug}`,
         ...(updatedDate ? { lastmod: updatedDate } : {}),
       });
+    } else if (row.body_html === null) {
+      hasEnWorks = true;
     }
     if (hasPublishedJapaneseWork(row)) {
+      hasJaWorks = true;
       workEntries.push({
         path: `/ja/works/${encodedSlug}`,
         ...(updatedDate ? { lastmod: updatedDate } : {}),
@@ -560,6 +601,8 @@ export async function getPublicRouteEntries(db: D1Database): Promise<PublicRoute
   return [
     { path: '/' },
     { path: '/ja' },
+    ...(hasEnWorks ? [{ path: '/works' }] : []),
+    ...(hasJaWorks ? [{ path: '/ja/works' }] : []),
     ...workEntries,
     ...(hasEnNotes ? [{ path: '/notes' }] : []),
     ...(hasJaNotes ? [{ path: '/ja/notes' }] : []),

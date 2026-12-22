@@ -11,6 +11,7 @@ import { NoteDetailPage } from './components/NoteDetailPage';
 import { PortfolioPage } from './components/PortfolioPage';
 import { getSwipeModalExampleCode, getSwipeModalOutlineHeadings } from './components/SwipeModalDemoSection';
 import { WorkDetailPage } from './components/WorkDetailPage';
+import { WorksIndexPage } from './components/WorksIndexPage';
 import { getWorkExampleHeadings } from './components/WorkExamples';
 import {
   getLocaleBundle,
@@ -18,7 +19,16 @@ import {
   type Locale,
   PROFILE_SAME_AS,
 } from './data/portfolio';
-import { getNextWork, getNoteBySlug, getNotesIndex, getPortfolioContent, getWorkBySlug, getTopicPage, topicPath } from './lib/content';
+import {
+  getNextWork,
+  getNoteBySlug,
+  getNotesIndex,
+  getPortfolioContent,
+  getTopicPage,
+  getWorkBySlug,
+  getWorksIndex,
+  topicPath,
+} from './lib/content';
 import { buildPathBreadcrumbs } from './lib/breadcrumbs';
 import { registerCrawlRoutes } from './lib/crawl';
 import { highlightCodeBlock, highlightRichHtmlCodeBlocks } from './lib/highlight';
@@ -243,6 +253,37 @@ async function renderNoteDetail(
   );
 }
 
+async function renderWorksIndex(c: Context<{ Bindings: Env }>, locale: Locale): Promise<Response> {
+  const bundle = getLocaleBundle(locale);
+  const index = await getWorksIndex(c.env.DB, locale);
+  if (!index.selectedWorks.length && !index.archiveWorks.length) {
+    return c.notFound();
+  }
+  const currentPath = bundle.worksBasePath;
+  const alternates = buildAlternates(index.hasEn, index.hasJa, '/works', '/ja/works');
+  const breadcrumbs = buildPathBreadcrumbs(currentPath, bundle.workBreadcrumbLabel);
+
+  return c.render(
+    <WorksIndexPage
+      selectedWorks={index.selectedWorks}
+      archiveWorks={index.archiveWorks}
+      locale={locale}
+      breadcrumbs={breadcrumbs}
+      alternateHref={locale === 'ja' ? alternates?.en : alternates?.ja}
+    />,
+    {
+      lang: locale,
+      pageType: 'works',
+      canonicalPath: currentPath,
+      alternates,
+      breadcrumbs,
+      title: bundle.work.indexTitle,
+      description: bundle.work.indexDescription,
+      headline: locale === 'ja' ? bundle.workBreadcrumbLabel : bundle.work.indexHeading,
+    }
+  );
+}
+
 async function renderNotesIndex(c: Context<{ Bindings: Env }>, locale: Locale): Promise<Response> {
   const bundle = getLocaleBundle(locale);
   const index = await getNotesIndex(c.env.DB, locale);
@@ -313,7 +354,7 @@ for (const locale of ['en', 'ja'] as const) {
     const content = await getPortfolioContent(c.env.DB, locale);
     const works = [...content.selectedWorks, ...content.archiveWorks].map(work => ({
       kind: 'work', title: work.title, keywords: work.discipline ?? '',
-      href: work.hasBody ? `${bundle.worksBasePath}/${encodeURIComponent(work.slug)}` : `${locale === 'ja' ? '/ja' : '/'}#work-${encodeURIComponent(work.slug)}`,
+      href: work.hasBody ? `${bundle.worksBasePath}/${encodeURIComponent(work.slug)}` : `${bundle.worksBasePath}#work-${encodeURIComponent(work.slug)}`,
     }));
     const notes = content.notes.map(note => ({
       kind: 'note', title: note.title, keywords: note.topics.map(topic => topic.label).join(' '),
@@ -327,6 +368,8 @@ for (const locale of ['en', 'ja'] as const) {
   });
 }
 
+app.get('/works', (c) => renderWorksIndex(c, 'en'));
+app.get('/ja/works', (c) => renderWorksIndex(c, 'ja'));
 app.get('/notes', (c) => renderNotesIndex(c, 'en'));
 app.get('/ja/notes', (c) => renderNotesIndex(c, 'ja'));
 app.get('/notes/topics/:slug', (c) => renderTopic(c, 'en'));

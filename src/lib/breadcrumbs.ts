@@ -64,7 +64,7 @@ export function buildPathBreadcrumbs(
 
     if (isLeaf) {
       if (
-        !(prefix === '' && segment === 'notes') &&
+        !(prefix === '' && (segment === 'works' || segment === 'notes')) &&
         prefix !== 'works' &&
         prefix !== 'notes' &&
         prefix !== 'notes/topics'
@@ -82,7 +82,7 @@ export function buildPathBreadcrumbs(
     if (prefix === 'works') {
       items.push({
         name: bundle.workBreadcrumbLabel,
-        path: bundle.homeWorkHref,
+        path: bundle.worksBasePath,
       });
     } else if (prefix === 'notes') {
       items.push({

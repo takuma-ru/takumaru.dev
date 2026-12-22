@@ -30,13 +30,12 @@ export function WorkDetailPage({
   highlightedDemoHtml,
 }: WorkDetailPageProps) {
   const bundle = getLocaleBundle(locale);
-  const selectedSlug = work.kind === 'selected' ? work.slug : undefined;
   const hasSwipeModalDemo = work.slug === 'vue-swipe-modal';
 
   return (
     <DetailPageShell
       locale={locale}
-      backHref={bundle.homeWorkHref}
+      backHref={bundle.worksBasePath}
       backLabel={bundle.work.backToWorkLabel}
       breadcrumbs={breadcrumbs}
       alternateHref={alternateHref}
@@ -44,7 +43,7 @@ export function WorkDetailPage({
       header={
         <div class="work-detail-header">
           <h1 tabindex={-1} data-work-title={work.slug}>{work.title}</h1>
-          <p class="work-detail-meta" data-work-meta={selectedSlug}>
+          <p class="work-detail-meta" data-work-meta={work.slug}>
             {work.discipline ? `${work.discipline} · ` : null}
             <time datetime={work.year}>{work.year}</time>
           </p>

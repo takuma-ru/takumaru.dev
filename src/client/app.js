@@ -362,8 +362,8 @@ handleInPageAnchor(exploreWorkLink, '#work', '#work-title', () => {
 });
 
 function initThumbnailFallbacks() {
-  for (const thumbImg of document.querySelectorAll('.preview-box img, .archive-thumb img')) {
-    const box = thumbImg.closest('.preview-box, .archive-thumb');
+  for (const thumbImg of document.querySelectorAll('.preview-box img')) {
+    const box = thumbImg.closest('.preview-box');
     const showFallback = () => {
       box?.classList.add('is-fallback');
       thumbImg.remove();
@@ -560,6 +560,22 @@ function isHomeUrl(urlString) {
   }
 }
 
+function isWorksIndexUrl(urlString) {
+  if (!urlString) {
+    return false;
+  }
+  try {
+    const url = new URL(urlString, location.href);
+    return url.origin === location.origin && (url.pathname === '/works' || url.pathname === '/ja/works');
+  } catch {
+    return false;
+  }
+}
+
+function isWorkListUrl(urlString) {
+  return isHomeUrl(urlString) || isWorksIndexUrl(urlString);
+}
+
 function isNotesIndexUrl(urlString) {
   if (!urlString) {
     return false;
@@ -586,6 +602,10 @@ function isTopicUrl(urlString) {
 
 function isNoteListUrl(urlString) {
   return isHomeUrl(urlString) || isNotesIndexUrl(urlString) || isTopicUrl(urlString);
+}
+
+function isListUrl(urlString) {
+  return isWorkListUrl(urlString) || isNoteListUrl(urlString);
 }
 
 function escapeTransitionSlug(slug) {
@@ -705,7 +725,7 @@ function findHomeTargetsForSlug(slug) {
   const escaped = CSS.escape(slug);
   const items = [
     ...document.querySelectorAll(`.work-list > li:has([data-work-title="${escaped}"], [data-work-thumb="${escaped}"])`),
-    ...document.querySelectorAll(`.archive li:has([data-work-thumb="${escaped}"])`),
+    ...document.querySelectorAll(`.work-grid > li:has([data-work-title="${escaped}"], [data-work-thumb="${escaped}"])`),
   ];
   for (const item of items) {
     const targets = getCardTargets(item, slug);
@@ -757,9 +777,14 @@ function assignWorkTransitionNames(slug, { thumb, title, meta }, { incoming = fa
     activateTransitionTarget(el, toWorkTransitionName(kind, slug), { incoming });
   }
 
-  if (incoming && (titleEligible || metaEligible)) {
+  if (incoming && (thumbEligible || titleEligible || metaEligible)) {
     const detailHeader = title?.closest('.work-detail-header') ?? meta?.closest('.work-detail-header');
     detailHeader?.classList.add('is-vt-paired');
+    const detailBody =
+      thumb?.closest('.work-detail-body') ??
+      title?.closest('.work-detail-body') ??
+      meta?.closest('.work-detail-body');
+    detailBody?.classList.add('is-vt-paired');
   }
 
   return { thumbNamed: thumbEligible, titleNamed: titleEligible, metaNamed: metaEligible };
@@ -919,14 +944,7 @@ function restoreHomeWorkTarget(fromSlug, navType) {
   const fallbackLink = document.querySelector(`#work a[href="${worksPrefix}${encodeURIComponent(fromSlug)}"]`);
   const match = thumbMatch ?? titleMatch ?? fallbackLink;
   const cardLi = match?.closest('li') ?? null;
-
-  const archiveDetails = document.querySelector('.archive');
-  if (archiveDetails) {
-    const inArchive = Boolean(match?.closest('.archive'));
-    if (inArchive || matchedSaved?.archiveOpen) {
-      archiveDetails.open = true;
-    }
-  }
+  const sameOriginList = !matchedSaved?.fromPath || matchedSaved.fromPath === location.pathname;
 
   if (thumbMatch) {
     const thumbImg = thumbMatch.querySelector('img');
@@ -941,7 +959,7 @@ function restoreHomeWorkTarget(fromSlug, navType) {
 
   const carousel = document.querySelector('#selected-work-track');
   if (carousel) {
-    if (matchedSaved && matchedSaved.carouselScrollLeft > 0) {
+    if (sameOriginList && matchedSaved && matchedSaved.carouselScrollLeft > 0) {
       carousel.scrollTo({ left: matchedSaved.carouselScrollLeft, behavior: 'instant' });
     } else if (match?.closest('.work-carousel') && cardLi) {
       const cardLeft = cardLi.offsetLeft;
@@ -954,15 +972,22 @@ function restoreHomeWorkTarget(fromSlug, navType) {
     carousel.dispatchEvent(new Event('scroll'));
   }
 
-  if (navType === 'traverse' && matchedSaved && matchedSaved.scrollY > 0 && scrollY === 0) {
-    window.scrollTo({ top: matchedSaved.scrollY, behavior: 'instant' });
+  if (
+    matchedSaved &&
+    sameOriginList &&
+    matchedSaved.scrollY > 0 &&
+    (navType === 'traverse' || location.hash === '#work' || isWorksIndexUrl(location.href))
+  ) {
+    if (navType !== 'traverse' || scrollY === 0) {
+      window.scrollTo({ top: matchedSaved.scrollY, behavior: 'instant' });
+    }
   } else if (location.hash && scrollY === 0) {
     const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
     target?.scrollIntoView({ behavior: 'instant' });
   }
 
   const shouldScrollCard = matchedSaved ? matchedSaved.fromCard !== false || location.hash === '#work' : true;
-  if (shouldScrollCard && cardLi) {
+  if (shouldScrollCard && cardLi && (sameOriginList || isWorksIndexUrl(location.href))) {
     const rect = cardLi.getBoundingClientRect();
     if (rect.bottom > innerHeight || rect.top < collapsedBannerHeight()) {
       cardLi.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -995,7 +1020,16 @@ function prepareHomeReturn(fromSlug, navType) {
 }
 
 function isValidWorkReturn(fromSlug, navType) {
-  return Boolean(fromSlug) && navType !== 'reload' && (navType === 'traverse' || location.hash === '#work');
+  if (!fromSlug || navType === 'reload') {
+    return false;
+  }
+  if (navType === 'traverse') {
+    return isWorkListUrl(location.href);
+  }
+  if (isHomeUrl(location.href)) {
+    return location.hash === '#work';
+  }
+  return isWorksIndexUrl(location.href);
 }
 
 function isValidNoteReturn(fromSlug, navType) {
@@ -1094,19 +1128,21 @@ function initWorkTransitions() {
   const initialPerfNavType = nativeInitialActivation ? null : getPerfNavType();
   const initialActivation = nativeInitialActivation ?? pendingHandoff;
   const initialNavType = initialActivation?.navigationType ?? initialPerfNavType ?? 'push';
-  if (isNoteListUrl(location.href)) {
+  if (isListUrl(location.href)) {
     const canUseReferrerFallback = initialNavType !== 'reload' && initialNavType !== 'traverse';
-    const initialWorkFromUrl = isHomeUrl(location.href)
-      ? (initialActivation?.from?.url || (canUseReferrerFallback && location.hash === '#work' ? document.referrer : ''))
+    const initialWorkFromUrl = isWorkListUrl(location.href)
+      ? (initialActivation?.from?.url ||
+          (canUseReferrerFallback && (isWorksIndexUrl(location.href) || location.hash === '#work') ? document.referrer : ''))
       : '';
     const initialWorkFromSlug = parseWorkSlug(initialWorkFromUrl);
-    const initialNoteFromUrl =
-      initialActivation?.from?.url ||
-      (canUseReferrerFallback && (isNotesIndexUrl(location.href) || location.hash === '#notes') ? document.referrer : '');
+    const initialNoteFromUrl = isNoteListUrl(location.href)
+      ? (initialActivation?.from?.url ||
+          (canUseReferrerFallback && (isNotesIndexUrl(location.href) || location.hash === '#notes') ? document.referrer : ''))
+      : '';
     const initialNoteFromSlug = parseNoteSlug(initialNoteFromUrl);
 
     if (
-      isHomeUrl(location.href) &&
+      isWorkListUrl(location.href) &&
       isValidWorkReturn(initialWorkFromSlug, initialNavType) &&
       isSameLocale(location.href, initialWorkFromUrl)
     ) {
@@ -1114,6 +1150,7 @@ function initWorkTransitions() {
       const targets = prepareHomeReturn(initialWorkFromSlug, initialNavType);
       releaseVtGateAfterThumb(targets.thumb);
     } else if (
+      isNoteListUrl(location.href) &&
       isValidNoteReturn(initialNoteFromSlug, initialNavType) &&
       isSameLocale(location.href, initialNoteFromUrl)
     ) {
@@ -1130,7 +1167,7 @@ function initWorkTransitions() {
     const initialFromUrl =
       initialActivation?.from?.url ||
       (initialNavType !== 'reload' && initialNavType !== 'traverse' ? document.referrer : '');
-    if (initialSlug && initialNavType !== 'reload' && isHomeUrl(initialFromUrl) && isSameLocale(location.href, initialFromUrl)) {
+    if (initialSlug && initialNavType !== 'reload' && isWorkListUrl(initialFromUrl) && isSameLocale(location.href, initialFromUrl)) {
       releaseVtGateAfterThumb(document.querySelector('[data-work-thumb]'));
     } else {
       releaseVtGate();
@@ -1244,7 +1281,7 @@ function initWorkTransitions() {
       clickedNoteItem = null;
       return;
     }
-    if (targetWorkSlug && isHomeUrl(location.href) && isSameLocale(location.href, entryUrl)) {
+    if (targetWorkSlug && isWorkListUrl(location.href) && isSameLocale(location.href, entryUrl)) {
       const candidates = clickedWorkCard
         ? getCardTargets(clickedWorkCard, targetWorkSlug)
         : findHomeTargetsForSlug(targetWorkSlug);
@@ -1256,8 +1293,8 @@ function initWorkTransitions() {
       writeReturnState({
         slug: targetWorkSlug,
         locale: getUrlLocale(location.href),
+        fromPath: location.pathname,
         thumbSrc: chosenTargets.thumb?.querySelector('img')?.getAttribute('src') ?? null,
-        archiveOpen: Boolean(document.querySelector('.archive')?.open),
         carouselScrollLeft: document.querySelector('#selected-work-track')?.scrollLeft ?? 0,
         scrollY,
         fromCard: thumbNamed || titleNamed || metaNamed,
@@ -1296,9 +1333,11 @@ function initWorkTransitions() {
     clickedWorkCard = null;
     clickedNoteItem = null;
     const currentWorkSlug = parseWorkSlug(location.href);
-    if (currentWorkSlug && isHomeUrl(entryUrl) && isSameLocale(location.href, entryUrl)) {
+    if (currentWorkSlug && isWorkListUrl(entryUrl) && isSameLocale(location.href, entryUrl)) {
       const parsedEntry = new URL(entryUrl, location.href);
-      if (parsedEntry.hash !== '#work' && navType !== 'traverse') {
+      const validPushReturn =
+        isWorksIndexUrl(entryUrl) || (isHomeUrl(entryUrl) && parsedEntry.hash === '#work');
+      if (!validPushReturn && navType !== 'traverse') {
         clearReturnState();
         return;
       }
@@ -1309,8 +1348,8 @@ function initWorkTransitions() {
         writeReturnState({
           slug: currentWorkSlug,
           locale: currentLocale,
+          fromPath: undefined,
           thumbSrc: detailTargets.thumb?.querySelector('img')?.getAttribute('src') ?? null,
-          archiveOpen: false,
           carouselScrollLeft: 0,
           scrollY: 0,
           fromCard: true,
@@ -1361,7 +1400,7 @@ function initWorkTransitions() {
     restoredFromBfcache = false;
 
     if (!event.viewTransition || reduced.matches || !activation || activation.navigationType === 'reload') {
-      if (isHomeUrl(location.href)) {
+      if (isListUrl(location.href)) {
         clearReturnState();
         clearStorageState(NOTE_RETURN_STATE_KEY);
       }
@@ -1383,7 +1422,7 @@ function initWorkTransitions() {
           title: pair.titleNamed ? targets.title : null, meta: null,
         }, { incoming: true });
       }
-    } else if (currentWorkSlug && isHomeUrl(fromUrl) && isSameLocale(location.href, fromUrl)) {
+    } else if (currentWorkSlug && isWorkListUrl(fromUrl) && isSameLocale(location.href, fromUrl)) {
       const saved = readReturnState();
       const matchedSaved = saved?.slug === currentWorkSlug ? saved : null;
       if (!matchedSaved || matchedSaved.fromCard !== false) {
@@ -1414,9 +1453,9 @@ function initWorkTransitions() {
         }
         assignNoteTransitionNames(currentNoteSlug, detailTargets, { incoming: true });
       }
-    } else if (isNoteListUrl(location.href)) {
-      const fromWorkSlug = isHomeUrl(location.href) ? parseWorkSlug(fromUrl) : null;
-      const fromNoteSlug = parseNoteSlug(fromUrl);
+    } else if (isListUrl(location.href)) {
+      const fromWorkSlug = isWorkListUrl(location.href) ? parseWorkSlug(fromUrl) : null;
+      const fromNoteSlug = isNoteListUrl(location.href) ? parseNoteSlug(fromUrl) : null;
       if (isValidWorkReturn(fromWorkSlug, activation.navigationType) && isSameLocale(location.href, fromUrl)) {
         clearStorageState(NOTE_RETURN_STATE_KEY);
         const targets = prepareHomeReturn(fromWorkSlug, activation.navigationType);
@@ -1467,6 +1506,7 @@ function initTextReveal() {
     '#about h2',
     '.work-list h3',
     '.work-list p',
+    '#work .works-more',
     '.note-index time',
     '.note-index h3',
     '.note-index .note-summary',
@@ -1618,7 +1658,7 @@ function initNavigationPrefetch() {
   for (const link of document.querySelectorAll('a[href]')) {
     if (link.classList.contains('next-work') || !eligible(link)) continue;
     const path = new URL(link.href).pathname;
-    if (/^\/(?:ja\/)?(?:works\/[^/]+|notes(?:\/(?:topics\/)?[^/]+)?)\/?$/.test(path) ||
+    if (/^\/(?:ja\/)?(?:works(?:\/[^/]+)?|notes(?:\/(?:topics\/)?[^/]+)?)\/?$/.test(path) ||
         link.matches('.footer-links a[hreflang]')) {
       link.setAttribute('data-prefetch-intent', '');
     }
