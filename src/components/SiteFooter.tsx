@@ -1,7 +1,7 @@
 import { Button, ButtonIcon } from './Button';
 import { SearchEntry } from './SearchEntry';
 import { linkAttributes } from '../lib/links';
-import { getLocaleBundle, type Locale } from '../data/portfolio';
+import { getEnglishHeadingLang, getLocaleBundle, type Locale } from '../data/portfolio';
 import { Breadcrumbs, type BreadcrumbItem } from './Breadcrumbs';
 
 export interface SiteFooterProps {
@@ -13,13 +13,14 @@ export interface SiteFooterProps {
 export function SiteFooter({ locale = 'en', alternateHref, breadcrumbs = [] }: SiteFooterProps) {
   const bundle = getLocaleBundle(locale);
   const footer = bundle.footer;
+  const headingLang = getEnglishHeadingLang(locale);
 
   return (
     <>
       <footer class="site-footer">
         <Breadcrumbs items={breadcrumbs} ariaLabel={bundle.breadcrumbAriaLabel} />
         <div>
-          <h2>{footer.heading}</h2>
+          <h2 lang={headingLang}>{footer.heading}</h2>
           <ul aria-label={footer.profilesAriaLabel}>
             {footer.profiles.map((profile) => (
               <li key={profile.href}>

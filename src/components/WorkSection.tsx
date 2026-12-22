@@ -1,6 +1,6 @@
 import { Button, ButtonIcon } from './Button';
 import { SearchEntry } from './SearchEntry';
-import { getLocaleBundle, type Locale } from '../data/portfolio';
+import { getEnglishHeadingLang, getLocaleBundle, type Locale } from '../data/portfolio';
 import type { WorkItem } from '../lib/content';
 
 export interface WorkSectionProps {
@@ -78,11 +78,12 @@ function WorkCardItem({ card, worksBasePath }: { readonly card: WorkItem; readon
 
 export function WorkSection({ selectedWorks, archiveWorks, locale = 'en' }: WorkSectionProps) {
   const bundle = getLocaleBundle(locale);
+  const headingLang = getEnglishHeadingLang(locale);
 
   return (
     <section id="work" aria-labelledby="work-title">
       <div class="work-header">
-        <h2 id="work-title" tabindex={-1}>{bundle.work.heading}</h2>
+        <h2 id="work-title" tabindex={-1} lang={headingLang}>{bundle.work.heading}</h2>
         <div class="work-actions">
           <SearchEntry locale={locale} />
           <div class="carousel-controls" role="group" aria-label={bundle.work.controlsAriaLabel}>
@@ -122,7 +123,7 @@ export function WorkSection({ selectedWorks, archiveWorks, locale = 'en' }: Work
         </ul>
       </div>
       <details class="archive">
-        <summary>{bundle.work.archiveSummary}</summary>
+        <summary lang={headingLang}>{bundle.work.archiveSummary}</summary>
         <ul>
           {archiveWorks.map((entry) => (
             <li key={entry.slug} id={`work-${entry.slug}`}>

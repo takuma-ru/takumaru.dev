@@ -1,5 +1,5 @@
 import { linkAttributes } from '../lib/links';
-import { getLocaleBundle, type Locale } from '../data/portfolio';
+import { getEnglishHeadingLang, getLocaleBundle, type Locale } from '../data/portfolio';
 
 export interface AboutSectionProps {
   readonly locale?: Locale;
@@ -22,12 +22,13 @@ function renderIntroWithHandle(intro: string) {
 
 export function AboutSection({ locale = 'en' }: AboutSectionProps) {
   const about = getLocaleBundle(locale).about;
+  const headingLang = getEnglishHeadingLang(locale);
   const [swipeModal, autoStory, rlseTs] = about.bioProjects;
   const [apgArticle, animArticle] = about.writingLinks;
 
   return (
     <section id="about" aria-labelledby="about-heading">
-      <h2 id="about-heading">{about.heading}</h2>
+      <h2 id="about-heading" lang={headingLang}>{about.heading}</h2>
       <div class="about-content">
         <p class="about-lead">{renderIntroWithHandle(about.intro)}</p>
         <div class="about-body">
@@ -36,7 +37,7 @@ export function AboutSection({ locale = 'en' }: AboutSectionProps) {
             id="professional-summary"
             aria-labelledby="professional-summary-heading"
           >
-            <h3 id="professional-summary-heading">{about.summaryHeading}</h3>
+            <h3 id="professional-summary-heading" lang={headingLang}>{about.summaryHeading}</h3>
             {about.summaryParagraphs.map((paragraph, index) => (
               <p key={index}>{paragraph}</p>
             ))}
@@ -46,7 +47,7 @@ export function AboutSection({ locale = 'en' }: AboutSectionProps) {
             id="work-experience"
             aria-labelledby="work-experience-heading"
           >
-            <h3 id="work-experience-heading">{about.experienceHeading}</h3>
+            <h3 id="work-experience-heading" lang={headingLang}>{about.experienceHeading}</h3>
             <div class="experience-timeline">
               <p class="about-role">
                 {about.experienceRole} · <time datetime={about.experiencePeriodIso}>{about.experiencePeriod}</time>
@@ -59,7 +60,7 @@ export function AboutSection({ locale = 'en' }: AboutSectionProps) {
             id="independent-work"
             aria-labelledby="independent-work-heading"
           >
-            <h3 id="independent-work-heading">{about.independentHeading}</h3>
+            <h3 id="independent-work-heading" lang={headingLang}>{about.independentHeading}</h3>
             <p>
               {about.interfaceLead}
               <a class="work-link" {...linkAttributes(swipeModal.href)}>

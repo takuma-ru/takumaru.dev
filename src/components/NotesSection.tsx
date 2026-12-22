@@ -1,4 +1,4 @@
-import { getLocaleBundle, type Locale } from '../data/portfolio';
+import { getEnglishHeadingLang, getLocaleBundle, type Locale } from '../data/portfolio';
 import { topicPath, type NoteItem, type TopicLink } from '../lib/content';
 
 export function TopicLinks({ topics, locale }: { topics: readonly TopicLink[]; locale: Locale }) {
@@ -17,10 +17,11 @@ export interface NotesSectionProps {
 
 export function NotesSection({ notes, locale = 'en' }: NotesSectionProps) {
   const bundle = getLocaleBundle(locale);
+  const headingLang = getEnglishHeadingLang(locale);
 
   return (
     <section class="editorial" id="notes" aria-labelledby="notes-heading">
-      <h2 id="notes-heading">{bundle.notes.heading}</h2>
+      <h2 id="notes-heading" lang={headingLang}>{bundle.notes.heading}</h2>
       <ul class="note-index">
         {notes.map((note) => {
           const noteHref = `${bundle.notesBasePath}/${encodeURIComponent(note.slug)}`;

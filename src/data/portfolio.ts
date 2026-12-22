@@ -251,20 +251,20 @@ export const ABOUT_COPY: AboutCopy = {
 };
 
 export const ABOUT_COPY_JA: AboutCopy = {
-  heading: '自己紹介',
+  heading: ABOUT_COPY.heading,
   intro: 'Vue が好きな Web エンジニア、takumaru（takuma-ru）です。',
-  summaryHeading: '職務要約',
+  summaryHeading: ABOUT_COPY.summaryHeading,
   summaryParagraphs: [
     '10 名規模から 200 名規模までのクライアントプロジェクトに携わり、企画・要件定義の初期段階から実装、結合テスト、リリースまでを一貫して担当してきました。',
     'エンジニア組織全体では、設計判断の背景を後から辿れるようにするため、Architecture Decision Record（ADR）の導入と保管場所の整備を進めています。',
   ],
-  experienceHeading: '職務経歴',
+  experienceHeading: ABOUT_COPY.experienceHeading,
   experienceRole: 'チームラボ（teamLab） · フロントエンドスペシャリスト',
   experiencePeriod: '2023年4月〜現在',
   experiencePeriodIso: '2023-04',
   experienceParagraph:
     'クライアント案件のフロントエンドリードとしてプロジェクト全体の要件定義に参画するほか、3 名のエンジニアのキャリア計画や希望に沿った案件アサインの調整を支援しています。',
-  independentHeading: '個人開発・執筆',
+  independentHeading: ABOUT_COPY.independentHeading,
   interfaceLead: 'UI コンポーネントと開発者向けツールを継続して制作しています。UI 領域では ',
   interfaceDetail:
     ' を公開しており、スワイプ操作や Escape キーで閉じられる Vue 製ボトムシートにおいて、Escape キー操作時にも ',
@@ -332,17 +332,29 @@ export const SKILLS_COPY: SkillsCopy = {
   asOfSuffix: '.',
 };
 
+const EN_SKILL_CATEGORY_BY_ID = new Map(
+  SKILLS_COPY.groups.map((group) => [group.id, group.category] as const)
+);
+
+function getEnglishSkillCategory(id: string): string {
+  const category = EN_SKILL_CATEGORY_BY_ID.get(id);
+  if (!category) {
+    throw new Error(`Missing English skill category for ${id}`);
+  }
+  return category;
+}
+
 export const SKILLS_COPY_JA: SkillsCopy = {
-  heading: 'スキル',
+  heading: SKILLS_COPY.heading,
   groups: [
     {
       id: 'skills-languages',
-      category: '言語',
+      category: getEnglishSkillCategory('skills-languages'),
       items: [{ name: 'TypeScript', duration: '3年以上5年未満' }],
     },
     {
       id: 'skills-frontend',
-      category: 'フロントエンドライブラリ・フレームワーク',
+      category: getEnglishSkillCategory('skills-frontend'),
       items: [
         { name: 'React', duration: '3年以上5年未満' },
         { name: 'Vue.js', duration: '3年以上5年未満' },
@@ -352,7 +364,7 @@ export const SKILLS_COPY_JA: SkillsCopy = {
     },
     {
       id: 'skills-cloud',
-      category: 'クラウドプラットフォーム・サービス',
+      category: getEnglishSkillCategory('skills-cloud'),
       items: [
         { name: 'AWS', duration: '2年以上3年未満' },
         { name: 'AWS Lambda', duration: '2年以上3年未満' },
@@ -362,7 +374,7 @@ export const SKILLS_COPY_JA: SkillsCopy = {
     },
     {
       id: 'skills-workflows',
-      category: '開発ワークフロー',
+      category: getEnglishSkillCategory('skills-workflows'),
       items: [{ name: 'CI/CD', duration: '3年以上5年未満' }],
     },
   ],
@@ -387,7 +399,7 @@ export const FOOTER_COPY: FooterCopy = {
 };
 
 export const FOOTER_COPY_JA: FooterCopy = {
-  heading: '外部リンク',
+  heading: FOOTER_COPY.heading,
   profilesAriaLabel: '公開プロフィール',
   profiles: PUBLIC_PROFILES,
   themeGroupLabel: 'テーマ',
@@ -400,59 +412,61 @@ export const FOOTER_COPY_JA: FooterCopy = {
   backToTopLabel: '先頭へ戻る ↑',
 };
 
-export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
-  en: {
-    locale: 'en',
-    siteTitle: 'takuma-ru — Portfolio',
-    homeTitle: 'takumaru (takuma-ru) — Vue & TypeScript Frontend Engineer',
-    homePath: '/',
-    homeWorkHref: '/#work',
-    homeNotesHref: '/#notes',
-    worksBasePath: '/works',
-    notesBasePath: '/notes',
-    homeMetaDescription:
-      'Explore UI components, developer tools, and technical notes from takumaru (takuma-ru), a frontend engineer working with Vue and TypeScript.',
-    authorName: 'takuma-ru',
-    jobTitle: 'Frontend specialist',
-    currentLanguageName: 'English',
-    alternateLanguageName: '日本語',
-    alternateLocale: 'ja',
-    breadcrumbAriaLabel: 'Breadcrumb',
-    homeBreadcrumbLabel: 'Home',
-    workBreadcrumbLabel: 'Work',
-    notesBreadcrumbLabel: 'Notes',
-    hero: {
-      exploreWorkLabel: 'Explore work ↓',
-      pullCopy: 'PULL DOWN',
-      releaseCopy: 'RELEASE TO REFRESH',
-    },
-    work: {
-      heading: 'Selected work',
-      controlsAriaLabel: 'Selected work navigation',
-      prevLabel: 'Previous work',
-      nextLabel: 'Next work',
-      carouselAriaLabel: 'Selected work',
-      archiveSummary: 'Archive',
-      backToWorkLabel: '← Back to work',
-      fallbackAltSuffix: 'project thumbnail',
-      relatedSectionLabel: 'More from the portfolio',
-    },
-    notes: {
-      heading: 'Notes',
-      backToNotesLabel: '← Back to notes',
-      publishedLabel: 'Published',
-    },
-    notFound: {
-      title: 'Not found',
-      defaultMessage: 'The requested entry could not be found.',
-      workMessage: 'This work entry does not exist or is not published in English.',
-      noteMessage: 'This note entry does not exist or is not published in English.',
-      backToPortfolioLabel: '← Back to portfolio',
-    },
-    about: ABOUT_COPY,
-    skills: SKILLS_COPY,
-    footer: FOOTER_COPY,
+const EN_LOCALE_BUNDLE: LocaleBundle = {
+  locale: 'en',
+  siteTitle: 'takuma-ru — Portfolio',
+  homeTitle: 'takumaru (takuma-ru) — Vue & TypeScript Frontend Engineer',
+  homePath: '/',
+  homeWorkHref: '/#work',
+  homeNotesHref: '/#notes',
+  worksBasePath: '/works',
+  notesBasePath: '/notes',
+  homeMetaDescription:
+    'Explore UI components, developer tools, and technical notes from takumaru (takuma-ru), a frontend engineer working with Vue and TypeScript.',
+  authorName: 'takuma-ru',
+  jobTitle: 'Frontend specialist',
+  currentLanguageName: 'English',
+  alternateLanguageName: '日本語',
+  alternateLocale: 'ja',
+  breadcrumbAriaLabel: 'Breadcrumb',
+  homeBreadcrumbLabel: 'Home',
+  workBreadcrumbLabel: 'Work',
+  notesBreadcrumbLabel: 'Notes',
+  hero: {
+    exploreWorkLabel: 'Explore work ↓',
+    pullCopy: 'PULL DOWN',
+    releaseCopy: 'RELEASE TO REFRESH',
   },
+  work: {
+    heading: 'Selected work',
+    controlsAriaLabel: 'Selected work navigation',
+    prevLabel: 'Previous work',
+    nextLabel: 'Next work',
+    carouselAriaLabel: 'Selected work',
+    archiveSummary: 'Archive',
+    backToWorkLabel: '← Back to work',
+    fallbackAltSuffix: 'project thumbnail',
+    relatedSectionLabel: 'More from the portfolio',
+  },
+  notes: {
+    heading: 'Notes',
+    backToNotesLabel: '← Back to notes',
+    publishedLabel: 'Published',
+  },
+  notFound: {
+    title: 'Not found',
+    defaultMessage: 'The requested entry could not be found.',
+    workMessage: 'This work entry does not exist or is not published in English.',
+    noteMessage: 'This note entry does not exist or is not published in English.',
+    backToPortfolioLabel: '← Back to portfolio',
+  },
+  about: ABOUT_COPY,
+  skills: SKILLS_COPY,
+  footer: FOOTER_COPY,
+};
+
+export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
+  en: EN_LOCALE_BUNDLE,
   ja: {
     locale: 'ja',
     siteTitle: 'takuma-ru — ポートフォリオ',
@@ -479,18 +493,18 @@ export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
       releaseCopy: '離して更新',
     },
     work: {
-      heading: '制作実績',
+      heading: EN_LOCALE_BUNDLE.work.heading,
       controlsAriaLabel: '制作実績の操作',
       prevLabel: '前の制作実績',
       nextLabel: '次の制作実績',
       carouselAriaLabel: '制作実績',
-      archiveSummary: 'アーカイブ',
+      archiveSummary: EN_LOCALE_BUNDLE.work.archiveSummary,
       backToWorkLabel: '← 制作実績に戻る',
       fallbackAltSuffix: 'のサムネイル画像',
       relatedSectionLabel: 'ポートフォリオ内の関連ページ',
     },
     notes: {
-      heading: 'ノート',
+      heading: EN_LOCALE_BUNDLE.notes.heading,
       backToNotesLabel: '← ノート一覧に戻る',
       publishedLabel: '公開日',
     },
@@ -509,4 +523,8 @@ export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
 
 export function getLocaleBundle(locale: Locale): LocaleBundle {
   return LOCALE_BUNDLES[locale];
+}
+
+export function getEnglishHeadingLang(locale: Locale): 'en' | undefined {
+  return locale === 'ja' ? 'en' : undefined;
 }

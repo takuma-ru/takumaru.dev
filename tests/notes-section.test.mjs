@@ -135,7 +135,7 @@ test('EN and JA NotesSection render date, linked title, and summary only while A
     assert.equal(homeRes.status, 200);
     const homeHtml = await homeRes.text();
 
-    assert.match(homeHtml, /<details class="archive"><summary>[^<]+<\/summary>/);
+    assert.match(homeHtml, /<details class="archive"><summary(?: lang="en")?>[^<]+<\/summary>/);
 
     const notesSection = homeHtml.match(/<section class="editorial" id="notes"[\s\S]*?<\/section>/)?.[0] ?? '';
     assert.ok(notesSection.length > 0, `${homePath} should render #notes section`);
