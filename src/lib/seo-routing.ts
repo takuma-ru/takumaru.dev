@@ -21,7 +21,7 @@ export const DEFAULT_CANONICAL_ORIGIN = 'https://takumaru.dev';
 export const DEFAULT_PRODUCTION_HOSTS: readonly string[] = ['takumaru.dev', 'www.takumaru.dev'];
 
 const EXCLUDED_EXACT_PATHS = new Set(['/vt-gate.css', '/robots.txt', '/sitemap.xml']);
-const STATIC_ASSET_PREFIXES = ['/thumbnails/', '/fonts/'] as const;
+const STATIC_ASSET_PREFIXES = ['/thumbnails/', '/fonts/', '/og/'] as const;
 const STATIC_ASSET_EXT_RE =
   /\.(?:css|js|mjs|map|webp|png|jpe?g|gif|svg|ico|woff2?|ttf|otf|txt|xml|json|webmanifest)$/i;
 

@@ -21,6 +21,7 @@ import { getNextWork, getNoteBySlug, getPortfolioContent, getWorkBySlug, getTopi
 import { buildPathBreadcrumbs } from './lib/breadcrumbs';
 import { registerCrawlRoutes } from './lib/crawl';
 import { highlightCodeBlock, highlightRichHtmlCodeBlocks } from './lib/highlight';
+import { getOgImageAlt, getOgImagePath, OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH } from './lib/og';
 import type { SeoRenderProps } from './lib/seo';
 
 declare module 'hono' {
@@ -158,8 +159,10 @@ async function renderWorkDetail(
       alternates: buildAlternates(work.hasEn, work.hasJa, enPath, jaPath),
       pageType: 'work',
       breadcrumbs,
-      imagePath: work.thumbnailPath ?? '/background.webp',
-      imageAlt: work.thumbnailPath ? work.thumbnailAlt : undefined,
+      imagePath: getOgImagePath(locale, 'works', work.slug),
+      imageAlt: getOgImageAlt(locale, 'works', work.title),
+      imageWidth: OG_IMAGE_WIDTH,
+      imageHeight: OG_IMAGE_HEIGHT,
       modifiedTime: work.updatedAt,
       headline: work.title,
       discipline: work.discipline,
@@ -226,7 +229,10 @@ async function renderNoteDetail(
       extraStyles: outline.sections.length ? ['/detail-outline.css'] : undefined,
       extraScripts: outline.sections.length ? ['/detail-outline.js'] : undefined,
       breadcrumbs,
-      imagePath: '/background.webp',
+      imagePath: getOgImagePath(locale, 'notes', note.slug),
+      imageAlt: getOgImageAlt(locale, 'notes', note.title),
+      imageWidth: OG_IMAGE_WIDTH,
+      imageHeight: OG_IMAGE_HEIGHT,
       publishedTime: note.dateTime,
       modifiedTime: note.updatedAt,
       headline: note.title,

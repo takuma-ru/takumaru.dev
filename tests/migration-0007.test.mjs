@@ -24,6 +24,7 @@ const ASSET_CONTENT_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.ico': 'image/x-icon',
   '.js': 'text/javascript; charset=utf-8',
+  '.png': 'image/png',
   '.txt': 'text/plain; charset=utf-8',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
@@ -296,6 +297,27 @@ function startWorkerTestServer(workerApp, sqliteDb) {
             res.setHeader('Content-Type', ASSET_CONTENT_TYPES[ext] || 'application/octet-stream');
             res.end(readFileSync(candidateAsset));
             return;
+          }
+          const ogMatch = /^\/og\/(en|ja)\/(works|notes)\/([^/]+)\.png$/.exec(cleanPath);
+          if (ogMatch) {
+            const [, ogLocale, ogKind, ogSlug] = ogMatch;
+            const table = ogKind === 'works' ? 'works' : 'notes';
+            const row = sqliteDb
+              .prepare(`SELECT published, published_ja, body_html, body_html_ja FROM ${table} WHERE slug = ?`)
+              .get(ogSlug);
+            const isPub =
+              row &&
+              row.published === 1 &&
+              (ogLocale === 'ja' ? row.published_ja === 1 && row.body_html_ja : row.body_html);
+            if (isPub) {
+              const fallbackPng = resolve(assetsDir, `og/${ogLocale}/works/takumaru-dev.png`);
+              if (existsSync(fallbackPng)) {
+                res.statusCode = 200;
+                res.setHeader('Content-Type', 'image/png');
+                res.end(readFileSync(fallbackPng));
+                return;
+              }
+            }
           }
         }
 

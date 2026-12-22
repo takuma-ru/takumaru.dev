@@ -25,6 +25,8 @@ export interface SeoRenderProps {
   readonly breadcrumbs?: readonly BreadcrumbItem[] | null;
   readonly imagePath?: string | null;
   readonly imageAlt?: string | null;
+  readonly imageWidth?: number | null;
+  readonly imageHeight?: number | null;
   readonly publishedTime?: string | null;
   readonly modifiedTime?: string | null;
   readonly sameAs?: readonly string[] | null;
@@ -654,8 +656,30 @@ export function resolveSeoMetadata(props: SeoRenderProps = {}): ResolvedSeoMetad
   }
 
   const isDefaultImage = effectiveImagePath === DEFAULT_IMAGE_PATH;
-  const imageWidth = !isExplicitNotFound && isDefaultImage ? DEFAULT_IMAGE_WIDTH : null;
-  const imageHeight = !isExplicitNotFound && isDefaultImage ? DEFAULT_IMAGE_HEIGHT : null;
+  const hasExplicitDimensions =
+    Boolean(normalizedExplicitImagePath) &&
+    typeof props.imageWidth === 'number' &&
+    Number.isInteger(props.imageWidth) &&
+    props.imageWidth > 0 &&
+    typeof props.imageHeight === 'number' &&
+    Number.isInteger(props.imageHeight) &&
+    props.imageHeight > 0;
+  const imageWidth =
+    !isExplicitNotFound && imageUrl
+      ? hasExplicitDimensions
+        ? props.imageWidth!
+        : isDefaultImage
+          ? DEFAULT_IMAGE_WIDTH
+          : null
+      : null;
+  const imageHeight =
+    !isExplicitNotFound && imageUrl
+      ? hasExplicitDimensions
+        ? props.imageHeight!
+        : isDefaultImage
+          ? DEFAULT_IMAGE_HEIGHT
+          : null
+      : null;
 
   const publishedTime = normalizeIsoDate(props.publishedTime, false);
   const workDatePublished = normalizeIsoDate(props.publishedTime, true);

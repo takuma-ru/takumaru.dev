@@ -229,7 +229,7 @@ function isHtmlCandidatePath(pathname) {
   if (pathname === '/vt-gate.css' || pathname === '/robots.txt' || pathname === '/sitemap.xml') {
     return false;
   }
-  if (pathname.startsWith('/thumbnails/') || pathname.startsWith('/fonts/')) {
+  if (pathname.startsWith('/thumbnails/') || pathname.startsWith('/fonts/') || pathname.startsWith('/og/')) {
     return false;
   }
   const isContentDetail = /^\/(?:ja\/)?(?:works|notes)\/[^/]+$/.test(pathname);
@@ -289,7 +289,7 @@ async function main() {
   if (!parsedRobots.sitemaps.includes(expectedSitemap)) {
     fail(`/robots.txt missing expected Sitemap directive "${expectedSitemap}" (found: ${JSON.stringify(parsedRobots.sitemaps)})`);
   }
-  const forbiddenDisallows = new Set(['/', '/ja', '/works', '/works/', '/notes', '/notes/', '/styles.css', '/app.js', '/fonts', '/fonts/', '/thumbnails', '/thumbnails/']);
+  const forbiddenDisallows = new Set(['/', '/ja', '/works', '/works/', '/notes', '/notes/', '/styles.css', '/app.js', '/fonts', '/fonts/', '/thumbnails', '/thumbnails/', '/og', '/og/']);
   for (const disallow of parsedRobots.wildcardDisallows) {
     if (forbiddenDisallows.has(disallow)) {
       fail(`/robots.txt User-agent: * has blocking Disallow: ${disallow}`);
@@ -520,6 +520,56 @@ async function main() {
     for (const img of extractTags(html, 'img')) {
       if (img.src?.startsWith('/')) {
         discoveredAssets.add(img.src.split('#')[0]);
+      }
+    }
+
+    const ogImageMeta = metas.find((m) => m.property?.toLowerCase() === 'og:image');
+    const ogImageAltMeta = metas.find((m) => m.property?.toLowerCase() === 'og:image:alt');
+    const ogImageWidthMeta = metas.find((m) => m.property?.toLowerCase() === 'og:image:width');
+    const ogImageHeightMeta = metas.find((m) => m.property?.toLowerCase() === 'og:image:height');
+    const twitterCardMeta = metas.find((m) => m.name?.toLowerCase() === 'twitter:card');
+    const twitterImageMeta = metas.find((m) => m.name?.toLowerCase() === 'twitter:image');
+    const twitterImageAltMeta = metas.find((m) => m.name?.toLowerCase() === 'twitter:image:alt');
+
+    for (const [label, tag] of [
+      ['og:image', ogImageMeta],
+      ['twitter:image', twitterImageMeta],
+    ]) {
+      if (tag?.content) {
+        try {
+          const parsedImg = new URL(tag.content);
+          if (parsedImg.origin !== opts.canonicalOrigin) {
+            fail(`Public page ${pathname} ${label} "${tag.content}" does not match canonical origin "${opts.canonicalOrigin}"`);
+          } else {
+            discoveredAssets.add(parsedImg.pathname);
+          }
+        } catch {
+          fail(`Public page ${pathname} ${label} is not an absolute URL: "${tag.content}"`);
+        }
+      }
+    }
+
+    if (ogImageMeta?.content) {
+      if (!ogImageAltMeta?.content?.trim()) {
+        fail(`Public page ${pathname} has og:image without non-empty og:image:alt`);
+      }
+      if (twitterCardMeta?.content !== 'summary_large_image') {
+        fail(`Public page ${pathname} has og:image without twitter:card="summary_large_image"`);
+      }
+      if (twitterImageMeta?.content !== ogImageMeta.content) {
+        fail(`Public page ${pathname} twitter:image does not match og:image`);
+      }
+      if (!twitterImageAltMeta?.content?.trim()) {
+        fail(`Public page ${pathname} has twitter:image without non-empty twitter:image:alt`);
+      }
+    }
+
+    const isDetailSocialRoute = /^\/(?:ja\/)?(?:works|notes)\/[^/]+$/.test(pathname);
+    if (!opts.allowMissingHeadMeta && isDetailSocialRoute && (ogImageMeta || twitterImageMeta)) {
+      if (ogImageWidthMeta?.content !== '1200' || ogImageHeightMeta?.content !== '630') {
+        fail(
+          `Detail page ${pathname} expected og:image:width=1200 and og:image:height=630 (got ${ogImageWidthMeta?.content || ''}x${ogImageHeightMeta?.content || ''})`
+        );
       }
     }
 
