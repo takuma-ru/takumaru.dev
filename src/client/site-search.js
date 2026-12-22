@@ -1,5 +1,6 @@
 const dialog = document.querySelector('.site-search');
 const entries = document.querySelectorAll('.search-entry');
+const retryTemplate = document.getElementById('search-retry-template');
 const input = dialog.querySelector('input');
 const list = dialog.querySelector('ul');
 const status = dialog.querySelector('[role="status"]');
@@ -80,12 +81,13 @@ async function loadIndex() {
     status.replaceChildren(document.createTextNode(ja
       ? '検索データを読み込めませんでした。'
       : 'Search could not load.'));
-    const retry = document.createElement('button');
-    retry.className = 'search-retry';
-    retry.type = 'button';
-    retry.textContent = ja ? '再試行' : 'Retry';
-    retry.addEventListener('click', loadIndex, { once: true });
-    status.append(' ', retry);
+    const retry = retryTemplate instanceof HTMLTemplateElement
+      ? retryTemplate.content.firstElementChild?.cloneNode(true)
+      : null;
+    if (retry instanceof HTMLButtonElement) {
+      retry.addEventListener('click', loadIndex, { once: true });
+      status.append(' ', retry);
+    }
   }
 }
 

@@ -26,7 +26,7 @@
   padding: .5rem 1rem 0;
 }
 
-.code-copy-surface > button {
+.code-copy-surface > .button {
   grid-area: copy;
   align-self: start;
   margin: .25rem;

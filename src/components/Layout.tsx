@@ -1,4 +1,5 @@
 import type { PropsWithChildren } from 'hono/jsx';
+import { Button, ButtonIcon } from './Button';
 import {
   normalizeAssetPath,
   resolveSeoMetadata,
@@ -211,6 +212,8 @@ const HEAD_BOOT_SCRIPT = `(() => {
 export function Layout(props: LayoutProps) {
   const { children, preloadImage, extraStyles = [], extraScripts = [] } = props;
   const meta = resolveSeoMetadata(props);
+  const hasCodeCopy = ['work', 'note'].includes(meta.pageType);
+  const copyLabel = meta.lang === 'ja' ? 'コードをコピー' : 'Copy code';
   const safePreloadImage = normalizeAssetPath(preloadImage);
   const safeExtraStyles = extraStyles
     .map((href) => normalizeAssetPath(href))
@@ -291,7 +294,7 @@ export function Layout(props: LayoutProps) {
           <link rel="preload" as="image" href={safePreloadImage} fetchpriority="high" />
         ) : null}
         <link rel="stylesheet" href="/styles.css" />
-        {['work', 'note'].includes(meta.pageType) && (
+        {hasCodeCopy && (
           <>
             <link rel="stylesheet" href="/code-copy.css" />
             <script type="module" src="/code-copy.js" />
@@ -342,7 +345,16 @@ export function Layout(props: LayoutProps) {
           />
         ) : null}
       </head>
-      <body id="top">{children}</body>
+      <body id="top">
+        {children}
+        {hasCodeCopy ? (
+          <template id="code-copy-template">
+            <Button variant="icon" size="compact" aria-label={copyLabel} title={copyLabel}>
+              <ButtonIcon name="copy" />
+            </Button>
+          </template>
+        ) : null}
+      </body>
     </html>
   );
 }

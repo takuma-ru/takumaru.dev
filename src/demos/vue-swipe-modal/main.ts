@@ -8,6 +8,7 @@ import {
   watch,
 } from 'vue';
 import { SwipeModal } from '@takuma-ru/vue-swipe-modal';
+import { VueButton } from './Button';
 import {
   createDialogLifecycleCoordinator,
   finishAnimations,
@@ -78,12 +79,17 @@ const SwipeModalDemo = defineComponent({
     const copy = DEMO_COPY[props.locale];
     const isOpen = ref(false);
     const snapPoint = ref<string>('auto');
-    const triggerRef = ref<HTMLButtonElement | null>(null);
+    const triggerRef = ref<InstanceType<typeof VueButton> | null>(null);
     const modalRef = ref<InstanceType<typeof SwipeModal> | null>(null);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let isOpening = false;
     let isMounted = true;
     const lifecycle = createDialogLifecycleCoordinator(getDocumentAnimations);
+
+    const getTriggerEl = (): HTMLButtonElement | null => {
+      const el = triggerRef.value?.$el;
+      return el instanceof HTMLButtonElement ? el : null;
+    };
 
     const getDialogEl = (): HTMLDialogElement | null => {
       const el = modalRef.value?.$el;
@@ -91,7 +97,7 @@ const SwipeModalDemo = defineComponent({
     };
 
     const restoreTriggerFocus = (): void => {
-      const trigger = triggerRef.value;
+      const trigger = getTriggerEl();
       const dialogEl = getDialogEl();
       if (!trigger || !trigger.isConnected) {
         return;
@@ -222,16 +228,15 @@ const SwipeModalDemo = defineComponent({
       h('div', { class: 'vsm-demo-root' }, [
         h('div', { class: 'vsm-demo-bar' }, [
           h(
-            'button',
+            VueButton,
             {
               ref: triggerRef,
-              type: 'button',
-              class: 'button vsm-open-btn',
+              class: 'vsm-open-btn',
               'aria-haspopup': 'dialog',
               'aria-expanded': isOpen.value ? 'true' : 'false',
               onClick: openSheet,
             },
-            copy.openLabel
+            () => copy.openLabel
           ),
           h(
             'div',
@@ -281,14 +286,13 @@ const SwipeModalDemo = defineComponent({
                 h('div', { class: 'vsm-sheet-header' }, [
                   h('h3', { id: 'vsm-sheet-title', class: 'vsm-sheet-title' }, copy.sheetTitle),
                   h(
-                    'button',
+                    VueButton,
                     {
-                      type: 'button',
-                      class: 'button vsm-close-btn',
+                      class: 'vsm-close-btn',
                       'aria-label': copy.closeAriaLabel,
                       onClick: closeSheet,
                     },
-                    copy.closeLabel
+                    () => copy.closeLabel
                   ),
                 ]),
                 h('p', { class: 'vsm-sheet-state' }, [

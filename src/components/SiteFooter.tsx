@@ -40,9 +40,8 @@ export function SiteFooter({ locale = 'en', alternateHref, breadcrumbs = [] }: S
               {footer.themeOptions.map((option) => (
                 <Button
                   key={option.value}
-                  type="button"
                   data-theme-value={option.value}
-                  aria-pressed={option.value === 'system' ? 'true' : 'false'}
+                  pressed={option.value === 'system'}
                 >
                   {option.label}
                 </Button>
@@ -80,6 +79,9 @@ export function SiteFooter({ locale = 'en', alternateHref, breadcrumbs = [] }: S
         <p role="status" />
         <ul />
       </dialog>
+      <template id="search-retry-template">
+        <Button>{locale === 'ja' ? '再試行' : 'Retry'}</Button>
+      </template>
       <script type="module" src="/site-search.js" />
       <div class="footer-opening" aria-hidden="true" />
     </>
