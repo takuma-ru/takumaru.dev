@@ -569,12 +569,10 @@ h3 {
 @media (hover: hover) {
   .button:hover:enabled { background: color-mix(in srgb, currentColor 8%, transparent); }
 }
+.button[aria-pressed="true"]:enabled,
 .button:active:enabled { background: color-mix(in srgb, currentColor 16%, transparent); }
 .button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .button:disabled { color: color-mix(in srgb, var(--color-text-muted) 65%, transparent); cursor: default; }
-.button[aria-pressed="true"] {
-  background: color-mix(in srgb, currentColor 10%, transparent);
-}
 .work-carousel {
   max-width: 100%;
   overflow-x: auto;
