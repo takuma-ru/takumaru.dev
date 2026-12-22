@@ -64,7 +64,7 @@ export function SiteFooter({ locale = 'en', alternateHref, breadcrumbs = [] }: S
           </div>
         </div>
       </footer>
-      <dialog id="site-search" class="site-search" aria-labelledby="search-heading">
+      <dialog id="site-search" class="site-search" closedby="any" aria-labelledby="search-heading">
         <form method="dialog">
           <h2 id="search-heading">{locale === 'ja' ? 'サイト内検索' : 'Search site'}</h2>
           <span class="site-search-icon" aria-hidden="true">
