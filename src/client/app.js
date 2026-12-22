@@ -85,7 +85,7 @@ const standardCurve = new Animation(
   new KeyframeEffect(null, [], {
     duration: 1,
     fill: 'both',
-    easing: getComputedStyle(document.documentElement).getPropertyValue('--md-easing-standard').trim(),
+    easing: getComputedStyle(document.documentElement).getPropertyValue('--md-easing-standard').trim() || 'cubic-bezier(.2, 0, 0, 1)',
   })
 );
 
