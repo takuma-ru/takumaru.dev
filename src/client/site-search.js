@@ -4,52 +4,101 @@ const input = dialog.querySelector('input');
 const list = dialog.querySelector('ul');
 const status = dialog.querySelector('[role="status"]');
 const ja = document.documentElement.lang === 'ja';
-const labels = ja ? { work: '作品', note: 'ノート', tag: 'タグ' } : { work: 'Work', note: 'Note', tag: 'Tag' };
+const labels = ja
+  ? { work: '作品', note: 'ノート', tag: 'タグ' }
+  : { work: 'Work', note: 'Notes', tag: 'Tags' };
+const kinds = ['work', 'note', 'tag'];
 const normalize = value => value.normalize('NFKC').toLocaleLowerCase();
 let opener;
 let index;
 let loading;
 
+function showEmptyState(message) {
+  const item = document.createElement('li');
+  item.className = 'search-empty';
+  item.textContent = message;
+  list.replaceChildren(item);
+}
+
 function render() {
-  if (!index) return;
-  const words = normalize(input.value).trim().split(/\s+/);
+  if (!index || !dialog.open) return;
+
+  const query = input.value.trim();
+  if (!query) {
+    list.replaceChildren();
+    status.textContent = ja ? 'キーワードを入力して検索します。' : 'Type to search the site.';
+    return;
+  }
+
+  const words = normalize(query).split(/\s+/);
   const matches = index.filter(item => words.every(word => item.text.includes(word)));
-  list.replaceChildren(...matches.map(({ href, title, kind }) => {
-    const li = document.createElement('li');
-    const link = document.createElement('a');
-    const category = document.createElement('small');
-    link.href = href;
-    category.textContent = labels[kind];
-    link.append(title, category);
-    li.append(link);
-    return li;
+  list.replaceChildren(...kinds.flatMap(kind => {
+    const items = matches.filter(item => item.kind === kind);
+    if (!items.length) return [];
+
+    const group = document.createElement('li');
+    group.className = 'search-group';
+    const heading = document.createElement('h3');
+    const groupList = document.createElement('ul');
+    heading.textContent = labels[kind];
+    groupList.append(...items.map(({ href, title }) => {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = href;
+      link.textContent = title;
+      item.append(link);
+      return item;
+    }));
+    group.append(heading, groupList);
+    return [group];
   }));
-  status.textContent = ja ? `${matches.length} 件` : `${matches.length} results`;
+
+  if (!matches.length) {
+    showEmptyState(ja
+      ? '見つかりません。キーワードを変えてお試しください。'
+      : 'No results found. Try a different search term.');
+  }
+  status.textContent = ja
+    ? `${matches.length} 件の検索結果`
+    : `${matches.length} ${matches.length === 1 ? 'result' : 'results'}`;
+}
+
+async function loadIndex() {
+  status.textContent = ja ? '検索データを読み込み中…' : 'Loading search…';
+  try {
+    loading ??= fetch(ja ? '/ja/search-index.json' : '/search-index.json').then(response => {
+      if (!response.ok) throw new Error('Search index request failed');
+      return response.json();
+    });
+    index = (await loading).map(item => ({
+      ...item,
+      text: normalize([item.title, labels[item.kind], item.keywords].join(' ')),
+    }));
+    render();
+  } catch {
+    loading = undefined;
+    status.replaceChildren(document.createTextNode(ja
+      ? '検索データを読み込めませんでした。'
+      : 'Search could not load.'));
+    const retry = document.createElement('button');
+    retry.className = 'search-retry';
+    retry.type = 'button';
+    retry.textContent = ja ? '再試行' : 'Retry';
+    retry.addEventListener('click', loadIndex, { once: true });
+    status.append(' ', retry);
+  }
 }
 
 async function openSearch(invoker = document.activeElement) {
   if (document.querySelector('dialog[open]')) return;
   opener = invoker;
   input.value = '';
+  input.placeholder = ja ? '検索…' : 'Search…';
+  list.replaceChildren();
   dialog.showModal();
   input.focus({ preventScroll: true });
-  if (!index) {
-    status.textContent = ja ? '読み込み中…' : 'Loading…';
-    try {
-      loading ??= fetch(ja ? '/ja/search-index.json' : '/search-index.json').then(response => {
-        if (!response.ok) throw new Error();
-        return response.json();
-      });
-      index = (await loading).map(item => ({
-        ...item, text: normalize([item.title, labels[item.kind], item.keywords].join(' ')),
-      }));
-    } catch {
-      loading = undefined;
-      status.textContent = ja ? '検索データを読み込めませんでした。' : 'Search could not load.';
-      return;
-    }
-  }
-  render();
+  if (index) render();
+  else await loadIndex();
 }
 
 const platform = navigator.userAgentData?.platform || navigator.platform;
@@ -60,6 +109,7 @@ for (const entry of entries) {
   entry.addEventListener('click', () => openSearch(entry));
   entry.hidden = false;
 }
+
 input.addEventListener('input', render);
 document.addEventListener('keydown', event => {
   if (event.isComposing || event.defaultPrevented || event.altKey || event.shiftKey) return;
@@ -70,6 +120,7 @@ document.addEventListener('keydown', event => {
     else openSearch();
   }
 });
+
 dialog.addEventListener('keydown', event => {
   if (event.isComposing) return;
   if (event.key === 'Escape') {
@@ -89,10 +140,12 @@ dialog.addEventListener('keydown', event => {
     links[(start + offset + links.length) % links.length].focus();
   }
 });
+
 dialog.addEventListener('close', () => {
   const target = opener instanceof HTMLElement && opener !== document.body && opener.isConnected ? opener : entries[0];
   target.focus({ preventScroll: true });
 });
+
 list.addEventListener('click', event => {
   if (event.target.closest('a') && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) dialog.close();
 });

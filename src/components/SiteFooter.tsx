@@ -68,11 +68,14 @@ export function SiteFooter({ locale = 'en', alternateHref, breadcrumbs = [] }: S
       <dialog id="site-search" class="site-search" aria-labelledby="search-heading">
         <form method="dialog">
           <h2 id="search-heading">{locale === 'ja' ? 'サイト内検索' : 'Search site'}</h2>
+          <span class="site-search-icon" aria-hidden="true">
+            <ButtonIcon name="search" />
+          </span>
           <Button variant="icon" type="submit" aria-label={locale === 'ja' ? '閉じる' : 'Close'}>
             <ButtonIcon name="close" />
           </Button>
         </form>
-        <input type="search" aria-labelledby="search-heading" autocomplete="off"
+        <input type="search" aria-labelledby="search-heading" autocomplete="off" spellcheck={false}
           placeholder={locale === 'ja' ? '作品、ノート、タグを検索' : 'Search works, notes and tags'} />
         <p role="status" />
         <ul />
