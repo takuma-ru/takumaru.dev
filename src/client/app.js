@@ -96,8 +96,11 @@ function standardProgress(progress) {
 
 const nativeCollapse =
   CSS.supports('animation-timeline:scroll(root)') && CSS.supports('animation-range:1px 2px');
+const nativeExperienceGrowth =
+  CSS.supports('view-timeline-name:--experience') &&
+  CSS.supports('animation-range:entry-crossing 0% entry-crossing 100%');
 
-const experience = document.querySelector('.experience-timeline');
+const experience = nativeExperienceGrowth ? null : document.querySelector('.experience-timeline');
 
 let pendingFrame = 0;
 let geometry;
@@ -1358,22 +1361,26 @@ function initThemeControl() {
       const rect = button.getBoundingClientRect();
       const x = rect.left + rect.width / 2;
       const y = rect.top + rect.height / 2;
-      const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-      root.style.setProperty('--theme-origin', `${x}px ${y}px`);
-      root.style.setProperty('--theme-radius', `${radius}px`);
+      root.style.setProperty('--theme-x', `${x}px`);
+      root.style.setProperty('--theme-y', `${y}px`);
       root.classList.add('theme-reveal');
+      const clearReveal = () => {
+        root.classList.remove('theme-reveal');
+        root.style.removeProperty('--theme-x');
+        root.style.removeProperty('--theme-y');
+      };
       try {
         const active = document.startViewTransition(apply);
         transition = active;
         active.ready.catch(() => {});
         active.finished.finally(() => {
           if (transition === active) {
-            root.classList.remove('theme-reveal');
+            clearReveal();
             transition = undefined;
           }
         });
       } catch {
-        root.classList.remove('theme-reveal');
+        clearReveal();
         apply();
       }
     });
