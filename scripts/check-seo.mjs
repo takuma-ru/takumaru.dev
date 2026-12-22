@@ -651,6 +651,8 @@ async function main() {
   // 5. Verify canonical trailing-slash redirects and exclusions
   const redirectCases = [
     { from: '/ja/?seo_check=1', expectedPath: '/ja', expectedSearch: '?seo_check=1' },
+    { from: '/notes/?seo_check=1', expectedPath: '/notes', expectedSearch: '?seo_check=1' },
+    { from: '/ja/notes/?seo_check=1', expectedPath: '/ja/notes', expectedSearch: '?seo_check=1' },
     { from: '/works/takumaru-dev/?seo_check=1', expectedPath: '/works/takumaru-dev', expectedSearch: '?seo_check=1' },
     { from: '/notes/one-image-two-windows/?seo_check=1', expectedPath: '/notes/one-image-two-windows', expectedSearch: '?seo_check=1' },
     { from: '/ja/works/takumaru-dev/?seo_check=1', expectedPath: '/ja/works/takumaru-dev', expectedSearch: '?seo_check=1' },

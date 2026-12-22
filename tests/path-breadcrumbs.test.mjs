@@ -230,10 +230,21 @@ test('buildPathBreadcrumbs derives aligned items from canonical paths and reject
     { name: 'takumaru.dev', path: '/works/takumaru-dev' },
   ]);
 
+  assert.deepEqual(buildPathBreadcrumbs('/notes/', 'Notes'), [
+    { name: 'Home', path: '/' },
+    { name: 'Notes', path: '/notes' },
+  ]);
+
+  assert.deepEqual(buildPathBreadcrumbs('/ja/notes', 'ノート'), [
+    { name: 'Home', path: '/', lang: 'en' },
+    { name: '日本語', path: '/ja' },
+    { name: 'ノート', path: '/ja/notes' },
+  ]);
+
   assert.deepEqual(buildPathBreadcrumbs('/ja/notes/topics/developer-tools?ref=1', '開発ツール'), [
     { name: 'Home', path: '/', lang: 'en' },
     { name: '日本語', path: '/ja' },
-    { name: 'ノート', path: '/ja#notes' },
+    { name: 'ノート', path: '/ja/notes' },
     { name: 'トピック', path: null },
     { name: '開発ツール', path: '/ja/notes/topics/developer-tools' },
   ]);
@@ -278,11 +289,37 @@ test('All EN and JA work, note, and topic pages render path-matched breadcrumbs 
       ],
     },
     {
+      path: '/notes',
+      ariaLabel: 'Breadcrumb',
+      expectedRows: [
+        { indent: '0rem', href: '/', lang: null, text: 'Home', isCurrent: false, isLink: true },
+        { indent: '1rem', href: null, lang: null, text: 'Notes', isCurrent: true, isLink: false },
+      ],
+      expectedSchema: [
+        { position: 1, name: 'Home', item: 'https://takumaru.dev/' },
+        { position: 2, name: 'Notes', item: 'https://takumaru.dev/notes' },
+      ],
+    },
+    {
+      path: '/ja/notes',
+      ariaLabel: 'パンくずリスト',
+      expectedRows: [
+        { indent: '0rem', href: '/', lang: 'en', text: 'Home', isCurrent: false, isLink: true },
+        { indent: '1rem', href: '/ja', lang: null, text: '日本語', isCurrent: false, isLink: true },
+        { indent: '2rem', href: null, lang: null, text: 'ノート', isCurrent: true, isLink: false },
+      ],
+      expectedSchema: [
+        { position: 1, name: 'Home', item: 'https://takumaru.dev/' },
+        { position: 2, name: '日本語', item: 'https://takumaru.dev/ja' },
+        { position: 3, name: 'ノート', item: 'https://takumaru.dev/ja/notes' },
+      ],
+    },
+    {
       path: '/notes/android-chrome-thumbnail-view-transitions',
       ariaLabel: 'Breadcrumb',
       expectedRows: [
         { indent: '0rem', href: '/', lang: null, text: 'Home', isCurrent: false, isLink: true },
-        { indent: '1rem', href: '/#notes', lang: null, text: 'Notes', isCurrent: false, isLink: true },
+        { indent: '1rem', href: '/notes', lang: null, text: 'Notes', isCurrent: false, isLink: true },
         {
           indent: '2rem',
           href: null,
@@ -294,7 +331,7 @@ test('All EN and JA work, note, and topic pages render path-matched breadcrumbs 
       ],
       expectedSchema: [
         { position: 1, name: 'Home', item: 'https://takumaru.dev/' },
-        { position: 2, name: 'Notes', item: 'https://takumaru.dev/' },
+        { position: 2, name: 'Notes', item: 'https://takumaru.dev/notes' },
         {
           position: 3,
           name: 'Android Chrome thumbnail View Transitions',
@@ -308,7 +345,7 @@ test('All EN and JA work, note, and topic pages render path-matched breadcrumbs 
       expectedRows: [
         { indent: '0rem', href: '/', lang: 'en', text: 'Home', isCurrent: false, isLink: true },
         { indent: '1rem', href: '/ja', lang: null, text: '日本語', isCurrent: false, isLink: true },
-        { indent: '2rem', href: '/ja#notes', lang: null, text: 'ノート', isCurrent: false, isLink: true },
+        { indent: '2rem', href: '/ja/notes', lang: null, text: 'ノート', isCurrent: false, isLink: true },
         {
           indent: '3rem',
           href: null,
@@ -321,7 +358,7 @@ test('All EN and JA work, note, and topic pages render path-matched breadcrumbs 
       expectedSchema: [
         { position: 1, name: 'Home', item: 'https://takumaru.dev/' },
         { position: 2, name: '日本語', item: 'https://takumaru.dev/ja' },
-        { position: 3, name: 'ノート', item: 'https://takumaru.dev/ja' },
+        { position: 3, name: 'ノート', item: 'https://takumaru.dev/ja/notes' },
         {
           position: 4,
           name: 'Android Chrome のページ遷移でサムネイルが切れる原因と修正',
@@ -334,13 +371,13 @@ test('All EN and JA work, note, and topic pages render path-matched breadcrumbs 
       ariaLabel: 'Breadcrumb',
       expectedRows: [
         { indent: '0rem', href: '/', lang: null, text: 'Home', isCurrent: false, isLink: true },
-        { indent: '1rem', href: '/#notes', lang: null, text: 'Notes', isCurrent: false, isLink: true },
+        { indent: '1rem', href: '/notes', lang: null, text: 'Notes', isCurrent: false, isLink: true },
         { indent: '2rem', href: null, lang: null, text: 'Topics', isCurrent: false, isLink: false },
         { indent: '3rem', href: null, lang: null, text: 'Developer tools', isCurrent: true, isLink: false },
       ],
       expectedSchema: [
         { position: 1, name: 'Home', item: 'https://takumaru.dev/' },
-        { position: 2, name: 'Notes', item: 'https://takumaru.dev/' },
+        { position: 2, name: 'Notes', item: 'https://takumaru.dev/notes' },
         { position: 3, name: 'Developer tools', item: 'https://takumaru.dev/notes/topics/developer-tools' },
       ],
     },
@@ -350,14 +387,14 @@ test('All EN and JA work, note, and topic pages render path-matched breadcrumbs 
       expectedRows: [
         { indent: '0rem', href: '/', lang: 'en', text: 'Home', isCurrent: false, isLink: true },
         { indent: '1rem', href: '/ja', lang: null, text: '日本語', isCurrent: false, isLink: true },
-        { indent: '2rem', href: '/ja#notes', lang: null, text: 'ノート', isCurrent: false, isLink: true },
+        { indent: '2rem', href: '/ja/notes', lang: null, text: 'ノート', isCurrent: false, isLink: true },
         { indent: '3rem', href: null, lang: null, text: 'トピック', isCurrent: false, isLink: false },
         { indent: '4rem', href: null, lang: null, text: '開発ツール', isCurrent: true, isLink: false },
       ],
       expectedSchema: [
         { position: 1, name: 'Home', item: 'https://takumaru.dev/' },
         { position: 2, name: '日本語', item: 'https://takumaru.dev/ja' },
-        { position: 3, name: 'ノート', item: 'https://takumaru.dev/ja' },
+        { position: 3, name: 'ノート', item: 'https://takumaru.dev/ja/notes' },
         { position: 4, name: '開発ツール', item: 'https://takumaru.dev/ja/notes/topics/developer-tools' },
       ],
     },
@@ -430,6 +467,8 @@ test('check-seo.mjs passes with updated path-matched breadcrumbs across EN and J
     const report = JSON.parse(stdout);
     assert.equal(report.ok, true);
     assert.deepEqual(report.failures, []);
+    assert.ok(report.info.checkedPages.includes('/notes'));
+    assert.ok(report.info.checkedPages.includes('/ja/notes'));
     assert.ok(report.info.checkedPages.includes('/notes/topics/developer-tools'));
     assert.ok(report.info.checkedPages.includes('/ja/notes/topics/developer-tools'));
   } finally {

@@ -1082,7 +1082,7 @@ test('Reload, direct visit, stale handoff, cross-locale, and reduced motion do n
   assert.equal(reducedWorkDom.thumb.style.viewTransitionName, '');
 
   // 5. Direct visit to home with no handoff leaves no render gate
-  const directHomeDom = createHomeDom({ lang: 'en', workSlugs: ['dathra'] });
+    const directHomeDom = createHomeDom({ lang: 'en', workSlugs: ['dathra'] });
   const directHome = runSimulatedPage({
     url: '/',
     html: homeHtml,
@@ -1091,4 +1091,176 @@ test('Reload, direct visit, stale handoff, cross-locale, and reduced motion do n
     perfType: 'navigate',
   });
   assert.equal(directHome.hasRenderGateInstalled(), false);
+});
+
+test('EN and JA /notes index and /notes/topics/:slug support list-to-detail transitions, scroll return, and Back for older notes', async () => {
+  assert.match(appJsSource, /h2:not\(\.note-index h2\)/);
+  assert.match(appJsSource, /notes\(\?:\\\/\(\?:topics\\\/\)\?\[\^\/\]\+\)\?/);
+
+  const db = createDb();
+  const env = { DB: wrapSqliteAsD1(db) };
+
+  for (const [locale, indexPath, topicPath, notePath] of [
+    [
+      'en',
+      '/notes',
+      '/notes/topics/ui-animation',
+      '/notes/four-ways-to-animate-a-react-accordion',
+    ],
+    [
+      'ja',
+      '/ja/notes',
+      '/ja/notes/topics/ui-animation',
+      '/ja/notes/four-ways-to-animate-a-react-accordion',
+    ],
+  ]) {
+    const slug = 'four-ways-to-animate-a-react-accordion';
+    const [indexHtml, topicHtml, noteHtml] = await Promise.all([
+      workerApp.fetch(new Request(`https://takumaru.dev${indexPath}`), env).then((r) => r.text()),
+      workerApp.fetch(new Request(`https://takumaru.dev${topicPath}`), env).then((r) => r.text()),
+      workerApp.fetch(new Request(`https://takumaru.dev${notePath}`), env).then((r) => r.text()),
+    ]);
+
+    const storage = new Map();
+    const indexDom = createHomeDom({ lang: locale, noteSlugs: [slug] });
+    const indexPage = runSimulatedPage({
+      url: indexPath,
+      html: indexHtml,
+      dom: indexDom,
+      sessionStorageMap: storage,
+      perfType: 'navigate',
+    });
+    indexPage.context.scrollTo({ top: 640 });
+
+    // 1. Forward /notes -> older note
+    const vtFwd = createPendingVt();
+    await indexPage.dispatchWindow('pageswap', {
+      viewTransition: vtFwd.viewTransition,
+      activation: {
+        navigationType: 'push',
+        from: { url: `https://takumaru.dev${indexPath}` },
+        entry: { url: `https://takumaru.dev${notePath}` },
+      },
+    });
+    assert.equal(indexDom.noteItems[0].title.style.viewTransitionName, `note-title-${slug}`);
+    assert.equal(indexDom.noteItems[0].date.style.viewTransitionName, `note-date-${slug}`);
+    const savedBefore = JSON.parse(storage.get('note-return-state'));
+    assert.equal(savedBefore.fromPath, indexPath);
+    assert.equal(savedBefore.scrollY, 640);
+
+    const noteDom = createNoteDetailDom({ lang: locale, slug });
+    const notePage = runSimulatedPage({
+      url: notePath,
+      html: noteHtml,
+      dom: noteDom,
+      sessionStorageMap: storage,
+      perfType: 'navigate',
+    });
+    await notePage.dispatchWindow('pagereveal', { viewTransition: vtFwd.viewTransition });
+    assert.equal(noteDom.title.style.viewTransitionName, `note-title-${slug}`);
+    assert.equal(noteDom.date.style.viewTransitionName, `note-date-${slug}`);
+    await vtFwd.finish();
+
+    // 2. Click Back to notes (/notes or /ja/notes) via push: restores scrollY and pairs reverse VT
+    const vtBackPush = createPendingVt();
+    await notePage.dispatchWindow('pageswap', {
+      viewTransition: vtBackPush.viewTransition,
+      activation: {
+        navigationType: 'push',
+        from: { url: `https://takumaru.dev${notePath}` },
+        entry: { url: `https://takumaru.dev${indexPath}` },
+      },
+    });
+    const backIndexDom = createHomeDom({ lang: locale, noteSlugs: [slug] });
+    const backIndexPage = runSimulatedPage({
+      url: indexPath,
+      html: indexHtml,
+      dom: backIndexDom,
+      sessionStorageMap: storage,
+      perfType: 'navigate',
+    });
+    assert.equal(backIndexPage.context.scrollY, 640);
+    await backIndexPage.dispatchWindow('pagereveal', { viewTransition: vtBackPush.viewTransition });
+    assert.equal(backIndexDom.noteItems[0].title.style.viewTransitionName, `note-title-${slug}`);
+    assert.equal(backIndexDom.noteItems[0].date.style.viewTransitionName, `note-date-${slug}`);
+    await vtBackPush.finish();
+
+    // 3. Topic page -> older note -> Browser Back (traverse) to topic page
+    storage.clear();
+    const topicDom = createHomeDom({ lang: locale, noteSlugs: [slug] });
+    const topicPage = runSimulatedPage({
+      url: topicPath,
+      html: topicHtml,
+      dom: topicDom,
+      sessionStorageMap: storage,
+      perfType: 'navigate',
+    });
+    topicPage.context.scrollTo({ top: 320 });
+
+    const vtTopicFwd = createPendingVt();
+    await topicPage.dispatchWindow('pageswap', {
+      viewTransition: vtTopicFwd.viewTransition,
+      activation: {
+        navigationType: 'push',
+        from: { url: `https://takumaru.dev${topicPath}` },
+        entry: { url: `https://takumaru.dev${notePath}` },
+      },
+    });
+    const topicNoteDom = createNoteDetailDom({ lang: locale, slug });
+    const topicNotePage = runSimulatedPage({
+      url: notePath,
+      html: noteHtml,
+      dom: topicNoteDom,
+      sessionStorageMap: storage,
+      perfType: 'navigate',
+    });
+    await topicNotePage.dispatchWindow('pagereveal', { viewTransition: vtTopicFwd.viewTransition });
+    await vtTopicFwd.finish();
+
+    const vtTopicBack = createPendingVt();
+    await topicNotePage.dispatchWindow('pageswap', {
+      viewTransition: vtTopicBack.viewTransition,
+      activation: {
+        navigationType: 'traverse',
+        from: { url: `https://takumaru.dev${notePath}` },
+        entry: { url: `https://takumaru.dev${topicPath}` },
+      },
+    });
+    const coldTopicDom = createHomeDom({ lang: locale, noteSlugs: [slug] });
+    const coldTopicPage = runSimulatedPage({
+      url: topicPath,
+      html: topicHtml,
+      dom: coldTopicDom,
+      sessionStorageMap: storage,
+      perfType: 'back_forward',
+    });
+    assert.equal(coldTopicPage.context.scrollY, 320);
+    await coldTopicPage.dispatchWindow('pagereveal', { viewTransition: vtTopicBack.viewTransition });
+    assert.equal(coldTopicDom.noteItems[0].title.style.viewTransitionName, `note-title-${slug}`);
+    assert.equal(coldTopicDom.noteItems[0].date.style.viewTransitionName, `note-date-${slug}`);
+    await vtTopicBack.finish();
+
+    // 4. Forward push click on a topic tag from a note detail page must NOT restore list state onto the topic page
+    storage.clear();
+    const vtTopicTag = createPendingVt();
+    await topicNotePage.dispatchWindow('pageswap', {
+      viewTransition: vtTopicTag.viewTransition,
+      activation: {
+        navigationType: 'push',
+        from: { url: `https://takumaru.dev${notePath}` },
+        entry: { url: `https://takumaru.dev${topicPath}` },
+      },
+    });
+    assert.equal(storage.has('note-return-state'), false);
+    const fwdTopicDom = createHomeDom({ lang: locale, noteSlugs: [slug] });
+    const fwdTopicPage = runSimulatedPage({
+      url: topicPath,
+      html: topicHtml,
+      dom: fwdTopicDom,
+      sessionStorageMap: storage,
+      perfType: 'navigate',
+    });
+    await fwdTopicPage.dispatchWindow('pagereveal', { viewTransition: vtTopicTag.viewTransition });
+    assert.equal(fwdTopicDom.noteItems[0].title.style.viewTransitionName, '');
+  }
 });

@@ -25,7 +25,7 @@ export function NoteDetailPage({
   return (
     <DetailPageShell
       locale={locale}
-      backHref={bundle.homeNotesHref}
+      backHref={bundle.notesBasePath}
       backLabel={bundle.notes.backToNotesLabel}
       breadcrumbs={breadcrumbs}
       alternateHref={alternateHref}

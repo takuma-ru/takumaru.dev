@@ -63,7 +63,12 @@ export function buildPathBreadcrumbs(
     const isLeaf = i === routeSegments.length - 1;
 
     if (isLeaf) {
-      if (prefix !== 'works' && prefix !== 'notes' && prefix !== 'notes/topics') {
+      if (
+        !(prefix === '' && segment === 'notes') &&
+        prefix !== 'works' &&
+        prefix !== 'notes' &&
+        prefix !== 'notes/topics'
+      ) {
         throw new Error(`Unsupported breadcrumb leaf path: ${canonicalPath}`);
       }
       items.push({
@@ -82,7 +87,7 @@ export function buildPathBreadcrumbs(
     } else if (prefix === 'notes') {
       items.push({
         name: bundle.notesBreadcrumbLabel,
-        path: bundle.homeNotesHref,
+        path: bundle.notesBasePath,
       });
     } else if (prefix === 'notes/topics') {
       items.push({

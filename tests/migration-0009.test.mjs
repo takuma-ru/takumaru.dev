@@ -619,22 +619,35 @@ test('0009 verifies all 12 notes (24 EN/JA URLs), OG cards and titles, sitemap, 
 
   const { server, baseUrl } = await startWorkerTestServer(workerApp, db);
   try {
-    // 1. EN and JA homepages list all 6 new notes first in sort_order 1..6.
-    for (const [homePath, prefix] of [
-      ['/', '/notes/'],
-      ['/ja', '/ja/notes/'],
+    // 1. EN and JA homepages list latest 3 notes + localized count link, while /notes and /ja/notes list all 12.
+    for (const [homePath, indexPath, prefix, expectedCountLabel] of [
+      ['/', '/notes', '/notes/', 'View all 12 notes'],
+      ['/ja', '/ja/notes', '/ja/notes/', 'すべてのノートを見る（12件）'],
     ]) {
       const res = await fetch(`${baseUrl}${homePath}`);
       assert.equal(res.status, 200);
       const html = await res.text();
-      const noteLinks = [...html.matchAll(new RegExp(`<a class="work-link" href="(${prefix}[^"]+)">`, 'g'))]
-        .slice(0, 6)
+      const notesSection = html.match(/<section class="editorial" id="notes"[\s\S]*?<\/section>/)?.[0] ?? '';
+      const noteLinks = [...notesSection.matchAll(new RegExp(`<h3 data-note-title="[^"]+"><a class="work-link" href="(${prefix}[^"]+)">`, 'g'))]
         .map((m) => m[1].slice(prefix.length));
       assert.deepEqual(
         noteLinks,
-        EXPECTED_NOTES.map((n) => n.slug),
-        `${homePath} should list the 6 new notes in order`
+        EXPECTED_NOTES.slice(0, 3).map((n) => n.slug),
+        `${homePath} should list the latest 3 new notes in order`
       );
+      assert.ok(notesSection.includes(`<a class="work-link" href="${indexPath}">${expectedCountLabel}</a>`));
+
+      const indexRes = await fetch(`${baseUrl}${indexPath}`);
+      assert.equal(indexRes.status, 200);
+      const indexHtml = await indexRes.text();
+      const allIndexSlugs = [...indexHtml.matchAll(new RegExp(`<h2 data-note-title="[^"]+"><a class="work-link" href="(${prefix}[^"]+)">`, 'g'))]
+        .map((m) => m[1].slice(prefix.length));
+      assert.deepEqual(
+        allIndexSlugs.slice(0, 6),
+        EXPECTED_NOTES.map((n) => n.slug),
+        `${indexPath} should list the 6 new notes first in order`
+      );
+      assert.equal(allIndexSlugs.length, 12, `${indexPath} should list all 12 notes`);
     }
 
     // 2. Verify all 12 EN + 12 JA note pages (both new 6 and prior 6).
@@ -739,8 +752,10 @@ test('0009 verifies all 12 notes (24 EN/JA URLs), OG cards and titles, sitemap, 
       assert.doesNotMatch(html, /hover-between-glyphs/);
     }
 
-    // 4. Verify sitemap.xml includes all 12 new note URLs and both typography topic URLs.
+    // 4. Verify sitemap.xml includes /notes, /ja/notes, all 12 new note URLs and both typography topic URLs.
     const sitemapXml = await (await fetch(`${baseUrl}/sitemap.xml`)).text();
+    assert.ok(sitemapXml.includes('<loc>https://takumaru.dev/notes</loc>'));
+    assert.ok(sitemapXml.includes('<loc>https://takumaru.dev/ja/notes</loc>'));
     for (const spec of EXPECTED_NOTES) {
       for (const prefix of ['', '/ja']) {
         assert.match(

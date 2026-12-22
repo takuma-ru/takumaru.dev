@@ -5,7 +5,7 @@ const surface = document.querySelector('.surface');
 const header = document.querySelector('header');
 const workNav = document.querySelector('.work-nav');
 const topLink = document.querySelector('a[href="#top"]');
-const windows = [...document.querySelectorAll('.wordmark, .error-numerals, h2, #about h3, #skills h3, .footer-opening, .detail-refresh-slot')];
+const windows = [...document.querySelectorAll('.wordmark, .error-numerals, h2:not(.note-index h2), #about h3, #skills h3, .footer-opening, .detail-refresh-slot')];
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 const forcedColors = matchMedia('(forced-colors:active)');
 
@@ -560,6 +560,34 @@ function isHomeUrl(urlString) {
   }
 }
 
+function isNotesIndexUrl(urlString) {
+  if (!urlString) {
+    return false;
+  }
+  try {
+    const url = new URL(urlString, location.href);
+    return url.origin === location.origin && (url.pathname === '/notes' || url.pathname === '/ja/notes');
+  } catch {
+    return false;
+  }
+}
+
+function isTopicUrl(urlString) {
+  if (!urlString) {
+    return false;
+  }
+  try {
+    const url = new URL(urlString, location.href);
+    return url.origin === location.origin && /^\/(?:ja\/)?notes\/topics\/[^/]+$/.test(url.pathname);
+  } catch {
+    return false;
+  }
+}
+
+function isNoteListUrl(urlString) {
+  return isHomeUrl(urlString) || isNotesIndexUrl(urlString) || isTopicUrl(urlString);
+}
+
 function escapeTransitionSlug(slug) {
   return slug.replace(/[^a-zA-Z0-9-]/g, (ch) => `_${ch.codePointAt(0).toString(16)}_`);
 }
@@ -971,7 +999,16 @@ function isValidWorkReturn(fromSlug, navType) {
 }
 
 function isValidNoteReturn(fromSlug, navType) {
-  return Boolean(fromSlug) && navType !== 'reload' && (navType === 'traverse' || location.hash === '#notes');
+  if (!fromSlug || navType === 'reload') {
+    return false;
+  }
+  if (navType === 'traverse') {
+    return isNoteListUrl(location.href);
+  }
+  if (isHomeUrl(location.href)) {
+    return location.hash === '#notes';
+  }
+  return isNotesIndexUrl(location.href);
 }
 
 function restoreHomeNoteTarget(fromSlug, navType) {
@@ -987,7 +1024,13 @@ function restoreHomeNoteTarget(fromSlug, navType) {
   const fallbackLink = document.querySelector(`#notes a[href="${notesPrefix}${encodeURIComponent(fromSlug)}"]`);
   const noteLi = (titleMatch ?? dateMatch ?? fallbackLink)?.closest('li') ?? null;
 
-  if (matchedSaved && matchedSaved.scrollY > 0 && (navType === 'traverse' || location.hash === '#notes')) {
+  const sameOriginList = !matchedSaved?.fromPath || matchedSaved.fromPath === location.pathname;
+  if (
+    matchedSaved &&
+    sameOriginList &&
+    matchedSaved.scrollY > 0 &&
+    (navType === 'traverse' || location.hash === '#notes' || isNotesIndexUrl(location.href))
+  ) {
     if (navType !== 'traverse' || scrollY === 0) {
       window.scrollTo({ top: matchedSaved.scrollY, behavior: 'instant' });
     }
@@ -996,7 +1039,7 @@ function restoreHomeNoteTarget(fromSlug, navType) {
     target?.scrollIntoView({ behavior: 'instant' });
   }
 
-  if (noteLi) {
+  if (noteLi && (sameOriginList || isNotesIndexUrl(location.href))) {
     const rect = noteLi.getBoundingClientRect();
     if (rect.bottom > innerHeight || rect.top < collapsedBannerHeight()) {
       noteLi.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -1051,16 +1094,22 @@ function initWorkTransitions() {
   const initialPerfNavType = nativeInitialActivation ? null : getPerfNavType();
   const initialActivation = nativeInitialActivation ?? pendingHandoff;
   const initialNavType = initialActivation?.navigationType ?? initialPerfNavType ?? 'push';
-  if (isHomeUrl(location.href)) {
+  if (isNoteListUrl(location.href)) {
     const canUseReferrerFallback = initialNavType !== 'reload' && initialNavType !== 'traverse';
-    const initialWorkFromUrl =
-      initialActivation?.from?.url || (canUseReferrerFallback && location.hash === '#work' ? document.referrer : '');
+    const initialWorkFromUrl = isHomeUrl(location.href)
+      ? (initialActivation?.from?.url || (canUseReferrerFallback && location.hash === '#work' ? document.referrer : ''))
+      : '';
     const initialWorkFromSlug = parseWorkSlug(initialWorkFromUrl);
     const initialNoteFromUrl =
-      initialActivation?.from?.url || (canUseReferrerFallback && location.hash === '#notes' ? document.referrer : '');
+      initialActivation?.from?.url ||
+      (canUseReferrerFallback && (isNotesIndexUrl(location.href) || location.hash === '#notes') ? document.referrer : '');
     const initialNoteFromSlug = parseNoteSlug(initialNoteFromUrl);
 
-    if (isValidWorkReturn(initialWorkFromSlug, initialNavType) && isSameLocale(location.href, initialWorkFromUrl)) {
+    if (
+      isHomeUrl(location.href) &&
+      isValidWorkReturn(initialWorkFromSlug, initialNavType) &&
+      isSameLocale(location.href, initialWorkFromUrl)
+    ) {
       clearStorageState(NOTE_RETURN_STATE_KEY);
       const targets = prepareHomeReturn(initialWorkFromSlug, initialNavType);
       releaseVtGateAfterThumb(targets.thumb);
@@ -1222,7 +1271,7 @@ function initWorkTransitions() {
     }
 
     const targetNoteSlug = parseNoteSlug(entryUrl);
-    if (targetNoteSlug && isHomeUrl(location.href) && isSameLocale(location.href, entryUrl)) {
+    if (targetNoteSlug && isNoteListUrl(location.href) && isSameLocale(location.href, entryUrl)) {
       const candidates = clickedNoteItem
         ? getNoteTargets(clickedNoteItem, targetNoteSlug)
         : findHomeNoteTargets(targetNoteSlug);
@@ -1234,6 +1283,7 @@ function initWorkTransitions() {
       writeStorageState(NOTE_RETURN_STATE_KEY, {
         slug: targetNoteSlug,
         locale: getUrlLocale(location.href),
+        fromPath: location.pathname,
         scrollY,
         titleNamed,
         dateNamed,
@@ -1271,9 +1321,11 @@ function initWorkTransitions() {
     }
 
     const currentNoteSlug = parseNoteSlug(location.href);
-    if (currentNoteSlug && isHomeUrl(entryUrl) && isSameLocale(location.href, entryUrl)) {
+    if (currentNoteSlug && isNoteListUrl(entryUrl) && isSameLocale(location.href, entryUrl)) {
       const parsedEntry = new URL(entryUrl, location.href);
-      if (parsedEntry.hash !== '#notes' && navType !== 'traverse') {
+      const validPushReturn =
+        isNotesIndexUrl(entryUrl) || (isHomeUrl(entryUrl) && parsedEntry.hash === '#notes');
+      if (!validPushReturn && navType !== 'traverse') {
         clearStorageState(NOTE_RETURN_STATE_KEY);
         return;
       }
@@ -1281,10 +1333,12 @@ function initWorkTransitions() {
       const currentLocale = getUrlLocale(location.href);
       const { titleNamed, dateNamed } = assignNoteTransitionNames(currentNoteSlug, detailTargets);
       const existing = readStorageState(NOTE_RETURN_STATE_KEY);
+      const sameNote = existing?.slug === currentNoteSlug && (!existing?.locale || existing.locale === currentLocale);
       writeStorageState(NOTE_RETURN_STATE_KEY, {
         slug: currentNoteSlug,
         locale: currentLocale,
-        scrollY: existing?.slug === currentNoteSlug && (!existing?.locale || existing.locale === currentLocale) ? existing.scrollY : 0,
+        fromPath: sameNote ? existing.fromPath : undefined,
+        scrollY: sameNote ? existing.scrollY : 0,
         reverseSlug: currentNoteSlug,
         reverseTitleNamed: titleNamed,
         reverseDateNamed: dateNamed,
@@ -1345,9 +1399,11 @@ function initWorkTransitions() {
         }
         assignWorkTransitionNames(currentWorkSlug, detailTargets, { incoming: true });
       }
-    } else if (currentNoteSlug && isHomeUrl(fromUrl) && isSameLocale(location.href, fromUrl)) {
+    } else if (currentNoteSlug && isNoteListUrl(fromUrl) && isSameLocale(location.href, fromUrl)) {
       const saved = readStorageState(NOTE_RETURN_STATE_KEY);
-      const matchedSaved = saved?.slug === currentNoteSlug ? saved : null;
+      const fromPath = new URL(fromUrl, location.href).pathname;
+      const matchedSaved =
+        saved?.slug === currentNoteSlug && (!saved.fromPath || saved.fromPath === fromPath) ? saved : null;
       if (matchedSaved && (matchedSaved.titleNamed === true || matchedSaved.dateNamed === true)) {
         const detailTargets = getNoteTargets(document, currentNoteSlug);
         if (matchedSaved.titleNamed !== true) {
@@ -1358,8 +1414,8 @@ function initWorkTransitions() {
         }
         assignNoteTransitionNames(currentNoteSlug, detailTargets, { incoming: true });
       }
-    } else if (isHomeUrl(location.href)) {
-      const fromWorkSlug = parseWorkSlug(fromUrl);
+    } else if (isNoteListUrl(location.href)) {
+      const fromWorkSlug = isHomeUrl(location.href) ? parseWorkSlug(fromUrl) : null;
       const fromNoteSlug = parseNoteSlug(fromUrl);
       if (isValidWorkReturn(fromWorkSlug, activation.navigationType) && isSameLocale(location.href, fromUrl)) {
         clearStorageState(NOTE_RETURN_STATE_KEY);
@@ -1414,6 +1470,7 @@ function initTextReveal() {
     '.note-index time',
     '.note-index h3',
     '.note-index .note-summary',
+    '#notes .notes-more',
     '#about .about-lead',
     '#about .about-body h3',
     '#about .about-body p',
@@ -1561,7 +1618,7 @@ function initNavigationPrefetch() {
   for (const link of document.querySelectorAll('a[href]')) {
     if (link.classList.contains('next-work') || !eligible(link)) continue;
     const path = new URL(link.href).pathname;
-    if (/^\/(?:ja\/)?(?:works\/[^/]+|notes\/(?:topics\/)?[^/]+)\/?$/.test(path) ||
+    if (/^\/(?:ja\/)?(?:works\/[^/]+|notes(?:\/(?:topics\/)?[^/]+)?)\/?$/.test(path) ||
         link.matches('.footer-links a[hreflang]')) {
       link.setAttribute('data-prefetch-intent', '');
     }

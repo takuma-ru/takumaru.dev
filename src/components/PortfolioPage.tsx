@@ -23,7 +23,7 @@ export function PortfolioPage({ selectedWorks, archiveWorks, notes, locale = 'en
       <div class="page-content">
         <HeroBanner locale={locale} />
         <WorkSection selectedWorks={selectedWorks} archiveWorks={archiveWorks} locale={locale} />
-        <NotesSection notes={notes} locale={locale} />
+        <NotesSection notes={notes.slice(0, 3)} totalCount={notes.length} locale={locale} />
         <AboutSection locale={locale} />
         <SkillsSection locale={locale} />
       </div>

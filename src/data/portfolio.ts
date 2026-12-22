@@ -173,6 +173,8 @@ export interface LocaleBundle {
   };
   readonly notes: {
     readonly heading: string;
+    readonly indexTitle: string;
+    readonly indexDescription: string;
     readonly backToNotesLabel: string;
     readonly publishedLabel: string;
   };
@@ -452,6 +454,9 @@ const EN_LOCALE_BUNDLE: LocaleBundle = {
   },
   notes: {
     heading: 'Notes',
+    indexTitle: 'Notes — takuma-ru',
+    indexDescription:
+      'Technical notes on Vue, TypeScript, CSS, typography, and frontend engineering by takuma-ru.',
     backToNotesLabel: '← Back to notes',
     publishedLabel: 'Published',
   },
@@ -508,6 +513,9 @@ export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
     },
     notes: {
       heading: EN_LOCALE_BUNDLE.notes.heading,
+      indexTitle: 'ノート — takuma-ru',
+      indexDescription:
+        'Vue・TypeScript・CSS・タイポグラフィ・フロントエンド実装に関する takuma-ru の技術ノート一覧です。',
       backToNotesLabel: '← ノート一覧に戻る',
       publishedLabel: '公開日',
     },
@@ -530,4 +538,16 @@ export function getLocaleBundle(locale: Locale): LocaleBundle {
 
 export function getEnglishHeadingLang(locale: Locale): 'en' | undefined {
   return locale === 'ja' ? 'en' : undefined;
+}
+
+export function formatViewAllNotesLabel(count: number, locale: Locale): string {
+  return locale === 'ja'
+    ? `すべてのノートを見る（${count}件）`
+    : `View all ${count} ${count === 1 ? 'note' : 'notes'}`;
+}
+
+export function formatNotesCountLabel(count: number, locale: Locale): string {
+  return locale === 'ja'
+    ? `${count}件`
+    : `${count} ${count === 1 ? 'note' : 'notes'}`;
 }

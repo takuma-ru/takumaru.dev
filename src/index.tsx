@@ -1,4 +1,5 @@
 import { DetailPageShell } from './components/DetailPageShell';
+import { NotesIndexPage } from './components/NotesIndexPage';
 import { NotesSection } from './components/NotesSection';
 import { type Context, Hono } from 'hono';
 import type { PropsWithChildren } from 'hono/jsx';
@@ -17,7 +18,7 @@ import {
   type Locale,
   PROFILE_SAME_AS,
 } from './data/portfolio';
-import { getNextWork, getNoteBySlug, getPortfolioContent, getWorkBySlug, getTopicPage, topicPath } from './lib/content';
+import { getNextWork, getNoteBySlug, getNotesIndex, getPortfolioContent, getWorkBySlug, getTopicPage, topicPath } from './lib/content';
 import { buildPathBreadcrumbs } from './lib/breadcrumbs';
 import { registerCrawlRoutes } from './lib/crawl';
 import { highlightCodeBlock, highlightRichHtmlCodeBlocks } from './lib/highlight';
@@ -242,6 +243,37 @@ async function renderNoteDetail(
   );
 }
 
+async function renderNotesIndex(c: Context<{ Bindings: Env }>, locale: Locale): Promise<Response> {
+  const bundle = getLocaleBundle(locale);
+  const index = await getNotesIndex(c.env.DB, locale);
+  if (!index.notes.length) {
+    return c.notFound();
+  }
+  const currentPath = bundle.notesBasePath;
+  const alternates = buildAlternates(index.hasEn, index.hasJa, '/notes', '/ja/notes');
+  const breadcrumbs = buildPathBreadcrumbs(currentPath, bundle.notesBreadcrumbLabel);
+
+  return c.render(
+    <NotesIndexPage
+      notes={index.notes}
+      topics={index.topics}
+      locale={locale}
+      breadcrumbs={breadcrumbs}
+      alternateHref={locale === 'ja' ? alternates?.en : alternates?.ja}
+    />,
+    {
+      lang: locale,
+      pageType: 'notes',
+      canonicalPath: currentPath,
+      alternates,
+      breadcrumbs,
+      title: bundle.notes.indexTitle,
+      description: bundle.notes.indexDescription,
+      headline: locale === 'ja' ? bundle.notesBreadcrumbLabel : bundle.notes.heading,
+    }
+  );
+}
+
 async function renderTopic(c: Context<{ Bindings: Env }>, locale: Locale) {
   const slug = c.req.param('slug')!;
   const topic = await getTopicPage(c.env.DB, slug, locale);
@@ -253,7 +285,7 @@ async function renderTopic(c: Context<{ Bindings: Env }>, locale: Locale) {
   return c.render(
     <DetailPageShell
       locale={locale}
-      backHref={bundle.homeNotesHref}
+      backHref={bundle.notesBasePath}
       backLabel={bundle.notes.backToNotesLabel}
       breadcrumbs={breadcrumbs}
       alternateHref={locale === 'ja' ? alternates?.en : alternates?.ja}
@@ -295,6 +327,8 @@ for (const locale of ['en', 'ja'] as const) {
   });
 }
 
+app.get('/notes', (c) => renderNotesIndex(c, 'en'));
+app.get('/ja/notes', (c) => renderNotesIndex(c, 'ja'));
 app.get('/notes/topics/:slug', (c) => renderTopic(c, 'en'));
 app.get('/ja/notes/topics/:slug', (c) => renderTopic(c, 'ja'));
 

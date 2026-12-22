@@ -273,6 +273,8 @@ test('all SSR pages render every real button and SSR template button through can
   const routes = [
     { path: '/', expectCopyTemplate: false, locale: 'en' },
     { path: '/ja', expectCopyTemplate: false, locale: 'ja' },
+    { path: '/notes', expectCopyTemplate: false, locale: 'en' },
+    { path: '/ja/notes', expectCopyTemplate: false, locale: 'ja' },
     { path: '/works/vue-swipe-modal', expectCopyTemplate: true, locale: 'en' },
     { path: '/ja/works/vue-swipe-modal', expectCopyTemplate: true, locale: 'ja' },
     { path: '/notes/keeping-a-vue-modal-in-sync-with-escape', expectCopyTemplate: true, locale: 'en' },

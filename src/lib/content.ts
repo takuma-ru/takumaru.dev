@@ -424,6 +424,48 @@ export async function getNoteBySlug(
   return mapNoteRow(row, locale);
 }
 
+export interface NotesIndexContent {
+  readonly notes: readonly NoteItem[];
+  readonly topics: readonly TopicLink[];
+  readonly hasEn: boolean;
+  readonly hasJa: boolean;
+}
+
+export async function getNotesIndex(
+  db: D1Database,
+  locale: Locale = 'en'
+): Promise<NotesIndexContent> {
+  const result = await db
+    .prepare(
+      `SELECT ${NOTE_SELECT_COLUMNS} FROM notes WHERE published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC`
+    )
+    .all<NoteRow>();
+
+  const rows = (result.results ?? []) as NoteRow[];
+  const hasEn = rows.some(hasPublishedEnglishNote);
+  const hasJa = rows.some(hasPublishedJapaneseNote);
+  const notes = rows
+    .filter((row) => (locale === 'ja' ? hasPublishedJapaneseNote(row) : hasPublishedEnglishNote(row)))
+    .map((row) => mapNoteRow(row, locale));
+
+  const topicsMap = new Map<string, TopicLink>();
+  for (const note of notes) {
+    for (const topic of note.topics) {
+      if (!topicsMap.has(topic.slug)) {
+        topicsMap.set(topic.slug, topic);
+      }
+    }
+  }
+  const topics = [...topicsMap.values()].sort((a, b) => a.slug.localeCompare(b.slug));
+
+  return {
+    notes,
+    topics,
+    hasEn,
+    hasJa,
+  };
+}
+
 export async function getTopicPage(db: D1Database, slug: string, locale: Locale) {
   const [topicResult, notesResult] = await db.batch([
     db.prepare('SELECT slug, label, label_ja, description, description_ja FROM topics WHERE slug = ? AND published = 1').bind(slug),
@@ -489,6 +531,8 @@ export async function getPublicRouteEntries(db: D1Database): Promise<PublicRoute
     }
   }
 
+  let hasEnNotes = false;
+  let hasJaNotes = false;
   const topicPaths = new Set<string>();
   for (const row of noteRows) {
     const encodedSlug = encodeURIComponent(row.slug);
@@ -496,6 +540,7 @@ export async function getPublicRouteEntries(db: D1Database): Promise<PublicRoute
     const updatedDate = extractIsoDate(row.updated_at);
     const lastmod = maxIsoDate([noteDate, updatedDate]);
     if (hasPublishedEnglishNote(row)) {
+      hasEnNotes = true;
       for (const topic of localizeTopics(row, 'en')) topicPaths.add(topicPath(topic.slug, 'en'));
       noteEntries.push({
         path: `/notes/${encodedSlug}`,
@@ -503,6 +548,7 @@ export async function getPublicRouteEntries(db: D1Database): Promise<PublicRoute
       });
     }
     if (hasPublishedJapaneseNote(row)) {
+      hasJaNotes = true;
       for (const topic of localizeTopics(row, 'ja')) topicPaths.add(topicPath(topic.slug, 'ja'));
       noteEntries.push({
         path: `/ja/notes/${encodedSlug}`,
@@ -515,6 +561,8 @@ export async function getPublicRouteEntries(db: D1Database): Promise<PublicRoute
     { path: '/' },
     { path: '/ja' },
     ...workEntries,
+    ...(hasEnNotes ? [{ path: '/notes' }] : []),
+    ...(hasJaNotes ? [{ path: '/ja/notes' }] : []),
     ...noteEntries,
     ...Array.from(topicPaths, (path) => ({ path })),
   ];

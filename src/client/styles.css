@@ -164,6 +164,10 @@ html:lang(ja) .rich-html li {
   line-height: 26px;
 }
 
+html:lang(ja) .note-index .note-summary {
+  line-height: 26px;
+}
+
 body,
 header h1,
 h2,
@@ -990,13 +994,20 @@ footer {
   text-underline-offset: .2em;
 }
 
+.note-index h2,
 .note-index h3 {
   margin: 4px 0 8px;
   width: fit-content;
   max-width: 100%;
   overflow-wrap: break-word;
+  font-weight: 600;
+  letter-spacing: 0;
   font-size: 20px;
   line-height: 28px;
+}
+
+.notes-more {
+  margin-top: 24px;
 }
 
 .note-summary {
@@ -1004,7 +1015,8 @@ footer {
   color: var(--color-text-muted);
 }
 
-.editorial time {
+.editorial time,
+.note-index time {
   color: var(--color-text-muted);
   font-size: 16px;
 }
@@ -1312,7 +1324,7 @@ pre.shiki span[style*="--shiki-dark-font-weight"] {
 }
 
 @supports (background-clip: text) or (-webkit-background-clip: text) {
-  h2,
+  h2:not(.note-index h2),
   #about h3,
   #skills h3 {
     background-image: var(--art);
@@ -1339,7 +1351,7 @@ pre.shiki span[style*="--shiki-dark-font-weight"] {
   .wordmark .wordmark-glyph {
     background: CanvasText;
   }
-  h2,
+  h2:not(.note-index h2),
   #about h3,
   #skills h3,
   .footer-opening {

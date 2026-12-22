@@ -169,28 +169,41 @@ test('All JA footers reuse Elsewhere with lang=en while preserving JA editorial 
       expected: ['React コンポーネントからストーリーを生成する', '入力 · <code>TestA.tsx</code>'],
     },
     {
+      path: '/ja/notes',
+      status: 200,
+      expected: [
+        '<a href="/ja#notes">← ポートフォリオに戻る</a>',
+        '<h1 tabindex="-1" lang="en">Notes</h1>',
+        'aria-label="パンくずリスト"',
+        '<a class="work-link" href="/" lang="en">Home</a>',
+        '<a class="work-link" href="/ja">日本語</a>',
+        '<span aria-current="page">ノート</span>',
+      ],
+    },
+    {
       path: '/ja/notes/android-chrome-thumbnail-view-transitions',
       status: 200,
       expected: [
-        '← ノート一覧に戻る',
+        '<a href="/ja/notes">← ノート一覧に戻る</a>',
         '公開日',
         '<strong>目次</strong>',
         'aria-label="パンくずリスト"',
         '<a class="work-link" href="/" lang="en">Home</a>',
         '<a class="work-link" href="/ja">日本語</a>',
-        '<a class="work-link" href="/ja#notes">ノート</a>',
+        '<a class="work-link" href="/ja/notes">ノート</a>',
       ],
     },
     {
       path: '/ja/notes/topics/developer-tools',
       status: 200,
       expected: [
+        '<a href="/ja/notes">← ノート一覧に戻る</a>',
         '<h1>開発ツール</h1>',
         '<h2 id="notes-heading" lang="en">Notes</h2>',
         'aria-label="パンくずリスト"',
         '<a class="work-link" href="/" lang="en">Home</a>',
         '<a class="work-link" href="/ja">日本語</a>',
-        '<a class="work-link" href="/ja#notes">ノート</a>',
+        '<a class="work-link" href="/ja/notes">ノート</a>',
         '<span>トピック</span>',
         '<span aria-current="page">開発ツール</span>',
       ],
@@ -225,10 +238,10 @@ test('EN pages omit redundant lang=en on structural headings', async () => {
   const db = createDb();
   const env = { DB: wrapSqliteAsD1(db) };
 
-  for (const path of ['/', '/works/takumaru-dev', '/notes/topics/developer-tools', '/missing-page']) {
+  for (const path of ['/', '/notes', '/works/takumaru-dev', '/notes/topics/developer-tools', '/missing-page']) {
     const res = await workerApp.fetch(new Request(`https://takumaru.dev${path}`), env);
     const html = await res.text();
     assert.ok(html.includes('<html lang="en">'));
-    assert.doesNotMatch(html, /<(?:h2|h3|summary)\b[^>]*\blang="en"/, `${path} should not add redundant lang="en" to headings`);
+    assert.doesNotMatch(html, /<(?:h1|h2|h3|summary)\b[^>]*\blang="en"/, `${path} should not add redundant lang="en" to headings`);
   }
 });

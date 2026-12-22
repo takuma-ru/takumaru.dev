@@ -105,7 +105,7 @@ test('NotesSection cleanup removes unused CSS, locale copy, and reveal selector 
   assert.match(styles, /::view-transition-group\(\.note-date\)/);
   assert.match(styles, /::view-transition-old\(\.note-date\)/);
   assert.match(styles, /::view-transition-new\(\.note-date\)/);
-  assert.match(styles, /\.note-index h3\s*\{[^}]*width:\s*fit-content;/);
+  assert.match(styles, /\.note-index h2,\s*\.note-index h3\s*\{[^}]*width:\s*fit-content;/);
 
   const portfolio = readFileSync(resolve(rootDir, 'src/data/portfolio.ts'), 'utf8');
   assert.doesNotMatch(portfolio, /\bexpandLabel\b|\bopenNoteLabel\b/);
@@ -115,7 +115,7 @@ test('NotesSection cleanup removes unused CSS, locale copy, and reveal selector 
   assert.match(appJs, /\.note-index\s+\.note-summary/);
 });
 
-test('EN and JA NotesSection render date, linked title, and summary only while Archive details and Note detail routes remain intact', async () => {
+test('EN and JA homepages show latest 3 notes + count link while /notes and /ja/notes render full listing and detail routes remain intact', async () => {
   const db = createDb();
   const env = { DB: wrapSqliteAsD1(db) };
 
@@ -134,9 +134,9 @@ test('EN and JA NotesSection render date, linked title, and summary only while A
     'four-ways-to-animate-a-react-accordion',
   ];
 
-  for (const [homePath, expectedPrefix, expectedLang, expectedSummaryMark] of [
-    ['/', '/notes/', 'en', 'Work'],
-    ['/ja', '/ja/notes/', 'ja', '。'],
+  for (const [homePath, indexPath, expectedPrefix, expectedLang, expectedSummaryMark, expectedCountText] of [
+    ['/', '/notes', '/notes/', 'en', 'Work', 'View all 12 notes'],
+    ['/ja', '/ja/notes', '/ja/notes/', 'ja', '。', 'すべてのノートを見る（12件）'],
   ]) {
     const homeRes = await workerApp.fetch(new Request(`https://takumaru.dev${homePath}`), env);
     assert.equal(homeRes.status, 200);
@@ -148,18 +148,45 @@ test('EN and JA NotesSection render date, linked title, and summary only while A
     assert.ok(notesSection.length > 0, `${homePath} should render #notes section`);
     assert.doesNotMatch(notesSection, /<details|<\/summary>|\bnote-body\b|\bnote-permalink-row\b/);
 
-    const items = [...notesSection.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
-    assert.equal(items.length, expectedSlugs.length, `${homePath} should list all published notes`);
+    const homeItems = [...notesSection.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+    assert.equal(homeItems.length, 3, `${homePath} should render only the latest 3 notes`);
+    const homeSlugs = homeItems.map((itemHtml) => itemHtml.match(/<h3 data-note-title="([^"]+)">/)?.[1] ?? '');
+    assert.deepEqual(homeSlugs, expectedSlugs.slice(0, 3));
+
+    assert.ok(
+      notesSection.includes(`<p class="notes-more"><a class="work-link" href="${indexPath}">${expectedCountText}</a></p>`),
+      `${homePath} should render localized count link to ${indexPath}`
+    );
+
+    // Full notes index (/notes and /ja/notes)
+    const indexRes = await workerApp.fetch(new Request(`https://takumaru.dev${indexPath}`), env);
+    assert.equal(indexRes.status, 200);
+    const indexHtml = await indexRes.text();
+
+    assert.ok(indexHtml.includes(`<html lang="${expectedLang}"`));
+    assert.match(indexHtml, /<main class="page-content work-detail">/);
+    assert.ok(indexHtml.includes(`<nav class="work-detail-nav"><a href="${homePath}#notes">`));
+    assert.match(
+      indexHtml,
+      new RegExp(`<div class="work-detail-header"><h1 tabindex="-1"${expectedLang === 'ja' ? ' lang="en"' : ''}>Notes</h1>`)
+    );
+    assert.doesNotMatch(indexHtml, /<h1\b[^>]*data-note-title=/, `${indexPath} h1 must not carry data-note-title`);
+    assert.doesNotMatch(indexHtml, /<h2[^>]*>Notes<\/h2>/, `${indexPath} must not have nested duplicate Notes heading`);
+    assert.match(indexHtml, /<div class="work-detail-header">[\s\S]*?<div class="note-topics" role="group"/, `${indexPath} should show topic filter links`);
+
+    const indexBody = indexHtml.match(/<div id="notes" class="work-detail-body">([\s\S]*?)<\/div><\/div><\/article>/)?.[1] ?? '';
+    const items = [...indexBody.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+    assert.equal(items.length, expectedSlugs.length, `${indexPath} should list all published notes`);
 
     const renderedSlugs = [];
     for (const itemHtml of items) {
       assert.match(
         itemHtml,
-        /^<time datetime="[^"]+" data-note-date="([^"]+)">[^<]+<\/time><h3 data-note-title="([^"]+)"><a class="work-link" href="([^"]+)">([^<]+)<\/a><\/h3><p class="note-summary">([^<]+)<\/p><div class="note-topics".+<\/div>$/,
-        `${homePath} note item should contain its date, linked title, summary, and topics`
+        /^<time datetime="[^"]+" data-note-date="([^"]+)">[^<]+<\/time><h2 data-note-title="([^"]+)"><a class="work-link" href="([^"]+)">([^<]+)<\/a><\/h2><p class="note-summary">([^<]+)<\/p><div class="note-topics".+<\/div>$/,
+        `${indexPath} note item should contain its date, linked title, summary, and topics`
       );
       const dataDateSlug = itemHtml.match(/<time[^>]+data-note-date="([^"]+)">/)?.[1] ?? '';
-      const dataSlug = itemHtml.match(/<h3 data-note-title="([^"]+)">/)?.[1] ?? '';
+      const dataSlug = itemHtml.match(/<h2 data-note-title="([^"]+)">/)?.[1] ?? '';
       const href = itemHtml.match(/href="([^"]+)"/)?.[1] ?? '';
       assert.ok(href.startsWith(expectedPrefix), `${href} should start with ${expectedPrefix}`);
       const slug = href.slice(expectedPrefix.length);
@@ -176,6 +203,7 @@ test('EN and JA NotesSection render date, linked title, and summary only while A
       const detailRes = await workerApp.fetch(new Request(`https://takumaru.dev${href}`), env);
       assert.equal(detailRes.status, 200);
       const detailHtml = await detailRes.text();
+      assert.ok(detailHtml.includes(`<nav class="work-detail-nav"><a href="${indexPath}">`), `${href} Back link should point to ${indexPath}`);
       const tags = [...itemHtml.matchAll(/<a rel="tag" href="([^"]+)">([^<]+)<\/a>/g)];
       assert.ok(tags.length > 0);
       for (const [anchor, topicHref, text] of tags) {
@@ -183,6 +211,7 @@ test('EN and JA NotesSection render date, linked title, and summary only while A
         const labels = db.prepare('SELECT label, label_ja FROM topics WHERE slug = ?').get(topicSlug);
         assert.equal(text, '#' + (expectedLang === 'ja' ? labels.label_ja : labels.label));
         assert.ok(detailHtml.includes(anchor));
+        assert.ok(indexHtml.includes(anchor), `${indexPath} should include topic filter link ${anchor}`);
         assert.ok(topicHref.startsWith(expectedPrefix + 'topics/'));
         const page = await workerApp.fetch(new Request('https://takumaru.dev' + topicHref), env);
         assert.equal(page.status, 200);
@@ -195,6 +224,13 @@ test('EN and JA NotesSection render date, linked title, and summary only while A
     }
 
     assert.deepEqual(renderedSlugs, expectedSlugs);
+
+    // Search index keeps all 12 notes and all topics
+    const searchRes = await workerApp.fetch(new Request(`https://takumaru.dev${expectedLang === 'ja' ? '/ja' : ''}/search-index.json`), env);
+    assert.equal(searchRes.status, 200);
+    const searchItems = await searchRes.json();
+    const searchNoteHrefs = searchItems.filter((item) => item.kind === 'note').map((item) => item.href);
+    assert.equal(searchNoteHrefs.length, expectedSlugs.length);
   }
 });
 
@@ -215,7 +251,7 @@ test('topic visibility follows editorial status and published translations', asy
       const html = await res.text();
       assert.match(
         html,
-        /<main class="page-content work-detail"><nav class="work-detail-nav"><a href="(?:\/ja|\/)#notes">[\s\S]*?<\/nav><article><div class="work-detail-header"><h1>[^<]+<\/h1><p class="work-detail-meta topic-description">[^<]+<\/p><\/div><div class="detail-primary"><section class="editorial" id="notes" aria-labelledby="notes-heading">[\s\S]*?<\/section><\/div><\/article><\/main><footer class="site-footer">/,
+        /<main class="page-content work-detail"><nav class="work-detail-nav"><a href="(?:\/ja)?\/notes">[\s\S]*?<\/nav><article><div class="work-detail-header"><h1>[^<]+<\/h1><p class="work-detail-meta topic-description">[^<]+<\/p><\/div><div class="detail-primary"><section class="editorial" id="notes" aria-labelledby="notes-heading">[\s\S]*?<\/section><\/div><\/article><\/main><footer class="site-footer">/,
         `${topicPath} should use DetailPageShell frame and matching sibling footer`
       );
       assert.doesNotMatch(html, /<h1\b[^>]*data-note-title=/, `${topicPath} h1 must not carry data-note-title`);
@@ -239,6 +275,16 @@ test('topic visibility follows editorial status and published translations', asy
   sitemap = await (await load('/sitemap.xml')).text();
   assert.ok(!sitemap.includes(path));
   assert.ok(!(await (await load('/')).text()).includes(path));
+
+  db.exec('UPDATE notes SET published_ja = 0');
+  assert.equal((await load('/ja/notes')).status, 404);
+  const enNotesIndex = await load('/notes');
+  assert.equal(enNotesIndex.status, 200);
+  const enNotesHtml = await enNotesIndex.text();
+  assert.doesNotMatch(enNotesHtml, /hreflang="ja"/);
+  sitemap = await (await load('/sitemap.xml')).text();
+  assert.ok(sitemap.includes('<loc>https://takumaru.dev/notes</loc>'));
+  assert.ok(!sitemap.includes('<loc>https://takumaru.dev/ja/notes</loc>'));
 });
 
 test('the outline uses actual body headings and gives duplicate labels distinct stable fragments', async () => {
