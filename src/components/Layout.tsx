@@ -109,10 +109,20 @@ const HEAD_BOOT_SCRIPT = `(() => {
   };
 
   const STORAGE_KEY = 'work-return-state';
+  const HANDOFF_KEY = 'vt-navigation-handoff';
+  const HANDOFF_MAX_AGE_MS = 30000;
   const GATE_TIMEOUT_MS = 700;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const activation = window.navigation?.activation;
-  const navType = activation?.navigationType;
+  const nativeActivation = window.navigation?.activation;
+
+  function getPerfNavType() {
+    const perfType = typeof performance?.getEntriesByType === 'function'
+      ? performance.getEntriesByType('navigation')[0]?.type
+      : undefined;
+    if (perfType === 'reload') return 'reload';
+    if (perfType === 'back_forward') return 'traverse';
+    return 'push';
+  }
 
   function parseWorkSlug(urlString) {
     if (!urlString) return null;
@@ -123,6 +133,34 @@ const HEAD_BOOT_SCRIPT = `(() => {
       return match ? decodeURIComponent(match[1]) : null;
     } catch {
       return null;
+    }
+  }
+
+  function getUrlLocale(urlString) {
+    if (!urlString) return null;
+    try {
+      const url = new URL(urlString, location.href);
+      if (url.origin !== location.origin) return null;
+      return url.pathname === '/ja' || url.pathname.startsWith('/ja/') ? 'ja' : 'en';
+    } catch {
+      return null;
+    }
+  }
+
+  function isSameLocale(urlA, urlB) {
+    const localeA = getUrlLocale(urlA);
+    const localeB = getUrlLocale(urlB);
+    return Boolean(localeA && localeB && localeA === localeB);
+  }
+
+  function sameDocumentUrl(urlA, urlB) {
+    if (!urlA || !urlB) return false;
+    try {
+      const a = new URL(urlA, location.href);
+      const b = new URL(urlB, location.href);
+      return a.origin === b.origin && a.pathname === b.pathname && a.search === b.search;
+    } catch {
+      return false;
     }
   }
 
@@ -140,6 +178,54 @@ const HEAD_BOOT_SCRIPT = `(() => {
     try {
       sessionStorage.removeItem(STORAGE_KEY);
     } catch {}
+  }
+
+  function clearHandoff() {
+    try {
+      sessionStorage.removeItem(HANDOFF_KEY);
+    } catch {}
+  }
+
+  function readValidatedHandoff(perfNavType) {
+    if (perfNavType === 'reload') {
+      clearHandoff();
+      return null;
+    }
+    let handoff = null;
+    try {
+      const raw = sessionStorage.getItem(HANDOFF_KEY);
+      handoff = raw ? JSON.parse(raw) : null;
+    } catch {
+      handoff = null;
+    }
+    if (!handoff || typeof handoff !== 'object') {
+      clearHandoff();
+      return null;
+    }
+    const validType =
+      handoff.navigationType === 'push' ||
+      handoff.navigationType === 'replace' ||
+      handoff.navigationType === 'traverse';
+    const age = typeof handoff.ts === 'number' && Number.isFinite(handoff.ts) ? Date.now() - handoff.ts : Infinity;
+    const typeMatches =
+      perfNavType === 'traverse'
+        ? handoff.navigationType === 'traverse'
+        : handoff.navigationType !== 'traverse';
+    if (
+      !validType ||
+      typeof handoff.from !== 'string' ||
+      typeof handoff.to !== 'string' ||
+      age < -1000 ||
+      age > HANDOFF_MAX_AGE_MS ||
+      !typeMatches ||
+      !sameDocumentUrl(handoff.to, location.href) ||
+      sameDocumentUrl(handoff.from, handoff.to) ||
+      !isSameLocale(location.href, handoff.from)
+    ) {
+      clearHandoff();
+      return null;
+    }
+    return handoff;
   }
 
   function installRenderGate() {
@@ -161,11 +247,17 @@ const HEAD_BOOT_SCRIPT = `(() => {
     window.__vtGateRelease = release;
   }
 
+  const perfNavType = nativeActivation ? null : getPerfNavType();
+  const handoff = nativeActivation ? null : readValidatedHandoff(perfNavType);
+  const navType = nativeActivation?.navigationType ?? handoff?.navigationType ?? perfNavType;
+
   const currentSlug = parseWorkSlug(location.href);
   if (currentSlug) {
     const preloadSrc = document.currentScript?.dataset.preloadImage;
-    const fromUrl = activation?.from?.url || document.referrer;
-    if (!reducedMotion && preloadSrc && navType !== 'reload' && isHomeUrl(fromUrl)) {
+    const fromUrl = nativeActivation
+      ? (nativeActivation.from?.url || document.referrer)
+      : (handoff ? handoff.from : (perfNavType === 'push' ? document.referrer : ''));
+    if (!reducedMotion && preloadSrc && navType !== 'reload' && isHomeUrl(fromUrl) && isSameLocale(location.href, fromUrl)) {
       installRenderGate();
     }
     return;
@@ -183,14 +275,23 @@ const HEAD_BOOT_SCRIPT = `(() => {
     saved = null;
   }
 
-  const fromUrl = activation?.from?.url || (location.hash === '#work' ? document.referrer : '');
+  const fromUrl = nativeActivation
+    ? (nativeActivation.from?.url || (location.hash === '#work' ? document.referrer : ''))
+    : (handoff ? handoff.from : (perfNavType === 'push' && location.hash === '#work' ? document.referrer : ''));
   const fromSlug = parseWorkSlug(fromUrl);
   const isValidWorkReturn =
     Boolean(fromSlug) &&
     navType !== 'reload' &&
+    isSameLocale(location.href, fromUrl) &&
     (navType === 'traverse' || location.hash === '#work');
 
-  if (!isValidWorkReturn || !saved || saved.slug !== fromSlug) {
+  const currentLocale = getUrlLocale(location.href);
+  if (
+    !isValidWorkReturn ||
+    !saved ||
+    saved.slug !== fromSlug ||
+    (saved.locale && saved.locale !== currentLocale)
+  ) {
     clearReturnState();
     return;
   }

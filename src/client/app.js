@@ -465,6 +465,43 @@ function initWorkCarousel() {
 
 const RETURN_STATE_KEY = 'work-return-state';
 const NOTE_RETURN_STATE_KEY = 'note-return-state';
+const VT_HANDOFF_KEY = 'vt-navigation-handoff';
+const VT_HANDOFF_MAX_AGE_MS = 30000;
+
+function getPerfNavType() {
+  const perfType =
+    typeof performance?.getEntriesByType === 'function'
+      ? performance.getEntriesByType('navigation')[0]?.type
+      : undefined;
+  if (perfType === 'reload') return 'reload';
+  if (perfType === 'back_forward') return 'traverse';
+  return 'push';
+}
+
+function sameDocumentUrl(urlA, urlB) {
+  if (!urlA || !urlB) {
+    return false;
+  }
+  try {
+    const a = new URL(urlA, location.href);
+    const b = new URL(urlB, location.href);
+    return a.origin === b.origin && a.pathname === b.pathname && a.search === b.search;
+  } catch {
+    return false;
+  }
+}
+
+function normalizeSameOriginUrl(urlString) {
+  if (!urlString) {
+    return null;
+  }
+  try {
+    const url = new URL(urlString, location.href);
+    return url.origin === location.origin ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 
 function parseSlug(urlString, pattern) {
   if (!urlString) {
@@ -797,9 +834,53 @@ function clearReturnState() {
   clearStorageState(RETURN_STATE_KEY);
 }
 
+function consumeValidatedHandoff({ allowBfcache = false } = {}) {
+  const handoff = readStorageState(VT_HANDOFF_KEY);
+  clearStorageState(VT_HANDOFF_KEY);
+  if (!handoff || typeof handoff !== 'object') {
+    return null;
+  }
+  const validType =
+    handoff.navigationType === 'push' ||
+    handoff.navigationType === 'replace' ||
+    handoff.navigationType === 'traverse';
+  const age = typeof handoff.ts === 'number' && Number.isFinite(handoff.ts) ? Date.now() - handoff.ts : Infinity;
+  if (
+    !validType ||
+    typeof handoff.from !== 'string' ||
+    typeof handoff.to !== 'string' ||
+    age < -1000 ||
+    age > VT_HANDOFF_MAX_AGE_MS ||
+    !sameDocumentUrl(handoff.to, location.href) ||
+    sameDocumentUrl(handoff.from, handoff.to) ||
+    !isSameLocale(location.href, handoff.from)
+  ) {
+    return null;
+  }
+  if (!allowBfcache) {
+    const perfNavType = getPerfNavType();
+    if (perfNavType === 'reload') {
+      return null;
+    }
+    const typeMatches =
+      perfNavType === 'traverse'
+        ? handoff.navigationType === 'traverse'
+        : handoff.navigationType !== 'traverse';
+    if (!typeMatches) {
+      return null;
+    }
+  }
+  return {
+    from: { url: handoff.from },
+    entry: { url: handoff.to },
+    navigationType: handoff.navigationType,
+  };
+}
+
 function restoreHomeWorkTarget(fromSlug, navType) {
   const saved = readReturnState();
-  const matchedSaved = saved?.slug === fromSlug ? saved : null;
+  const currentLocale = getUrlLocale(location.href);
+  const matchedSaved = saved?.slug === fromSlug && (!saved?.locale || saved.locale === currentLocale) ? saved : null;
   clearReturnState();
 
   const escaped = CSS.escape(fromSlug);
@@ -895,7 +976,8 @@ function isValidNoteReturn(fromSlug, navType) {
 
 function restoreHomeNoteTarget(fromSlug, navType) {
   const saved = readStorageState(NOTE_RETURN_STATE_KEY);
-  const matchedSaved = saved?.slug === fromSlug ? saved : null;
+  const currentLocale = getUrlLocale(location.href);
+  const matchedSaved = saved?.slug === fromSlug && (!saved?.locale || saved.locale === currentLocale) ? saved : null;
   clearStorageState(NOTE_RETURN_STATE_KEY);
 
   const escaped = CSS.escape(fromSlug);
@@ -954,18 +1036,28 @@ function prepareHomeNoteReturn(fromSlug, navType) {
 
 function initWorkTransitions() {
   if (!CSS.supports('view-transition-name: test')) {
+    clearStorageState(VT_HANDOFF_KEY);
     releaseVtGate();
     return;
   }
 
-  const initialActivation = window.navigation?.activation;
-  const initialNavType = initialActivation?.navigationType ?? 'push';
+  const nativeInitialActivation = window.navigation?.activation;
+  let pendingHandoff = nativeInitialActivation ? null : consumeValidatedHandoff();
+  if (nativeInitialActivation) {
+    clearStorageState(VT_HANDOFF_KEY);
+  }
+  let restoredFromBfcache = false;
+
+  const initialPerfNavType = nativeInitialActivation ? null : getPerfNavType();
+  const initialActivation = nativeInitialActivation ?? pendingHandoff;
+  const initialNavType = initialActivation?.navigationType ?? initialPerfNavType ?? 'push';
   if (isHomeUrl(location.href)) {
+    const canUseReferrerFallback = initialNavType !== 'reload' && initialNavType !== 'traverse';
     const initialWorkFromUrl =
-      initialActivation?.from?.url || (location.hash === '#work' ? document.referrer : '');
+      initialActivation?.from?.url || (canUseReferrerFallback && location.hash === '#work' ? document.referrer : '');
     const initialWorkFromSlug = parseWorkSlug(initialWorkFromUrl);
     const initialNoteFromUrl =
-      initialActivation?.from?.url || (location.hash === '#notes' ? document.referrer : '');
+      initialActivation?.from?.url || (canUseReferrerFallback && location.hash === '#notes' ? document.referrer : '');
     const initialNoteFromSlug = parseNoteSlug(initialNoteFromUrl);
 
     if (isValidWorkReturn(initialWorkFromSlug, initialNavType) && isSameLocale(location.href, initialWorkFromUrl)) {
@@ -986,7 +1078,9 @@ function initWorkTransitions() {
     }
   } else {
     const initialSlug = parseWorkSlug(location.href);
-    const initialFromUrl = initialActivation?.from?.url || document.referrer;
+    const initialFromUrl =
+      initialActivation?.from?.url ||
+      (initialNavType !== 'reload' && initialNavType !== 'traverse' ? document.referrer : '');
     if (initialSlug && initialNavType !== 'reload' && isHomeUrl(initialFromUrl) && isSameLocale(location.href, initialFromUrl)) {
       releaseVtGateAfterThumb(document.querySelector('[data-work-thumb]'));
     } else {
@@ -1032,6 +1126,8 @@ function initWorkTransitions() {
       return;
     }
     clearTransitionNames();
+    pendingHandoff = null;
+    restoredFromBfcache = true;
     preparedHomeReturn = false;
     preparedNoteReturn = null;
     clickedWorkCard = null;
@@ -1043,32 +1139,63 @@ function initWorkTransitions() {
 
   window.addEventListener('pageswap', (event) => {
     clearTransitionNames();
+    pendingHandoff = null;
+    restoredFromBfcache = false;
     preparedHomeReturn = false;
     preparedNoteReturn = null;
     if (!event.viewTransition || reduced.matches) {
+      clearStorageState(VT_HANDOFF_KEY);
       clickedWorkCard = null;
       clickedNoteItem = null;
       return;
     }
-    const entryUrl = event.activation?.entry?.url;
+    const entryUrl = normalizeSameOriginUrl(event.activation?.entry?.url);
+    const fromUrl = normalizeSameOriginUrl(event.activation?.from?.url || location.href);
     const navType = event.activation?.navigationType;
-    if (navType === 'reload') {
+    if (
+      !entryUrl ||
+      !fromUrl ||
+      navType === 'reload' ||
+      (navType !== 'push' && navType !== 'replace' && navType !== 'traverse')
+    ) {
+      clearStorageState(VT_HANDOFF_KEY);
       clickedWorkCard = null;
       clickedNoteItem = null;
       return;
     }
 
+    if (!window.navigation?.activation && isSameLocale(fromUrl, entryUrl) && !sameDocumentUrl(fromUrl, entryUrl)) {
+      writeStorageState(VT_HANDOFF_KEY, {
+        from: fromUrl,
+        to: entryUrl,
+        navigationType: navType,
+        ts: Date.now(),
+      });
+    } else {
+      clearStorageState(VT_HANDOFF_KEY);
+    }
+
     const targetWorkSlug = parseWorkSlug(entryUrl);
     const sourceSlug = parseWorkSlug(location.href);
     if (sourceSlug && targetWorkSlug && isSameLocale(location.href, entryUrl)) {
-      const reverse = navType === 'traverse' && event.activation.entry.index < event.activation.from.index;
+      const entryIndex = event.activation?.entry?.index;
+      const fromIndex = event.activation?.from?.index;
+      const hasValidIndices =
+        Number.isFinite(entryIndex) && Number.isFinite(fromIndex) && entryIndex >= 0 && fromIndex >= 0;
+      const reverse =
+        navType === 'traverse' &&
+        (hasValidIndices
+          ? entryIndex < fromIndex
+          : !document.querySelector(`.next-work [data-work-title="${CSS.escape(targetWorkSlug)}"]`));
       const slug = reverse ? sourceSlug : targetWorkSlug;
       const container = document.querySelector(reverse ? '.work-detail article' : '.next-work');
       const names = assignWorkTransitionNames(slug, getCardTargets(container, slug));
       writeStorageState('next-work-transition', { from: sourceSlug, to: targetWorkSlug, slug, ...names });
+      clickedWorkCard = null;
+      clickedNoteItem = null;
       return;
     }
-    if (targetWorkSlug && isSameLocale(location.href, entryUrl)) {
+    if (targetWorkSlug && isHomeUrl(location.href) && isSameLocale(location.href, entryUrl)) {
       const candidates = clickedWorkCard
         ? getCardTargets(clickedWorkCard, targetWorkSlug)
         : findHomeTargetsForSlug(targetWorkSlug);
@@ -1079,6 +1206,7 @@ function initWorkTransitions() {
       const { thumbNamed, titleNamed, metaNamed } = assignWorkTransitionNames(targetWorkSlug, chosenTargets);
       writeReturnState({
         slug: targetWorkSlug,
+        locale: getUrlLocale(location.href),
         thumbSrc: chosenTargets.thumb?.querySelector('img')?.getAttribute('src') ?? null,
         archiveOpen: Boolean(document.querySelector('.archive')?.open),
         carouselScrollLeft: document.querySelector('#selected-work-track')?.scrollLeft ?? 0,
@@ -1105,6 +1233,7 @@ function initWorkTransitions() {
       const { titleNamed, dateNamed } = assignNoteTransitionNames(targetNoteSlug, chosenTargets);
       writeStorageState(NOTE_RETURN_STATE_KEY, {
         slug: targetNoteSlug,
+        locale: getUrlLocale(location.href),
         scrollY,
         titleNamed,
         dateNamed,
@@ -1124,10 +1253,12 @@ function initWorkTransitions() {
         return;
       }
       const detailTargets = getCardTargets(document, currentWorkSlug);
+      const currentLocale = getUrlLocale(location.href);
       const existing = readReturnState();
-      if (existing?.slug !== currentWorkSlug) {
+      if (existing?.slug !== currentWorkSlug || (existing?.locale && existing.locale !== currentLocale)) {
         writeReturnState({
           slug: currentWorkSlug,
+          locale: currentLocale,
           thumbSrc: detailTargets.thumb?.querySelector('img')?.getAttribute('src') ?? null,
           archiveOpen: false,
           carouselScrollLeft: 0,
@@ -1147,11 +1278,13 @@ function initWorkTransitions() {
         return;
       }
       const detailTargets = getNoteTargets(document, currentNoteSlug);
+      const currentLocale = getUrlLocale(location.href);
       const { titleNamed, dateNamed } = assignNoteTransitionNames(currentNoteSlug, detailTargets);
       const existing = readStorageState(NOTE_RETURN_STATE_KEY);
       writeStorageState(NOTE_RETURN_STATE_KEY, {
         slug: currentNoteSlug,
-        scrollY: existing?.slug === currentNoteSlug ? existing.scrollY : 0,
+        locale: currentLocale,
+        scrollY: existing?.slug === currentNoteSlug && (!existing?.locale || existing.locale === currentLocale) ? existing.scrollY : 0,
         reverseSlug: currentNoteSlug,
         reverseTitleNamed: titleNamed,
         reverseDateNamed: dateNamed,
@@ -1161,7 +1294,18 @@ function initWorkTransitions() {
 
   window.addEventListener('pagereveal', (event) => {
     clearTransitionNames();
-    const activation = window.navigation?.activation;
+    const nativeActivation = window.navigation?.activation;
+    let activation = nativeActivation;
+    if (activation) {
+      clearStorageState(VT_HANDOFF_KEY);
+    } else if (pendingHandoff) {
+      activation = pendingHandoff;
+    } else if (restoredFromBfcache) {
+      activation = consumeValidatedHandoff({ allowBfcache: true });
+    }
+    pendingHandoff = null;
+    restoredFromBfcache = false;
+
     if (!event.viewTransition || reduced.matches || !activation || activation.navigationType === 'reload') {
       if (isHomeUrl(location.href)) {
         clearReturnState();
@@ -1252,7 +1396,7 @@ function initWorkTransitions() {
       }
     }
 
-    event.viewTransition.finished.finally(clearTransitionNames);
+    event.viewTransition.finished.then(clearTransitionNames, clearTransitionNames);
   });
 }
 
