@@ -60,7 +60,7 @@
   --color-text-muted: light-dark(#41544b, #afbeb7);
   --color-card: light-dark(#e2e9e5, #202624);
   --color-card-icon: light-dark(#52665c, #91a39a);
-  --color-accent: light-dark(#1d6352, #c3d4cb);
+  --color-accent: light-dark(#1762ab, #8abede);
   --color-refresh-label: light-dark(#fff, var(--color-background));
   --background-art-opacity: .1;
   --detail-scrim-idle: light-dark(color-mix(in srgb, #f3f6f4 52%, transparent), color-mix(in srgb, #080808 38%, transparent));
