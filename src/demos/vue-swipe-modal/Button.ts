@@ -4,6 +4,7 @@ import {
   normalizeButtonType,
   normalizePressedState,
   type ButtonClassInput,
+  type ButtonResponsive,
   type ButtonSize,
   type ButtonType,
   type ButtonVariant,
@@ -20,6 +21,10 @@ export const VueButton = defineComponent({
     size: {
       type: String as PropType<ButtonSize>,
       default: 'default',
+    },
+    responsive: {
+      type: String as PropType<ButtonResponsive>,
+      default: undefined,
     },
     type: {
       type: String as PropType<ButtonType>,
@@ -43,6 +48,7 @@ export const VueButton = defineComponent({
       const classes = getButtonClasses({
         variant: props.variant,
         size: props.size,
+        responsive: props.responsive,
         extraClass: [props.class, attrClass as ButtonClassInput],
       });
       const resolvedAriaPressed = normalizePressedState(

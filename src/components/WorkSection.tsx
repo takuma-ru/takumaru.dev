@@ -85,7 +85,7 @@ export function WorkSection({ selectedWorks, archiveWorks, locale = 'en' }: Work
       <div class="work-header">
         <h2 id="work-title" tabindex={-1} lang={headingLang}>{bundle.work.heading}</h2>
         <div class="work-actions">
-          <SearchEntry locale={locale} />
+          <SearchEntry locale={locale} collapseLabelOnNarrow />
           <div class="carousel-controls" role="group" aria-label={bundle.work.controlsAriaLabel}>
             <Button
               variant="icon"

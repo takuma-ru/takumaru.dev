@@ -47,6 +47,9 @@ function detectButtonViolationsInFile(relPath, rawSource) {
     if (/\.search-retry\b/.test(cleanCss)) {
       violations.push(`${relPath}: bespoke .search-retry CSS selector is forbidden`);
     }
+    if (/\.search-entry\s+kbd\b|\.work-actions\s+\.search-entry\s*\{|\.work-actions\s+\.search-entry\s+span\b|\.vsm-open-btn\b/.test(cleanCss)) {
+      violations.push(`${relPath}: button visual styling must use canonical Button rules`);
+    }
     return violations;
   }
 
@@ -71,7 +74,7 @@ function detectButtonViolationsInFile(relPath, rawSource) {
     violations.push(`${relPath}: Vue h('button', ...) is only allowed in ${CANONICAL_VUE_BUTTON_FILE}`);
   }
 
-  if (relPath !== CANONICAL_BUTTON_CORE_FILE) {
+  if (relPath !== CANONICAL_BUTTON_CORE_FILE && relPath !== CANONICAL_JSX_BUTTON_FILE) {
     const manualClassMatch = code.match(
       /(?:class|className)\s*[:=]\s*['"`][^'"`]*\b(?:button|button-icon|button-compact|search-retry(?!-template))\b[^'"`]*['"`]/,
     );
@@ -234,19 +237,28 @@ test('regression guard self-test: detector catches raw JSX, DOM creation, Vue h(
   assert.ok(
     detectButtonViolationsInFile('src/client/styles.css', '.site-search .search-retry { border: 1px solid red; }').length > 0,
   );
+  assert.ok(
+    detectButtonViolationsInFile('src/client/styles.css', '.work-actions .search-entry { width: 44px; padding: 0; }').length > 0,
+  );
+  assert.ok(
+    detectButtonViolationsInFile('src/demos/vue-swipe-modal/demo.css', '.vsm-open-btn { width: 100%; }').length > 0,
+  );
 });
 
 test('button-core builds canonical class lists, deduplicates reserved tokens, and normalizes types/pressed state', () => {
   assert.equal(buttonCore.getButtonClasses(), 'button');
   assert.equal(buttonCore.getButtonClasses({ variant: 'icon' }), 'button button-icon');
   assert.equal(buttonCore.getButtonClasses({ size: 'compact' }), 'button button-compact');
+  assert.equal(buttonCore.getButtonClasses({ responsive: 'icon-on-narrow' }), 'button button-icon-on-narrow');
+  assert.equal(buttonCore.getButtonClasses({ responsive: 'full-on-narrow' }), 'button button-full-on-narrow');
   assert.equal(
     buttonCore.getButtonClasses({
       variant: 'icon',
       size: 'compact',
+      responsive: 'icon-on-narrow',
       extraClass: ['button', 'button-icon', 'vsm-open-btn', { 'is-active': true, 'is-hidden': false }],
     }),
-    'button button-icon button-compact vsm-open-btn is-active',
+    'button button-icon button-compact button-icon-on-narrow vsm-open-btn is-active',
   );
   assert.equal(buttonCore.normalizeButtonType(), 'button');
   assert.equal(buttonCore.normalizeButtonType('submit'), 'submit');
@@ -297,6 +309,17 @@ test('all SSR pages render every real button and SSR template button through can
     assert.equal(retryButtons[0].attribs?.class, 'button');
     assert.equal(getTextContent(retryButtons[0]).trim(), locale === 'ja' ? '再試行' : 'Retry');
 
+    const searchEntries = collectElements(doc, (el) => el.name === 'button' && el.attribs?.class?.includes('search-entry'));
+    assert.ok(searchEntries.length > 0, `${path} should render a search button`);
+    const responsiveSearchEntries = searchEntries.filter((button) => button.attribs?.class?.includes('button-icon-on-narrow'));
+    assert.equal(responsiveSearchEntries.length, path === '/' || path === '/ja' ? 1 : 0);
+    for (const searchEntry of searchEntries) {
+      assert.equal(collectElements(searchEntry, (el) => el.name === 'kbd' && el.attribs?.class?.includes('button-shortcut')).length, 1);
+    }
+    if (responsiveSearchEntries[0]) {
+      assert.equal(collectElements(responsiveSearchEntries[0], (el) => el.name === 'span' && el.attribs?.class?.includes('button-label-collapsible')).length, 1);
+    }
+
     const copyTemplates = collectElements(
       doc,
       (el) => el.name === 'template' && el.attribs?.id === 'code-copy-template',
@@ -316,7 +339,7 @@ test('all SSR pages render every real button and SSR template button through can
   }
 });
 
-test('styles.css centralizes button states and compact/touch sizing without bespoke retry styles, and client scripts clone SSR templates', async () => {
+test('Button owns shared states, responsive sizing, shortcuts, and SSR templates without caller-specific visual selectors', async () => {
   await execFileAsync(process.execPath, [resolve(rootDir, 'scripts/build-assets.mjs')]);
 
   const [stylesCss, copyJs, searchJs, demoJs] = await Promise.all([
@@ -330,6 +353,10 @@ test('styles.css centralizes button states and compact/touch sizing without besp
   assert.match(stylesCss, /\.button-icon\s*\{[\s\S]*?inline-size:\s*44px;[\s\S]*?block-size:\s*44px;/);
   assert.match(stylesCss, /\.button-compact\s*\{[\s\S]*?min-inline-size:\s*32px;[\s\S]*?min-block-size:\s*32px;/);
   assert.match(stylesCss, /\.button-icon\.button-compact\s*\{[\s\S]*?inline-size:\s*32px;[\s\S]*?block-size:\s*32px;/);
+  assert.match(stylesCss, /@media\s*\(max-width:\s*32rem\)\s*\{[\s\S]*?\.button-icon-on-narrow\s*\{[\s\S]*?width:\s*44px;[\s\S]*?padding:\s*0;[\s\S]*?\.button-label-collapsible\s*\{[\s\S]*?display:\s*none;/);
+  assert.match(stylesCss, /@media\s*\(max-width:\s*480px\)\s*\{[\s\S]*?\.button-full-on-narrow\s*\{[\s\S]*?width:\s*100%;/);
+  assert.match(stylesCss, /\.button-shortcut\s*\{[\s\S]*?display:\s*none;[\s\S]*?color:\s*var\(--color-text-muted\);/);
+  assert.doesNotMatch(stylesCss, /\.search-entry\s+kbd\b|\.work-actions\s+\.search-entry\s*\{|\.work-actions\s+\.search-entry\s+span\b/);
   assert.match(stylesCss, /@media\s*\(any-pointer:\s*coarse\)\s*\{[\s\S]*?\.button-compact\s*\{[\s\S]*?44px/);
   assert.match(stylesCss, /\.button:hover:enabled/);
   assert.match(stylesCss, /\.button:active:enabled/);
@@ -342,6 +369,5 @@ test('styles.css centralizes button states and compact/touch sizing without besp
   assert.match(copyJs, /cloneNode\(true\)/);
   assert.match(searchJs, /search-retry-template/);
   assert.match(searchJs, /cloneNode\(true\)/);
-  assert.match(demoJs, /vsm-open-btn/);
-  assert.match(demoJs, /vsm-close-btn/);
+  assert.match(demoJs, /button-full-on-narrow/);
 });

@@ -176,9 +176,6 @@ dialog.swipe-modal.modal-style.vsm-sheet .swipe-modal-drag-handle {
   .vsm-demo-bar {
     align-items: stretch;
   }
-  .vsm-open-btn {
-    width: 100%;
-  }
   .vsm-state-readout {
     width: 100%;
     justify-content: center;

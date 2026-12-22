@@ -1,5 +1,6 @@
 export type ButtonVariant = 'text' | 'icon';
 export type ButtonSize = 'default' | 'compact';
+export type ButtonResponsive = 'icon-on-narrow' | 'full-on-narrow';
 export type ButtonType = 'button' | 'submit' | 'reset';
 
 export interface ButtonIconRect {
@@ -60,10 +61,20 @@ export type ButtonClassInput =
 export interface ButtonStyleOptions {
   readonly variant?: ButtonVariant;
   readonly size?: ButtonSize;
+  readonly responsive?: ButtonResponsive;
   readonly extraClass?: ButtonClassInput;
 }
 
-const RESERVED_BUTTON_CLASSES = new Set(['button', 'button-icon', 'button-compact']);
+const RESERVED_BUTTON_CLASSES = new Set([
+  'button',
+  'button-icon',
+  'button-compact',
+  'button-icon-on-narrow',
+  'button-full-on-narrow',
+  'button-label',
+  'button-label-collapsible',
+  'button-shortcut',
+]);
 
 function collectClassTokens(input: ButtonClassInput, out: string[]): void {
   if (!input) return;
@@ -93,6 +104,7 @@ function collectClassTokens(input: ButtonClassInput, out: string[]): void {
 export function getButtonClasses({
   variant = 'text',
   size = 'default',
+  responsive,
   extraClass,
 }: ButtonStyleOptions = {}): string {
   const classes = ['button'];
@@ -101,6 +113,11 @@ export function getButtonClasses({
   }
   if (size === 'compact') {
     classes.push('button-compact');
+  }
+  if (responsive === 'icon-on-narrow') {
+    classes.push('button-icon-on-narrow');
+  } else if (responsive === 'full-on-narrow') {
+    classes.push('button-full-on-narrow');
   }
   collectClassTokens(extraClass, classes);
   return classes.join(' ');

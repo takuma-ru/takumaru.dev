@@ -113,7 +113,7 @@ export function SwipeModalDemoSection({ locale, highlightedExampleHtml, outlineI
         data-locale={locale}
       >
         <div class="vsm-demo-bar">
-          <Button class="vsm-open-btn" disabled>
+          <Button responsive="full-on-narrow" disabled>
             {copy.openLabel}
           </Button>
           <div class="vsm-state-readout" data-vsm-state="closed">

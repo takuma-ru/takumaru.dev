@@ -231,7 +231,7 @@ const SwipeModalDemo = defineComponent({
             VueButton,
             {
               ref: triggerRef,
-              class: 'vsm-open-btn',
+              responsive: 'full-on-narrow',
               'aria-haspopup': 'dialog',
               'aria-expanded': isOpen.value ? 'true' : 'false',
               onClick: openSheet,
@@ -288,7 +288,6 @@ const SwipeModalDemo = defineComponent({
                   h(
                     VueButton,
                     {
-                      class: 'vsm-close-btn',
                       'aria-label': copy.closeAriaLabel,
                       onClick: closeSheet,
                     },

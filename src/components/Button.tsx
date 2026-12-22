@@ -7,22 +7,25 @@ import {
   normalizePressedState,
   type ButtonIconDefinition,
   type ButtonIconName,
+  type ButtonResponsive,
   type ButtonSize,
   type ButtonType,
   type ButtonVariant,
 } from './button-core';
 
-export type { ButtonIconName, ButtonSize, ButtonType, ButtonVariant };
+export type { ButtonIconName, ButtonResponsive, ButtonSize, ButtonType, ButtonVariant };
 
 export type ButtonProps = PropsWithChildren<JSX.IntrinsicElements['button']> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  responsive?: ButtonResponsive;
   pressed?: boolean;
 };
 
 export async function Button({
   variant = 'text',
   size = 'default',
+  responsive,
   type,
   pressed,
   class: extraClass,
@@ -33,6 +36,7 @@ export async function Button({
   const classes = getButtonClasses({
     variant,
     size,
+    responsive,
     extraClass: await extraClass,
   });
   const resolvedAriaPressed = normalizePressedState(
@@ -48,6 +52,25 @@ export async function Button({
     >
       {children}
     </button>
+  );
+}
+
+export function ButtonLabel({
+  collapseOnNarrow = false,
+  children,
+}: PropsWithChildren<{ collapseOnNarrow?: boolean }>) {
+  return (
+    <span class={collapseOnNarrow ? 'button-label button-label-collapsible' : 'button-label'}>
+      {children}
+    </span>
+  );
+}
+
+export function ButtonShortcut({ children }: PropsWithChildren) {
+  return (
+    <kbd class="button-shortcut" aria-hidden="true">
+      {children}
+    </kbd>
   );
 }
 
