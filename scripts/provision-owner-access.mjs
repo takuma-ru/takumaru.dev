@@ -652,6 +652,7 @@ export async function provisionOwnerAccess({
   for (const app of appsRes.items) {
     const status = evaluateAppConflict(app);
     if (status === 'ambiguous') {
+      console.log("shape",JSON.stringify([typeof app.domain,app.self_hosted_domains?.map(x=>[typeof x,parseDestinationUriParts(x).ok]),app.destinations?.map(x=>[x.type,Object.keys(x),parseDestinationUriParts(x.uri||x.hostname).ok]),parseDestinationUriParts(app.domain).ok]));
       hasAmbiguousApp = true;
     } else if (status === 'conflict') {
       touchingApps.push(app);
