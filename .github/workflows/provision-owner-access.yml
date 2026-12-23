@@ -1,0 +1,77 @@
+name: Provision Owner Access Application
+
+on:
+  push:
+    branches:
+      - experiment/provision-owner-access
+
+permissions:
+  contents: read
+
+concurrency:
+  group: provision-owner-access-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  provision:
+    name: Create and Verify Owner-Only Cloudflare Access Application
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Validate guards and provision Access application
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCESS_OWNER_EMAIL: ${{ secrets.ACCESS_OWNER_EMAIL }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_NAME}" != "experiment/provision-owner-access" ]; then
+            echo "Refusing to run outside experiment/provision-owner-access." >&2
+            exit 1
+          fi
+
+          if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ] || [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${ACCESS_OWNER_EMAIL:-}" ]; then
+            echo "Missing required secrets." >&2
+            exit 1
+          fi
+
+          PROVISION_SUMMARY_OUT="${RUNNER_TEMP}/provision-owner-access-summary.json"
+          export PROVISION_SUMMARY_OUT
+
+          STATUS=0
+          node scripts/provision-owner-access.mjs || STATUS=$?
+
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "${PROVISION_SUMMARY_OUT}" ]; then
+            node -e '
+              const fs = require("node:fs");
+              const res = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+              const lines = [
+                "## Owner Cloudflare Access Provisioning",
+                "",
+                `- **ok**: ${res.ok}`,
+                `- **action**: ${res.action}`,
+                `- **stage**: ${res.stage}`,
+                `- **reason**: ${res.reason}`,
+                `- **http_status**: ${res.http_status}`,
+                `- **cf_error_codes**: ${JSON.stringify(res.cf_error_codes)}`,
+                `- **org_valid**: ${res.checks?.org_valid}`,
+                `- **zone_valid**: ${res.checks?.zone_valid}`,
+                `- **google_idp_unique**: ${res.checks?.google_idp_unique}`,
+                `- **conflicting_apps_found**: ${res.checks?.conflicting_apps_found}`,
+                `- **app_verified**: ${res.checks?.app_verified}`,
+                `- **policy_verified**: ${res.checks?.policy_verified}`,
+              ];
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join("\n")}\n`, "utf8");
+            ' "${PROVISION_SUMMARY_OUT}"
+          fi
+
+          exit "${STATUS}"
