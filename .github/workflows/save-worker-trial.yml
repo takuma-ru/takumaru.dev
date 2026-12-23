@@ -87,7 +87,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          node scripts/trial-save-cleanup.mjs --worker-name "takumaru-dev-save-trial-51230649714-1"
+          env -u TRIAL_DB_NAME -u TRIAL_SECRETS_FILE -u TRIAL_WRANGLER_CONFIG node scripts/trial-save-cleanup.mjs --worker-name "takumaru-dev-save-trial-51230649714-1"
 
       - name: Create scratch D1, deploy throwaway Worker, and run CPU trial
         shell: bash
