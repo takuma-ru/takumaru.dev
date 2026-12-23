@@ -1,0 +1,196 @@
+name: Save Worker CPU Trial
+
+on:
+  push:
+    branches:
+      - experiment/save-worker-cpu
+
+permissions:
+  contents: read
+
+concurrency:
+  group: save-worker-trial-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  trial:
+    name: Measure Save Worker CPU on Throwaway Cloudflare Resources
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.26.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Build assets and run test suite
+        run: pnpm run build && pnpm run test
+
+      - name: Dry-run trial Worker bundle
+        run: pnpm run trial:dry-run
+
+      - name: Prepare unique throwaway names and per-run secret
+        shell: bash
+        run: |
+          if [ "${GITHUB_REF_NAME}" != "experiment/save-worker-cpu" ]; then
+            echo "Refusing to run trial on branch ${GITHUB_REF_NAME}" >&2
+            exit 1
+          fi
+
+          TRIAL_SUFFIX="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          TRIAL_WORKER_NAME="takumaru-dev-save-trial-${TRIAL_SUFFIX}"
+          TRIAL_DB_NAME="takumaru-dev-save-trial-db-${TRIAL_SUFFIX}"
+          TRIAL_SECRETS_FILE="${RUNNER_TEMP}/trial-secrets.json"
+          TRIAL_WRANGLER_CONFIG="${RUNNER_TEMP}/wrangler.trial.jsonc"
+          TRIAL_SUMMARY_OUT="${RUNNER_TEMP}/trial-summary.json"
+
+          if [ "${TRIAL_WORKER_NAME}" = "takumaru-dev" ] || [ "${TRIAL_DB_NAME}" = "takumaru-dev-content" ]; then
+            echo "Refusing production resource name" >&2
+            exit 1
+          fi
+
+          node -e '
+            const fs = require("node:fs");
+            const crypto = require("node:crypto");
+            const token = crypto.randomBytes(32).toString("base64url");
+            console.log(`::add-mask::${token}`);
+            fs.writeFileSync(process.argv[1], JSON.stringify({ TRIAL_SAVE_TOKEN: token }), { mode: 0o600 });
+          ' "${TRIAL_SECRETS_FILE}"
+          chmod 600 "${TRIAL_SECRETS_FILE}"
+
+          {
+            echo "TRIAL_WORKER_NAME=${TRIAL_WORKER_NAME}"
+            echo "TRIAL_DB_NAME=${TRIAL_DB_NAME}"
+            echo "TRIAL_SECRETS_FILE=${TRIAL_SECRETS_FILE}"
+            echo "TRIAL_WRANGLER_CONFIG=${TRIAL_WRANGLER_CONFIG}"
+            echo "TRIAL_SUMMARY_OUT=${TRIAL_SUMMARY_OUT}"
+          } >> "${GITHUB_ENV}"
+
+      - name: Create scratch D1, deploy throwaway Worker, and run CPU trial
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          pnpm exec wrangler d1 create "${TRIAL_DB_NAME}" >/dev/null
+          DB_INFO_JSON="$(pnpm exec wrangler d1 info "${TRIAL_DB_NAME}" --json)"
+          TRIAL_DB_ID="$(node -e '
+            const info = JSON.parse(process.argv[1]);
+            const id = info.uuid || info.database_id || info.id;
+            if (!id || id === "c5ec1d7e-225d-409d-82d3-2767c4f15f39") {
+              throw new Error(`Invalid or production D1 ID: ${id}`);
+            }
+            process.stdout.write(String(id));
+          ' "${DB_INFO_JSON}")"
+
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const [configPath, workerName, dbName, dbId] = process.argv.slice(1);
+            const configDir = path.dirname(path.resolve(configPath));
+            const config = {
+              name: workerName,
+              main: path.relative(configDir, path.resolve("src/trial/save-worker.ts")),
+              workers_dev: true,
+              preview_urls: false,
+              compatibility_date: "2026-12-09",
+              compatibility_flags: ["nodejs_compat"],
+              vars: {
+                TRIAL_MODE: "scratch",
+                TRIAL_DB_NAME: dbName,
+              },
+              d1_databases: [
+                {
+                  binding: "DB",
+                  database_name: dbName,
+                  database_id: dbId,
+                  migrations_dir: path.relative(configDir, path.resolve("migrations")),
+                },
+              ],
+              observability: {
+                enabled: true,
+                head_sampling_rate: 1,
+                logs: {
+                  enabled: true,
+                  invocation_logs: true,
+                  head_sampling_rate: 1,
+                  persist: true,
+                },
+              },
+            };
+            fs.writeFileSync(configPath, JSON.stringify(config, null, 2), "utf8");
+          ' "${TRIAL_WRANGLER_CONFIG}" "${TRIAL_WORKER_NAME}" "${TRIAL_DB_NAME}" "${TRIAL_DB_ID}"
+
+          pnpm exec wrangler d1 migrations apply "${TRIAL_DB_NAME}" --config "${TRIAL_WRANGLER_CONFIG}" --remote --force
+
+          DEPLOY_LOG="$(mktemp "${RUNNER_TEMP}/wrangler-deploy.XXXXXX")"
+          pnpm exec wrangler deploy --config "${TRIAL_WRANGLER_CONFIG}" --secrets-file "${TRIAL_SECRETS_FILE}" | tee "${DEPLOY_LOG}"
+
+          TRIAL_BASE_URL="$(node -e '
+            const fs = require("node:fs");
+            const log = fs.readFileSync(process.argv[1], "utf8");
+            const workerName = process.argv[2];
+            const escaped = workerName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const match = log.match(new RegExp(`https://${escaped}\\.[a-z0-9-]+\\.workers\\.dev`, "i"));
+            if (match) process.stdout.write(match[0]);
+          ' "${DEPLOY_LOG}" "${TRIAL_WORKER_NAME}")"
+          rm -f "${DEPLOY_LOG}"
+
+          if [ -z "${TRIAL_BASE_URL}" ]; then
+            SUBDOMAIN="$(node -e '
+              (async () => {
+                const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/workers/subdomain`, {
+                  headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },
+                });
+                if (!res.ok) throw new Error(`Failed to resolve workers.dev subdomain: HTTP ${res.status}`);
+                const data = await res.json();
+                const sub = data?.result?.subdomain;
+                if (!sub) throw new Error("Missing workers.dev subdomain in API response");
+                process.stdout.write(String(sub));
+              })().catch((err) => { console.error(err.message); process.exit(1); });
+            ')"
+            TRIAL_BASE_URL="https://${TRIAL_WORKER_NAME}.${SUBDOMAIN}.workers.dev"
+          fi
+
+          echo "Resolved trial Worker URL: ${TRIAL_BASE_URL}"
+          sleep 2
+
+          node scripts/trial-save-runner.mjs \
+            --base-url "${TRIAL_BASE_URL}" \
+            --worker-name "${TRIAL_WORKER_NAME}" \
+            --db-name "${TRIAL_DB_NAME}" \
+            --token-file "${TRIAL_SECRETS_FILE}" \
+            --wrangler-config "${TRIAL_WRANGLER_CONFIG}" \
+            --summary-out "${TRIAL_SUMMARY_OUT}"
+
+      - name: Always clean up throwaway Worker, scratch D1, and temp secrets
+        if: always()
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "${TRIAL_WORKER_NAME:-}" ] || [ -n "${TRIAL_DB_NAME:-}" ]; then
+            node scripts/trial-save-cleanup.mjs \
+              --worker-name "${TRIAL_WORKER_NAME:-}" \
+              --db-name "${TRIAL_DB_NAME:-}" \
+              --secrets-file "${TRIAL_SECRETS_FILE:-}" \
+              --config-file "${TRIAL_WRANGLER_CONFIG:-}"
+          fi

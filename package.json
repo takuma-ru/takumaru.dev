@@ -13,7 +13,8 @@
     "content:get": "node scripts/content-cli.mjs get",
     "content:save": "node scripts/content-cli.mjs save",
     "content:backfill": "node scripts/content-cli.mjs backfill",
-    "deploy:dry-run": "wrangler deploy --dry-run"
+    "deploy:dry-run": "wrangler deploy --dry-run",
+    "trial:dry-run": "wrangler deploy --config trial/wrangler.trial.jsonc --dry-run"
   },
   "dependencies": {
     "@shikijs/langs-precompiled": "^4.6.1",

@@ -44,3 +44,7 @@ pnpm run content:backfill
 # Remote backfill
 pnpm run content:backfill -- --remote
 ```
+
+## Save Worker CPU Trial
+
+An isolated trial Worker (`src/trial/save-worker.ts`) and CI workflow (`.github/workflows/save-worker-trial.yml`, triggered only on `experiment/save-worker-cpu`) measure Cloudflare request CPU for save-time `renderContent` + Shiki against a throwaway Worker and scratch D1. See [docs/save-worker-trial.md](docs/save-worker-trial.md).

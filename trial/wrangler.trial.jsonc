@@ -1,0 +1,31 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "takumaru-dev-save-trial",
+  "main": "../src/trial/save-worker.ts",
+  "workers_dev": true,
+  "preview_urls": false,
+  "compatibility_date": "2026-12-09",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "TRIAL_MODE": "scratch",
+    "TRIAL_DB_NAME": "takumaru-dev-save-trial-scratch"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "takumaru-dev-save-trial-scratch",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "../migrations"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "head_sampling_rate": 1,
+      "persist": true
+    }
+  }
+}
