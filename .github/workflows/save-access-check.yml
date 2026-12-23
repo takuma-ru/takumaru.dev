@@ -217,6 +217,7 @@ jobs:
                 ? zonesRes.items.find((z) => typeof z?.name === 'string' && z.name.toLowerCase() === TARGET_ZONE)
                 : null;
             const zoneExists = Boolean(matchedZone);
+            console.log('dashboardAccountMatches', require('node:crypto').createHash('sha256').update(accountId).digest('hex') === 'a3dd2da10d8916bd468ab7271e7453ea28d0b4792d4f3ea143a692084cb1a8b7');
             console.log('zoneAccountMatches', matchedZone?.account?.id === accountId);
             for (const scope of [`accounts/${encodedAccount}`, ...(matchedZone ? [`zones/${matchedZone.id}`] : [])]) {
               const data = await cfGet(`/${scope}/access/identity_providers`);
