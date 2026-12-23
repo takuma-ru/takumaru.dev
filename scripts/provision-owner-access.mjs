@@ -533,6 +533,7 @@ export async function provisionOwnerAccess({
     };
   }
 
+  console.log("appCategories", appsRes.items.map(a => [String(a.type).replace(/[^a-z_]/gi,"").slice(0,30),extractAppDestinationUris(a).some(u=>u.includes(EXPECTED_ZONE_NAME)),extractAppDestinationUris(a).some(u=>u.includes("*"))]));
   const touchingApps = appsRes.items.filter(appTouchesOrConflictsTarget);
   if (touchingApps.length > 1) {
     baseChecks.conflicting_apps_found = true;
