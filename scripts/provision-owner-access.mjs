@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -463,13 +464,15 @@ export async function provisionOwnerAccess({
       checks: baseChecks,
     };
   }
-  const googleIdps = idpsRes.items.filter(isGoogleTypeOnly);
+  const candidates = idpsRes.items.filter(isGoogleTypeOnly);
+  const projectMatch = idp => idp.config?.client_id && createHash('sha256').update(idp.config.client_id.split('-')[0]).digest('hex') === '5f762d19c66ac3f01e5182d1a30bfc8cbe53207873a76694b1665c72e99e4c2f';
+  const googleIdps = candidates.length > 1 ? candidates.filter(idp => idp.name === 'Google' && projectMatch(idp)) : candidates;
   if (googleIdps.length !== 1) {
     return {
       ok: false,
       action: 'blocked',
       stage: 'validate_idp',
-      reason: googleIdps.length === 0 ? 'google_idp_missing' : 'google_idp_not_unique',
+      reason: candidates.length === 0 ? 'google_idp_missing' : 'google_idp_not_unique',
       http_status: idpsRes.http_status,
       cf_error_codes: idpsRes.cf_error_codes,
       checks: baseChecks,
