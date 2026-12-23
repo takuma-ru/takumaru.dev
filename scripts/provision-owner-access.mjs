@@ -90,71 +90,185 @@ function isGoogleTypeOnly(idp) {
   );
 }
 
-function extractAppDestinationUris(app) {
-  const uris = [];
-  if (typeof app?.domain === 'string' && app.domain.trim()) {
-    uris.push(normalizeDestinationUri(app.domain));
-  }
-  if (Array.isArray(app?.self_hosted_domains)) {
-    for (const d of app.self_hosted_domains) {
-      if (typeof d === 'string' && d.trim()) {
-        uris.push(normalizeDestinationUri(d));
-      }
+const PROTECTED_TARGET_PATHS = Object.freeze([
+  '/admin',
+  '/admin/*',
+  '/api/admin',
+  '/api/admin/*',
+]);
+const PARENT_CONFLICT_PATHS = new Set(['', '/', '/api', '/api/']);
+const NON_HTTP_APP_TYPES_WITHOUT_HOST = new Set([
+  'app_launcher',
+  'warp',
+  'dash_sso',
+  'saas',
+  'biso',
+  'ssh',
+  'vnc',
+  'rdp',
+  'infrastructure',
+]);
+
+function globsIntersect(globA, globB) {
+  const memo = new Map();
+  const lenA = globA.length;
+  const lenB = globB.length;
+
+  function step(i, j) {
+    const key = i * (lenB + 1) + j;
+    const cached = memo.get(key);
+    if (cached !== undefined) {
+      return cached;
     }
-  }
-  if (Array.isArray(app?.destinations)) {
-    for (const dest of app.destinations) {
-      if (typeof dest?.uri === 'string' && dest.uri.trim()) {
-        uris.push(normalizeDestinationUri(dest.uri));
-      } else if (typeof dest?.hostname === 'string' && dest.hostname.trim()) {
-        uris.push(normalizeDestinationUri(dest.hostname));
-      }
+
+    let result = false;
+    if (i === lenA && j === lenB) {
+      result = true;
+    } else if (i < lenA && globA[i] === '*') {
+      result = step(i + 1, j) || (j < lenB && step(i, j + 1));
+    } else if (j < lenB && globB[j] === '*') {
+      result = step(i, j + 1) || (i < lenA && step(i + 1, j));
+    } else if (i < lenA && j < lenB && globA[i] === globB[j]) {
+      result = step(i + 1, j + 1);
     }
+
+    memo.set(key, result);
+    return result;
   }
-  return [...new Set(uris)];
+
+  return step(0, 0);
 }
 
-function uriOverlapsProtectedAdminPaths(normalizedUri) {
-  if (!normalizedUri) {
-    return false;
+function parseDestinationUriParts(raw) {
+  if (typeof raw !== 'string') {
+    return { ok: false };
   }
-  const slashIdx = normalizedUri.indexOf('/');
-  const host = slashIdx === -1 ? normalizedUri : normalizedUri.slice(0, slashIdx);
-  const path = slashIdx === -1 ? '' : normalizedUri.slice(slashIdx);
-
-  if (host === `*.${EXPECTED_ZONE_NAME}`) {
-    return true;
+  const trimmed = raw.trim();
+  if (!trimmed || /[\0\s?#\[\]{}\\]/.test(trimmed)) {
+    return { ok: false };
   }
-  if (host !== EXPECTED_ZONE_NAME) {
-    return false;
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
+    return { ok: false };
   }
-  if (path === '' || path === '/' || path === '/*') {
-    return true;
+  const withoutScheme = trimmed.replace(/^https?:\/\//i, '');
+  if (!withoutScheme || withoutScheme.includes('@')) {
+    return { ok: false };
   }
-  if (
-    path === '/admin' ||
-    path.startsWith('/admin/') ||
-    path.startsWith('/admin*') ||
-    path === '/api' ||
-    path === '/api/*' ||
-    path === '/api/admin' ||
-    path.startsWith('/api/admin/') ||
-    path.startsWith('/api/admin*')
-  ) {
-    return true;
+  const slashIdx = withoutScheme.indexOf('/');
+  const hostWithPort = (slashIdx === -1 ? withoutScheme : withoutScheme.slice(0, slashIdx)).toLowerCase();
+  const host = hostWithPort.replace(/:\d+$/, '');
+  if (!host || host.includes(':')) {
+    return { ok: false };
   }
-  return false;
+  const path = slashIdx === -1 ? '' : withoutScheme.slice(slashIdx);
+  if (path.includes('//')) {
+    return { ok: false };
+  }
+  return {
+    ok: true,
+    host,
+    path,
+    normalized: `${host}${path}`,
+  };
 }
 
-function appTouchesOrConflictsTarget(app) {
+function evaluateAppConflict(app) {
   if (!app || typeof app !== 'object') {
-    return false;
+    return 'ambiguous';
   }
   if (typeof app.name === 'string' && app.name.trim() === APP_NAME) {
-    return true;
+    return 'conflict';
   }
-  const uris = extractAppDestinationUris(app);
-  return uris.some(uriOverlapsProtectedAdminPaths);
+
+  const rawTargets = [];
+  let sawUnsupportedDestination = false;
+
+  if (app.domain !== undefined && app.domain !== null && app.domain !== '') {
+    if (typeof app.domain === 'string') {
+      rawTargets.push({ kind: 'uri', value: app.domain });
+    } else {
+      sawUnsupportedDestination = true;
+    }
+  }
+  if (app.self_hosted_domains !== undefined && app.self_hosted_domains !== null) {
+    if (Array.isArray(app.self_hosted_domains)) {
+      for (const d of app.self_hosted_domains) {
+        if (typeof d === 'string' && d.trim()) {
+          rawTargets.push({ kind: 'uri', value: d });
+        } else {
+          sawUnsupportedDestination = true;
+        }
+      }
+    } else {
+      sawUnsupportedDestination = true;
+    }
+  }
+  if (app.destinations !== undefined && app.destinations !== null) {
+    if (Array.isArray(app.destinations)) {
+      for (const dest of app.destinations) {
+        if (!dest || typeof dest !== 'object') {
+          sawUnsupportedDestination = true;
+          continue;
+        }
+        if (dest.type === 'cidr') {
+          continue;
+        }
+        if (dest.type === 'private') {
+          if (typeof dest.hostname === 'string' && dest.hostname.trim()) {
+            rawTargets.push({ kind: 'uri', value: dest.hostname });
+          } else if (typeof dest.uri === 'string' && dest.uri.trim()) {
+            rawTargets.push({ kind: 'uri', value: dest.uri });
+          } else {
+            sawUnsupportedDestination = true;
+          }
+          continue;
+        }
+        if (dest.type === undefined || dest.type === 'public') {
+          if (typeof dest.uri === 'string' && dest.uri.trim()) {
+            rawTargets.push({ kind: 'uri', value: dest.uri });
+          } else if (typeof dest.hostname === 'string' && dest.hostname.trim()) {
+            rawTargets.push({ kind: 'uri', value: dest.hostname });
+          } else {
+            sawUnsupportedDestination = true;
+          }
+          continue;
+        }
+        sawUnsupportedDestination = true;
+      }
+    } else {
+      sawUnsupportedDestination = true;
+    }
+  }
+
+  if (sawUnsupportedDestination) {
+    return 'ambiguous';
+  }
+
+  const appType = typeof app.type === 'string' ? app.type.trim().toLowerCase() : '';
+  if (rawTargets.length === 0) {
+    if (NON_HTTP_APP_TYPES_WITHOUT_HOST.has(appType)) {
+      return 'disjoint';
+    }
+    return 'ambiguous';
+  }
+
+  for (const target of rawTargets) {
+    const parsed = parseDestinationUriParts(target.value);
+    if (!parsed.ok) {
+      return 'ambiguous';
+    }
+    if (!globsIntersect(parsed.host, EXPECTED_ZONE_NAME)) {
+      continue;
+    }
+    if (PARENT_CONFLICT_PATHS.has(parsed.path)) {
+      return 'conflict';
+    }
+    if (PROTECTED_TARGET_PATHS.some((targetPath) => globsIntersect(parsed.path, targetPath))) {
+      return 'conflict';
+    }
+  }
+
+  return 'disjoint';
 }
 
 function hasExactExpectedDestinations(app) {
@@ -533,8 +647,30 @@ export async function provisionOwnerAccess({
     };
   }
 
-  console.log("appCategories", appsRes.items.map(a => [String(a.type).replace(/[^a-z_]/gi,"").slice(0,30),extractAppDestinationUris(a).some(u=>u.includes(EXPECTED_ZONE_NAME)),extractAppDestinationUris(a).some(u=>u.includes("*"))]));
-  const touchingApps = appsRes.items.filter(appTouchesOrConflictsTarget);
+  const touchingApps = [];
+  let hasAmbiguousApp = false;
+  for (const app of appsRes.items) {
+    const status = evaluateAppConflict(app);
+    if (status === 'ambiguous') {
+      hasAmbiguousApp = true;
+    } else if (status === 'conflict') {
+      touchingApps.push(app);
+    }
+  }
+
+  if (hasAmbiguousApp) {
+    baseChecks.conflicting_apps_found = true;
+    return {
+      ok: false,
+      action: 'blocked',
+      stage: 'check_existing_apps',
+      reason: 'ambiguous_existing_app_conflict',
+      http_status: appsRes.http_status,
+      cf_error_codes: [],
+      checks: baseChecks,
+    };
+  }
+
   if (touchingApps.length > 1) {
     baseChecks.conflicting_apps_found = true;
     return {
@@ -542,19 +678,6 @@ export async function provisionOwnerAccess({
       action: 'blocked',
       stage: 'check_existing_apps',
       reason: 'multiple_conflicting_apps_exist',
-      http_status: appsRes.http_status,
-      cf_error_codes: [],
-      checks: baseChecks,
-    };
-  }
-
-  if (appsRes.items.length > 0 && touchingApps.length === 0) {
-    baseChecks.conflicting_apps_found = true;
-    return {
-      ok: false,
-      action: 'blocked',
-      stage: 'check_existing_apps',
-      reason: 'unrelated_existing_app_present',
       http_status: appsRes.http_status,
       cf_error_codes: [],
       checks: baseChecks,

@@ -98,7 +98,9 @@ function makeMockFetch({
     }
 
     if (method === 'GET' && parsedUrl.pathname.startsWith(`/client/v4/accounts/${ACCOUNT_ID}/access/apps/`) && !parsedUrl.pathname.endsWith('/policies')) {
-      const appObj = readBackApp ?? createdApp ?? apps[0];
+      const requestedId = decodeURIComponent(parsedUrl.pathname.split('/').pop() || '');
+      const matchedApp = (createdApp && createdApp.id === requestedId ? createdApp : null) ?? apps.find((a) => a.id === requestedId) ?? apps[0];
+      const appObj = readBackApp ?? matchedApp;
       if (omitInlinePoliciesOnReadBack && appObj) {
         const { policies: _omitted, ...rest } = appObj;
         return jsonRes({
@@ -110,7 +112,10 @@ function makeMockFetch({
     }
 
     if (method === 'GET' && parsedUrl.pathname.endsWith('/policies')) {
-      const policies = readBackPolicies ?? createdApp?.policies ?? apps[0]?.policies ?? [];
+      const parts = parsedUrl.pathname.split('/');
+      const requestedId = decodeURIComponent(parts[parts.length - 2] || '');
+      const matchedApp = (createdApp && createdApp.id === requestedId ? createdApp : null) ?? apps.find((a) => a.id === requestedId) ?? apps[0];
+      const policies = readBackPolicies ?? matchedApp?.policies ?? [];
       return jsonRes({ success: true, result: policies, result_info: { total_pages: 1 } });
     }
 
@@ -163,6 +168,7 @@ test('workflow and script enforce branch guard, secrets guard, and no update/del
 
   const scriptText = readFileSync(resolve(rootDir, 'scripts/provision-owner-access.mjs'), 'utf8');
   assert.equal(/\b(PUT|PATCH|DELETE)\b/.test(scriptText), false);
+  assert.equal(scriptText.includes('appCategories'), false);
   assert.equal(scriptText.includes('@gmail.com'), false);
   assert.equal(scriptText.includes('@takumaru.dev'), false);
 });
@@ -237,10 +243,27 @@ test('fails closed on unexpected organization, missing zone, or non-unique Googl
   }
 });
 
-test('stops without updating when unrelated or mismatched existing Access app is present', async () => {
+test('stops without updating when conflicting, overlapping, ambiguous, or mismatched existing Access app is present', async () => {
   const conflictingApps = [
-    // Unrelated app on another domain
-    [{ id: APP_ID, name: 'other-app', domain: 'other.example.com', type: 'self_hosted' }],
+    // Parent / apex / wildcard host overlaps
+    [{ id: APP_ID, name: 'apex-app', domain: 'takumaru.dev', type: 'self_hosted' }],
+    [{ id: APP_ID, name: 'root-slash-app', domain: 'takumaru.dev/', type: 'self_hosted' }],
+    [{ id: APP_ID, name: 'root-star-app', domain: 'takumaru.dev/*', type: 'self_hosted' }],
+    [{ id: APP_ID, name: 'api-parent-app', domain: 'takumaru.dev/api', type: 'self_hosted' }],
+    [{ id: APP_ID, name: 'api-parent-star-app', domain: 'takumaru.dev/api/*', type: 'self_hosted' }],
+    [{ id: APP_ID, name: 'host-glob-app', domain: '*takumaru.dev/admin', type: 'self_hosted' }],
+    [{ id: APP_ID, name: 'tld-glob-app', domain: '*.dev/admin', type: 'self_hosted' }],
+    // Descendant and wildcard path overlaps
+    [{ id: APP_ID, name: 'admin-child-app', domain: 'takumaru.dev/admin/settings', type: 'self_hosted' }],
+    [{ id: APP_ID, name: 'api-admin-child-app', domain: 'takumaru.dev/api/admin/save', type: 'self_hosted' }],
+    [{ id: APP_ID, name: 'admin-nested-star-app', domain: 'takumaru.dev/admin/*/edit', type: 'self_hosted' }],
+    [{ id: APP_ID, name: 'api-mid-star-app', domain: 'takumaru.dev/api/*/save', type: 'self_hosted' }],
+    [{ id: APP_ID, name: 'mid-admin-star-app', domain: 'takumaru.dev/*/admin', type: 'self_hosted' }],
+    [{ id: APP_ID, name: 'prefix-a-star-app', domain: 'takumaru.dev/a*', type: 'self_hosted' }],
+    // Unknown / ambiguous self_hosted app shapes (fail closed)
+    [{ id: APP_ID, name: 'empty-self-hosted', type: 'self_hosted' }],
+    [{ id: APP_ID, name: 'query-uri-self-hosted', domain: 'takumaru.dev/blog?x=1', type: 'self_hosted' }],
+    [{ id: APP_ID, name: 'unknown-dest-type', type: 'self_hosted', destinations: [{ type: 'mystery', uri: 'other.example.com' }] }],
     // Existing app on takumaru.dev/admin allowing OTP too
     [buildValidMatchingApp({ allowedIdps: [GOOGLE_IDP_ID, OTP_IDP_ID] })],
     // Existing app on takumaru.dev/admin with sibling wildcard /admin*
@@ -293,6 +316,45 @@ test('stops without updating when unrelated or mismatched existing Access app is
     const res = await provisionOwnerAccess({ accountId: ACCOUNT_ID, apiToken: API_TOKEN, ownerEmail: OWNER_EMAIL, fetchImpl });
     assert.equal(res.ok, false);
     assert.equal(res.action, 'blocked');
+    assert.equal(calls.some((c) => c.method !== 'GET'), false);
+    assertNoSensitiveLeaks(res);
+  }
+});
+
+test('allows demonstrably unrelated domains and disjoint paths and stays idempotent alongside them', async () => {
+  const unrelatedApps = [
+    { id: 'u1', name: 'unrelated-1', type: 'self_hosted', domain: 'app1.example.com', destinations: [{ type: 'public', uri: 'app1.example.com' }] },
+    { id: 'u2', name: 'unrelated-2', type: 'self_hosted', domain: 'portal.other.dev/*', destinations: [{ type: 'public', uri: 'portal.other.dev/*' }] },
+    { id: 'u3', name: 'unrelated-3', type: 'self_hosted', domain: 'staging.takumaru.dev', destinations: [{ type: 'public', uri: 'staging.takumaru.dev' }] },
+    { id: 'u4', name: 'unrelated-4', type: 'self_hosted', domain: '*.preview.takumaru.dev', destinations: [{ type: 'public', uri: '*.preview.takumaru.dev' }] },
+    { id: 'u5', name: 'unrelated-5', type: 'self_hosted', domain: 'takumaru.dev/works/*', destinations: [{ type: 'public', uri: 'takumaru.dev/works/*' }] },
+    { id: 'u6', name: 'unrelated-6', type: 'self_hosted', domain: 'takumaru.dev/api/public/*', destinations: [{ type: 'public', uri: 'takumaru.dev/api/public/*' }] },
+    { id: 'u7', name: 'unrelated-7', type: 'self_hosted', domain: 'takumaru.dev/admin-preview/*', destinations: [{ type: 'public', uri: 'takumaru.dev/admin-preview/*' }] },
+  ];
+
+  // Create succeeds without touching the 7 unrelated apps
+  {
+    const { fetchImpl, calls } = makeMockFetch({ apps: unrelatedApps });
+    const res = await provisionOwnerAccess({ accountId: ACCOUNT_ID, apiToken: API_TOKEN, ownerEmail: OWNER_EMAIL, fetchImpl });
+    assert.equal(res.ok, true);
+    assert.equal(res.action, 'created');
+    assert.equal(res.checks.conflicting_apps_found, false);
+    assert.equal(res.checks.app_verified, true);
+    assert.equal(res.checks.policy_verified, true);
+    assert.equal(calls.filter((c) => c.method === 'POST').length, 1);
+    assert.equal(calls.some((c) => c.method === 'PUT' || c.method === 'PATCH' || c.method === 'DELETE'), false);
+    assertNoSensitiveLeaks(res);
+  }
+
+  // Idempotent re-run succeeds with 0 writes when matching app + 7 unrelated apps exist
+  {
+    const { fetchImpl, calls } = makeMockFetch({ apps: [...unrelatedApps, buildValidMatchingApp()] });
+    const res = await provisionOwnerAccess({ accountId: ACCOUNT_ID, apiToken: API_TOKEN, ownerEmail: OWNER_EMAIL, fetchImpl });
+    assert.equal(res.ok, true);
+    assert.equal(res.action, 'noop_already_exists');
+    assert.equal(res.checks.conflicting_apps_found, false);
+    assert.equal(res.checks.app_verified, true);
+    assert.equal(res.checks.policy_verified, true);
     assert.equal(calls.some((c) => c.method !== 'GET'), false);
     assertNoSensitiveLeaks(res);
   }
