@@ -1,0 +1,325 @@
+name: Save Access Permission Probe
+
+on:
+  push:
+    branches:
+      - experiment/save-access-check
+
+permissions:
+  contents: read
+
+concurrency:
+  group: save-access-check-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Read-only Cloudflare Access & Domain Probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Query Cloudflare read-only endpoints
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_NAME}" != "experiment/save-access-check" ]; then
+            echo "Refusing to run probe outside experiment/save-access-check." >&2
+            exit 1
+          fi
+
+          node <<'EOF'
+          const fs = require('node:fs');
+
+          const accountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+          const apiToken = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
+          if (!accountId || !apiToken) {
+            console.error('Missing required Cloudflare credentials.');
+            process.exit(1);
+          }
+
+          console.log(`::add-mask::${accountId}`);
+          console.log(`::add-mask::${apiToken}`);
+
+          const API_BASE = 'https://api.cloudflare.com/client/v4';
+          const TARGET_ZONE = 'takumaru.dev';
+          const TARGET_ADMIN_HOST = 'admin.takumaru.dev';
+          const MAX_PAGES = 20;
+
+          async function cfGet(path) {
+            try {
+              const res = await fetch(`${API_BASE}${path}`, {
+                method: 'GET',
+                headers: {
+                  Authorization: `Bearer ${apiToken}`,
+                  'Content-Type': 'application/json',
+                },
+              });
+              let body = null;
+              try {
+                body = await res.json();
+              } catch {
+                body = null;
+              }
+              return {
+                http_status: res.status,
+                ok: res.ok,
+                cf_success: Boolean(body && body.success === true),
+                result: body ? body.result : null,
+                result_info: body ? body.result_info : null,
+              };
+            } catch {
+              return {
+                http_status: null,
+                ok: false,
+                cf_success: false,
+                result: null,
+                result_info: null,
+              };
+            }
+          }
+
+          async function cfGetPaginated(basePath) {
+            const items = [];
+            let firstStatus = null;
+            let allOk = true;
+            let allSuccess = true;
+
+            for (let page = 1; page <= MAX_PAGES; page += 1) {
+              const separator = basePath.includes('?') ? '&' : '?';
+              const res = await cfGet(`${basePath}${separator}page=${page}&per_page=100`);
+              if (page === 1) {
+                firstStatus = res.http_status;
+              }
+              if (!res.ok || !res.cf_success) {
+                allOk = false;
+                allSuccess = false;
+                return {
+                  http_status: res.http_status ?? firstStatus,
+                  ok: false,
+                  cf_success: false,
+                  items: [],
+                };
+              }
+              if (Array.isArray(res.result)) {
+                items.push(...res.result);
+              }
+              const totalPages = Number(res.result_info?.total_pages || 1);
+              if (!Number.isFinite(totalPages) || page >= totalPages) {
+                break;
+              }
+            }
+
+            return {
+              http_status: firstStatus,
+              ok: allOk,
+              cf_success: allSuccess,
+              items,
+            };
+          }
+
+          function normalizeHost(raw) {
+            if (typeof raw !== 'string') {
+              return '';
+            }
+            const trimmed = raw.trim().toLowerCase();
+            if (!trimmed) {
+              return '';
+            }
+            const withoutScheme = trimmed.replace(/^https?:\/\//, '');
+            const hostAndPort = withoutScheme.split('/')[0].split('?')[0].split('#')[0];
+            return hostAndPort.replace(/:\d+$/, '');
+          }
+
+          function matchesAdminCollision(candidate) {
+            const host = normalizeHost(candidate);
+            return host === TARGET_ADMIN_HOST || host === `*.${TARGET_ZONE}`;
+          }
+
+          function appCollidesWithAdmin(app) {
+            if (!app || typeof app !== 'object') {
+              return false;
+            }
+            if (matchesAdminCollision(app.domain)) {
+              return true;
+            }
+            if (Array.isArray(app.self_hosted_domains) && app.self_hosted_domains.some(matchesAdminCollision)) {
+              return true;
+            }
+            if (
+              Array.isArray(app.destinations) &&
+              app.destinations.some((dest) => matchesAdminCollision(dest?.uri) || matchesAdminCollision(dest?.hostname))
+            ) {
+              return true;
+            }
+            return false;
+          }
+
+          function isOtpIdp(idp) {
+            if (!idp || typeof idp !== 'object' || typeof idp.type !== 'string') {
+              return false;
+            }
+            const normalizedType = idp.type.toLowerCase().replace(/[_-]/g, '');
+            return normalizedType === 'onetimepin' && idp.enabled !== false;
+          }
+
+          function isGoogleIdp(idp) {
+            if (!idp || typeof idp !== 'object' || typeof idp.type !== 'string') {
+              return false;
+            }
+            return idp.type.toLowerCase() === 'google' && idp.enabled !== false;
+          }
+
+          function isGoogleWorkspaceIdp(idp) {
+            if (!idp || typeof idp !== 'object' || typeof idp.type !== 'string') {
+              return false;
+            }
+            return idp.type.toLowerCase() === 'google-apps' && idp.enabled !== false;
+          }
+
+          (async () => {
+            const encodedAccount = encodeURIComponent(accountId);
+            const [appsRes, orgRes, idpsRes, zonesRes, domainsRes] = await Promise.all([
+              cfGetPaginated(`/accounts/${encodedAccount}/access/apps`),
+              cfGet(`/accounts/${encodedAccount}/access/organizations`),
+              cfGetPaginated(`/accounts/${encodedAccount}/access/identity_providers`),
+              cfGetPaginated(`/zones?name=${encodeURIComponent(TARGET_ZONE)}`),
+              cfGetPaginated(`/accounts/${encodedAccount}/workers/domains`),
+            ]);
+
+            const teamPresent = Boolean(
+              orgRes.ok &&
+                orgRes.cf_success &&
+                (Array.isArray(orgRes.result)
+                  ? orgRes.result.length > 0
+                  : orgRes.result &&
+                    typeof orgRes.result === 'object' &&
+                    Boolean(orgRes.result.auth_domain || orgRes.result.name))
+            );
+
+            const idpQueryOk = idpsRes.ok && idpsRes.cf_success;
+            const otpEnabled = idpQueryOk && idpsRes.items.some(isOtpIdp);
+            const googleIdpEnabled = idpQueryOk && idpsRes.items.some(isGoogleIdp);
+            const googleWorkspaceIdpEnabled = idpQueryOk && idpsRes.items.some(isGoogleWorkspaceIdp);
+            const googleAnyIdpEnabled = googleIdpEnabled || googleWorkspaceIdpEnabled;
+            const matchedZone =
+              zonesRes.ok && zonesRes.cf_success
+                ? zonesRes.items.find((z) => typeof z?.name === 'string' && z.name.toLowerCase() === TARGET_ZONE)
+                : null;
+            const zoneExists = Boolean(matchedZone);
+
+            let dnsRes = {
+              queried: false,
+              http_status: null,
+              ok: false,
+              cf_success: false,
+              record_exists: false,
+            };
+
+            if (matchedZone && typeof matchedZone.id === 'string' && matchedZone.id.length > 0) {
+              const zoneDns = await cfGetPaginated(
+                `/zones/${encodeURIComponent(matchedZone.id)}/dns_records?name=${encodeURIComponent(TARGET_ADMIN_HOST)}`
+              );
+              dnsRes = {
+                queried: true,
+                http_status: zoneDns.http_status,
+                ok: zoneDns.ok,
+                cf_success: zoneDns.cf_success,
+                record_exists:
+                  zoneDns.ok &&
+                  zoneDns.cf_success &&
+                  zoneDns.items.some((r) => normalizeHost(r?.name) === TARGET_ADMIN_HOST),
+              };
+            }
+
+            const collisionAccessApp =
+              appsRes.ok && appsRes.cf_success && appsRes.items.some(appCollidesWithAdmin);
+            const collisionWorkerDomain =
+              domainsRes.ok &&
+              domainsRes.cf_success &&
+              domainsRes.items.some((d) => normalizeHost(d?.hostname) === TARGET_ADMIN_HOST);
+            const collisionDns = dnsRes.record_exists;
+
+            const report = {
+              read_only: true,
+              checks: {
+                access_apps: {
+                  http_status: appsRes.http_status,
+                  ok: appsRes.ok,
+                  cf_success: appsRes.cf_success,
+                  has_items: appsRes.ok && appsRes.cf_success && appsRes.items.length > 0,
+                },
+                access_organization: {
+                  http_status: orgRes.http_status,
+                  ok: orgRes.ok,
+                  cf_success: orgRes.cf_success,
+                  team_present: teamPresent,
+                },
+                access_identity_providers: {
+                  http_status: idpsRes.http_status,
+                  ok: idpsRes.ok,
+                  cf_success: idpsRes.cf_success,
+                  has_items: idpQueryOk && idpsRes.items.length > 0,
+                  otp_enabled: otpEnabled,
+                  google_idp_enabled: googleIdpEnabled,
+                  google_workspace_idp_enabled: googleWorkspaceIdpEnabled,
+                  google_any_idp_enabled: googleAnyIdpEnabled,
+                },
+                zones_takumaru_dev: {
+                  http_status: zonesRes.http_status,
+                  ok: zonesRes.ok,
+                  cf_success: zonesRes.cf_success,
+                  zone_exists: zoneExists,
+                },
+                worker_domains: {
+                  http_status: domainsRes.http_status,
+                  ok: domainsRes.ok,
+                  cf_success: domainsRes.cf_success,
+                  has_items: domainsRes.ok && domainsRes.cf_success && domainsRes.items.length > 0,
+                },
+                zone_dns_admin_takumaru_dev: dnsRes,
+              },
+              summary: {
+                team_present: teamPresent,
+                otp_enabled: otpEnabled,
+                google_idp_enabled: googleIdpEnabled,
+                google_workspace_idp_enabled: googleWorkspaceIdpEnabled,
+                google_any_idp_enabled: googleAnyIdpEnabled,
+                takumaru_dev_zone_present: zoneExists,
+                admin_takumaru_dev_collision_access_app: collisionAccessApp,
+                admin_takumaru_dev_collision_worker_domain: collisionWorkerDomain,
+                admin_takumaru_dev_collision_dns: collisionDns,
+                admin_takumaru_dev_collision_any:
+                  collisionAccessApp || collisionWorkerDomain || collisionDns,
+              },
+            };
+
+            console.log(JSON.stringify(report, null, 2));
+
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              const lines = [
+                '## Save Access Permission Probe (Read-Only)',
+                '',
+                '| Check | HTTP Status | OK | CF Success | Boolean Result |',
+                '| --- | --- | --- | --- | --- |',
+                `| Access Apps | ${report.checks.access_apps.http_status} | ${report.checks.access_apps.ok} | ${report.checks.access_apps.cf_success} | has_items=${report.checks.access_apps.has_items}, admin_collision=${report.summary.admin_takumaru_dev_collision_access_app} |`,
+                `| Access Organization | ${report.checks.access_organization.http_status} | ${report.checks.access_organization.ok} | ${report.checks.access_organization.cf_success} | team_present=${report.summary.team_present} |`,
+                `| Access Identity Providers | ${report.checks.access_identity_providers.http_status} | ${report.checks.access_identity_providers.ok} | ${report.checks.access_identity_providers.cf_success} | has_items=${report.checks.access_identity_providers.has_items}, otp_enabled=${report.summary.otp_enabled}, google_idp_enabled=${report.summary.google_idp_enabled}, google_workspace_idp_enabled=${report.summary.google_workspace_idp_enabled}, google_any_idp_enabled=${report.summary.google_any_idp_enabled} |`,
+                `| Zones (takumaru.dev) | ${report.checks.zones_takumaru_dev.http_status} | ${report.checks.zones_takumaru_dev.ok} | ${report.checks.zones_takumaru_dev.cf_success} | zone_exists=${report.summary.takumaru_dev_zone_present} |`,
+                `| Worker Domains | ${report.checks.worker_domains.http_status} | ${report.checks.worker_domains.ok} | ${report.checks.worker_domains.cf_success} | has_items=${report.checks.worker_domains.has_items}, admin_collision=${report.summary.admin_takumaru_dev_collision_worker_domain} |`,
+                `| Zone DNS (admin.takumaru.dev) | ${report.checks.zone_dns_admin_takumaru_dev.http_status} | ${report.checks.zone_dns_admin_takumaru_dev.ok} | ${report.checks.zone_dns_admin_takumaru_dev.cf_success} | queried=${report.checks.zone_dns_admin_takumaru_dev.queried}, record_exists=${report.summary.admin_takumaru_dev_collision_dns} |`,
+              ];
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join('\n')}\n`, 'utf8');
+            }
+          })();
+          EOF
