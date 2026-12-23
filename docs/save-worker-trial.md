@@ -24,7 +24,7 @@ Isolated experiment to measure real Cloudflare Workers request CPU time when exe
 ## CI Workflow (`.github/workflows/save-worker-trial.yml`)
 
 - **Trigger:** Runs **only** on `push` to branch `experiment/save-worker-cpu` (never on `main`).
-- **Per-run throwaway resources:** Creates a unique D1 database (`takumaru-dev-save-trial-db-<run_id>-<attempt>`) and unique Worker (`takumaru-dev-save-trial-<run_id>-<attempt>`), applies `migrations/`, deploys with `--secrets-file`, runs `scripts/trial-save-runner.mjs`, and always removes both resources plus temporary files via `scripts/trial-save-cleanup.mjs` under `if: always()`.
+- **Per-run throwaway resources:** Verifies absence of the prior trial Worker (`takumaru-dev-save-trial-51230649714-1`) via scoped Cloudflare REST API, creates a unique D1 database (`takumaru-dev-save-trial-db-<run_id>-<attempt>`) and unique Worker (`takumaru-dev-save-trial-<run_id>-<attempt>`), applies `migrations/` plus `trial/seed-scratch-fixture.sql`, deploys with `--secrets-file`, runs `scripts/trial-save-runner.mjs --skip-tail`, and always cleans up both resources (with REST `DELETE /workers/scripts/<name>` + verified 404 absence for the Worker and `wrangler d1 delete` for D1) plus temporary files via `scripts/trial-save-cleanup.mjs` under `if: always()`.
 - **Existing secrets used:** `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
 
 ## How CPU & Timings Are Measured (`scripts/trial-save-runner.mjs`)

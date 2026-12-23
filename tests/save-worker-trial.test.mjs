@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { after, before } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 
+const execFileAsync = promisify(execFile);
 const require = createRequire(import.meta.url);
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const wranglerBin = resolve(rootDir, 'node_modules/wrangler/bin/wrangler.js');
 
 const MIGRATION_FILES = [
   '0001_create_content_tables.sql',
@@ -507,6 +511,9 @@ test('telemetry scoping, CPU-limit detection, cleanup guardrails, and workflow i
   assert.match(workflow, /branches:\s*\n\s*-\s*experiment\/save-worker-cpu/);
   assert.doesNotMatch(workflow, /-\s*main\b/);
   assert.match(workflow, /if:\s*always\(\)/);
+  assert.match(workflow, /takumaru-dev-save-trial-51230649714-1/);
+  assert.match(workflow, /trial\/seed-scratch-fixture\.sql/);
+  assert.match(workflow, /--skip-tail/);
   assert.doesNotMatch(workflow, /wrangler\s+d1\s+(?:migrations\s+apply|execute|delete|info)\s+[^\n]*takumaru-dev-content/);
   assert.doesNotMatch(workflow, /database_name:\s*["']takumaru-dev-content["']/);
   assert.doesNotMatch(workflow, /database_id:\s*["']c5ec1d7e-225d-409d-82d3-2767c4f15f39["']/);
@@ -515,4 +522,226 @@ test('telemetry scoping, CPU-limit detection, cleanup guardrails, and workflow i
   assert.doesNotMatch(trialConfig, /c5ec1d7e-225d-409d-82d3-2767c4f15f39/);
   assert.doesNotMatch(trialConfig, /takumaru-dev-content/);
   assert.match(trialConfig, /"head_sampling_rate":\s*1/);
+});
+
+test('real Wrangler fresh D1 migrations + scratch fixture + runner pass end-to-end', async () => {
+  const persistDir = join(tempDir, 'real-d1-persist');
+  const trialConfigPath = resolve(rootDir, 'trial/wrangler.trial.jsonc');
+  const fixturePath = resolve(rootDir, 'trial/seed-scratch-fixture.sql');
+
+  await execFileAsync(
+    process.execPath,
+    [
+      wranglerBin,
+      'd1',
+      'migrations',
+      'apply',
+      'takumaru-dev-save-trial-scratch',
+      '--config',
+      trialConfigPath,
+      '--local',
+      '--force',
+      '--persist-to',
+      persistDir,
+    ],
+    { cwd: rootDir, maxBuffer: 16 * 1024 * 1024 }
+  );
+
+  await execFileAsync(
+    process.execPath,
+    [
+      wranglerBin,
+      'd1',
+      'execute',
+      'takumaru-dev-save-trial-scratch',
+      '--config',
+      trialConfigPath,
+      '--local',
+      '--yes',
+      '--persist-to',
+      persistDir,
+      '--file',
+      fixturePath,
+    ],
+    { cwd: rootDir, maxBuffer: 16 * 1024 * 1024 }
+  );
+
+  const d1Dir = join(persistDir, 'v3/d1/miniflare-D1DatabaseObject');
+  const sqliteFile = readdirSync(d1Dir).find((name) => name.endsWith('.sqlite'));
+  assert.ok(sqliteFile, 'Expected persisted Wrangler D1 SQLite file');
+
+  const sqliteDb = new DatabaseSync(join(d1Dir, sqliteFile));
+  const d1 = wrapSqliteAsD1(sqliteDb);
+  const env = validEnv(d1);
+
+  const server = createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = Buffer.concat(chunks);
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) {
+      if (typeof v === 'string') headers.set(k, v);
+    }
+    const workerReq = new Request(`http://127.0.0.1${req.url ?? '/'}`, {
+      method: req.method,
+      headers,
+      body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body,
+    });
+    const workerRes = await trialWorker.fetch(workerReq, env);
+    res.writeHead(workerRes.status, Object.fromEntries(workerRes.headers.entries()));
+    res.end(Buffer.from(await workerRes.arrayBuffer()));
+  });
+
+  await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const secretsPath = join(tempDir, 'real-d1-secrets.json');
+  const summaryPath = join(tempDir, 'real-d1-summary.json');
+  writeFileSync(secretsPath, JSON.stringify({ TRIAL_SAVE_TOKEN: VALID_TOKEN }), 'utf8');
+
+  try {
+    await runnerMod.main([
+      '--base-url',
+      baseUrl,
+      '--worker-name',
+      'takumaru-dev-save-trial-real-d1',
+      '--db-name',
+      'takumaru-dev-save-trial-db-real-d1',
+      '--token-file',
+      secretsPath,
+      '--summary-out',
+      summaryPath,
+      '--skip-telemetry',
+      '--skip-tail',
+    ]);
+    const summary = JSON.parse(readFileSync(summaryPath, 'utf8'));
+    assert.equal(summary.ok, true);
+    assert.equal(summary.cases.length, 10);
+    assert.equal(summary.telemetry.tail.reason, 'skipped_by_flag');
+  } finally {
+    await new Promise((resolveClose) => server.close(resolveClose));
+    sqliteDb.close();
+  }
+});
+
+test('runner emits summary and records CPU-limit errors even when a probe fails, and cleanup verifies REST Worker absence', async () => {
+  const sqliteDb = createMigratedDb();
+  const d1 = wrapSqliteAsD1(sqliteDb);
+  const env = validEnv(d1);
+
+  const server = createServer(async (req, res) => {
+    const urlPath = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+    if (urlPath === '/trial/03-md-warm-multi-shiki/save') {
+      res.writeHead(503, { 'content-type': 'text/html', 'cf-ray': 'ray1102cpu-NRT' });
+      res.end('<html>Cloudflare Error 1102: Worker exceeded CPU time limit.</html>');
+      return;
+    }
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = Buffer.concat(chunks);
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) {
+      if (typeof v === 'string') headers.set(k, v);
+    }
+    const workerReq = new Request(`http://127.0.0.1${req.url ?? '/'}`, {
+      method: req.method,
+      headers,
+      body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body,
+    });
+    const workerRes = await trialWorker.fetch(workerReq, env);
+    res.writeHead(workerRes.status, Object.fromEntries(workerRes.headers.entries()));
+    res.end(Buffer.from(await workerRes.arrayBuffer()));
+  });
+
+  await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const secretsPath = join(tempDir, 'cpu-limit-secrets.json');
+  const summaryPath = join(tempDir, 'cpu-limit-summary.json');
+  writeFileSync(secretsPath, JSON.stringify({ TRIAL_SAVE_TOKEN: VALID_TOKEN }), 'utf8');
+
+  try {
+    await runnerMod.main([
+      '--base-url',
+      baseUrl,
+      '--worker-name',
+      'takumaru-dev-save-trial-cpu-limit',
+      '--db-name',
+      'takumaru-dev-save-trial-db-cpu-limit',
+      '--token-file',
+      secretsPath,
+      '--summary-out',
+      summaryPath,
+      '--skip-telemetry',
+      '--skip-tail',
+    ]);
+    const summary = JSON.parse(readFileSync(summaryPath, 'utf8'));
+    assert.equal(summary.cpuLimitErrorCount, 1);
+    const c3 = summary.cases.find((c) => c.id === '03-md-warm-multi-shiki');
+    assert.equal(c3.cpuLimitError, true);
+    assert.equal(c3.status, 503);
+  } finally {
+    await new Promise((resolveClose) => server.close(resolveClose));
+    sqliteDb.close();
+  }
+
+  // Verify scoped REST Worker delete + verified 404 absence and token scrubbing.
+  let scriptPresent = true;
+  const cfMockServer = createServer((req, res) => {
+    const reqUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
+    if (reqUrl.pathname === '/client/v4/accounts/acct-1/workers/scripts/takumaru-dev-save-trial-51230649714-1') {
+      if (req.method === 'DELETE') {
+        if (!scriptPresent) {
+          res.writeHead(404, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ success: false, errors: [{ code: 10007, message: 'workers.api.error.script_not_found' }] }));
+          return;
+        }
+        scriptPresent = false;
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ success: true, result: null }));
+        return;
+      }
+      if (req.method === 'GET') {
+        if (!scriptPresent) {
+          res.writeHead(404, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ success: false, errors: [{ code: 10007, message: 'workers.api.error.script_not_found' }] }));
+          return;
+        }
+        res.writeHead(200, { 'content-type': 'application/javascript' });
+        res.end('export default {};');
+        return;
+      }
+    }
+    res.writeHead(403, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ success: false, errors: [{ code: 9109, message: 'Unauthorized Bearer secret-should-scrub' }] }));
+  });
+
+  await new Promise((resolveListen) => cfMockServer.listen(0, '127.0.0.1', resolveListen));
+  const cfApiBase = `http://127.0.0.1:${cfMockServer.address().port}/client/v4`;
+  try {
+    const firstDelete = await cleanupMod.deleteAndVerifyWorkerScript({
+      accountId: 'acct-1',
+      apiToken: 'mock-cf-token',
+      workerName: 'takumaru-dev-save-trial-51230649714-1',
+      apiBaseUrl: cfApiBase,
+      verifyDelayMs: 10,
+    });
+    assert.equal(firstDelete.ok, true);
+    assert.equal(firstDelete.alreadyAbsent, false);
+    assert.equal(firstDelete.verifiedAbsent, true);
+
+    const secondDelete = await cleanupMod.deleteAndVerifyWorkerScript({
+      accountId: 'acct-1',
+      apiToken: 'mock-cf-token',
+      workerName: 'takumaru-dev-save-trial-51230649714-1',
+      apiBaseUrl: cfApiBase,
+      verifyDelayMs: 10,
+    });
+    assert.equal(secondDelete.ok, true);
+    assert.equal(secondDelete.alreadyAbsent, true);
+    assert.equal(secondDelete.verifiedAbsent, true);
+
+    const scrubRes = cleanupMod.scrubErrorText('Authorization: Bearer super-secret-token CLOUDFLARE_API_TOKEN=abc123');
+    assert.doesNotMatch(scrubRes, /super-secret-token|abc123/);
+  } finally {
+    await new Promise((resolveClose) => cfMockServer.close(resolveClose));
+  }
 });

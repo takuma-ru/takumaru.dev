@@ -81,6 +81,14 @@ jobs:
             echo "TRIAL_SUMMARY_OUT=${TRIAL_SUMMARY_OUT}"
           } >> "${GITHUB_ENV}"
 
+      - name: Ensure previous trial Worker is absent before creating new resources
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node scripts/trial-save-cleanup.mjs --worker-name "takumaru-dev-save-trial-51230649714-1"
+
       - name: Create scratch D1, deploy throwaway Worker, and run CPU trial
         shell: bash
         env:
@@ -139,6 +147,7 @@ jobs:
           ' "${TRIAL_WRANGLER_CONFIG}" "${TRIAL_WORKER_NAME}" "${TRIAL_DB_NAME}" "${TRIAL_DB_ID}"
 
           pnpm exec wrangler d1 migrations apply "${TRIAL_DB_NAME}" --config "${TRIAL_WRANGLER_CONFIG}" --remote --force
+          pnpm exec wrangler d1 execute "${TRIAL_DB_NAME}" --config "${TRIAL_WRANGLER_CONFIG}" --remote --yes --file trial/seed-scratch-fixture.sql
 
           DEPLOY_LOG="$(mktemp "${RUNNER_TEMP}/wrangler-deploy.XXXXXX")"
           pnpm exec wrangler deploy --config "${TRIAL_WRANGLER_CONFIG}" --secrets-file "${TRIAL_SECRETS_FILE}" | tee "${DEPLOY_LOG}"
@@ -178,7 +187,10 @@ jobs:
             --db-name "${TRIAL_DB_NAME}" \
             --token-file "${TRIAL_SECRETS_FILE}" \
             --wrangler-config "${TRIAL_WRANGLER_CONFIG}" \
-            --summary-out "${TRIAL_SUMMARY_OUT}"
+            --summary-out "${TRIAL_SUMMARY_OUT}" \
+            --skip-tail \
+            --telemetry-wait-ms 40000 \
+            --telemetry-poll-ms 8000
 
       - name: Always clean up throwaway Worker, scratch D1, and temp secrets
         if: always()

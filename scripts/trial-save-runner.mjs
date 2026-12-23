@@ -12,6 +12,13 @@ function sleep(ms) {
   return new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 }
 
+export function scrubSensitiveText(text) {
+  if (typeof text !== 'string') return '';
+  return text
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]')
+    .replace(/(TRIAL_SAVE_TOKEN|CLOUDFLARE_API_TOKEN)\s*[:=]\s*\S+/gi, '$1=[REDACTED]');
+}
+
 function parseArgs(argv) {
   const opts = {
     baseUrl: process.env.TRIAL_BASE_URL ?? '',
@@ -23,8 +30,9 @@ function parseArgs(argv) {
     initialRevision: 1,
     skipTelemetry: false,
     skipTail: false,
-    telemetryWaitMs: 60_000,
-    telemetryPollMs: 12_000,
+    telemetryWaitMs: 40_000,
+    telemetryPollMs: 8_000,
+    requestTimeoutMs: 15_000,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -36,8 +44,9 @@ function parseArgs(argv) {
     else if (flag === '--wrangler-config') opts.wranglerConfig = argv[++i] ?? '';
     else if (flag === '--summary-out') opts.summaryOut = argv[++i] ?? '';
     else if (flag === '--initial-revision') opts.initialRevision = Number(argv[++i] ?? 1);
-    else if (flag === '--telemetry-wait-ms') opts.telemetryWaitMs = Number(argv[++i] ?? 60_000);
-    else if (flag === '--telemetry-poll-ms') opts.telemetryPollMs = Number(argv[++i] ?? 12_000);
+    else if (flag === '--telemetry-wait-ms') opts.telemetryWaitMs = Number(argv[++i] ?? 40_000);
+    else if (flag === '--telemetry-poll-ms') opts.telemetryPollMs = Number(argv[++i] ?? 8_000);
+    else if (flag === '--request-timeout-ms') opts.requestTimeoutMs = Number(argv[++i] ?? 15_000);
     else if (flag === '--skip-telemetry') opts.skipTelemetry = true;
     else if (flag === '--skip-tail') opts.skipTail = true;
     else throw new Error(`Unknown option: ${flag}`);
@@ -79,12 +88,6 @@ export function classifyCpuLimitError({ status, contentType, bodyText }) {
     }
   }
   return false;
-}
-
-function assertCondition(cond, message) {
-  if (!cond) {
-    throw new Error(message);
-  }
 }
 
 export function readTelemetryField(event, dottedKey) {
@@ -151,6 +154,7 @@ function startSanitizedTail({ workerName, wranglerConfig, allowedPaths }) {
   let stderrSummary = '';
   let child = null;
   let buffer = '';
+  let stopped = false;
 
   try {
     child = spawn(
@@ -167,7 +171,7 @@ function startSanitizedTail({ workerName, wranglerConfig, allowedPaths }) {
       async stop() {
         return {
           available: false,
-          reason: error instanceof Error ? error.message : String(error),
+          reason: scrubSensitiveText(error instanceof Error ? error.message : String(error)),
           events: [],
         };
       },
@@ -176,6 +180,15 @@ function startSanitizedTail({ workerName, wranglerConfig, allowedPaths }) {
 
   let settledExit = null;
   let connected = false;
+
+  const forceKillOnExit = () => {
+    if (child && settledExit === null) {
+      try {
+        child.kill('SIGKILL');
+      } catch {}
+    }
+  };
+  process.once('exit', forceKillOnExit);
 
   child.stdout.on('data', (chunk) => {
     buffer += chunk.toString('utf8');
@@ -216,31 +229,46 @@ function startSanitizedTail({ workerName, wranglerConfig, allowedPaths }) {
     if (/Connected to/i.test(text)) {
       connected = true;
     }
-    if (stderrSummary.length < 400) {
-      stderrSummary += text.replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]').slice(0, 400 - stderrSummary.length);
+    if (stderrSummary.length < 300) {
+      stderrSummary += scrubSensitiveText(text).slice(0, 300 - stderrSummary.length);
     }
   });
 
   child.on('exit', (code) => {
     settledExit = code;
+    process.removeListener('exit', forceKillOnExit);
   });
 
   return {
     async waitReady() {
-      const deadline = Date.now() + 4500;
+      const deadline = Date.now() + 4000;
       while (Date.now() < deadline) {
         if (connected || settledExit !== null) break;
         await sleep(200);
       }
     },
     async stop() {
+      if (stopped) {
+        return { available: false, reason: 'already_stopped', events: records };
+      }
+      stopped = true;
+      process.removeListener('exit', forceKillOnExit);
       if (child && settledExit === null) {
-        child.kill('SIGTERM');
-        await sleep(400);
+        try {
+          child.kill('SIGTERM');
+        } catch {}
+        await sleep(250);
         if (settledExit === null) {
-          child.kill('SIGKILL');
+          try {
+            child.kill('SIGKILL');
+          } catch {}
         }
       }
+      try {
+        child?.stdout?.destroy();
+        child?.stderr?.destroy();
+        child?.unref();
+      } catch {}
       if (records.length === 0 && settledExit !== null && settledExit !== 0) {
         return {
           available: false,
@@ -257,14 +285,14 @@ function startSanitizedTail({ workerName, wranglerConfig, allowedPaths }) {
   };
 }
 
-async function timedRequest(baseUrl, path, init, { retryColdEdge = false } = {}) {
+async function timedRequest(baseUrl, path, init, { retryColdEdge = false, timeoutMs = 15_000 } = {}) {
   const url = `${baseUrl.replace(/\/+$/, '')}${path}`;
-  const maxAttempts = retryColdEdge ? 6 : 1;
+  const maxAttempts = retryColdEdge ? 5 : 1;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     const started = performance.now();
     try {
-      const res = await fetch(url, init);
+      const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
       const bodyText = await res.text();
       const httpDurationMs = Math.round((performance.now() - started) * 100) / 100;
       const contentType = res.headers.get('content-type') ?? '';
@@ -276,7 +304,7 @@ async function timedRequest(baseUrl, path, init, { retryColdEdge = false } = {})
         attempt < maxAttempts &&
         (res.status === 530 || (res.status === 404 && contentType.includes('text/html')));
       if (isEdgeNotPropagated) {
-        await sleep(2000);
+        await sleep(1500);
         continue;
       }
 
@@ -290,6 +318,14 @@ async function timedRequest(baseUrl, path, init, { retryColdEdge = false } = {})
       }
 
       const cpuLimitError = classifyCpuLimitError({ status: res.status, contentType, bodyText });
+      const errorDetail = !res.ok
+        ? scrubSensitiveText(
+            typeof json?.error === 'string'
+              ? json.error
+              : bodyText.slice(0, 160).replace(/\s+/g, ' ').trim()
+          )
+        : null;
+
       return {
         path,
         httpDurationMs,
@@ -298,11 +334,11 @@ async function timedRequest(baseUrl, path, init, { retryColdEdge = false } = {})
         contentType,
         json,
         cpuLimitError,
-        errorSnippet: !res.ok && !json ? bodyText.slice(0, 160).replace(/\s+/g, ' ').trim() : null,
+        errorDetail,
       };
     } catch (error) {
       if (retryColdEdge && attempt < maxAttempts) {
-        await sleep(2000);
+        await sleep(1500);
         continue;
       }
       throw error;
@@ -329,7 +365,6 @@ async function queryObservabilityTelemetry({
   const endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/workers/observability/telemetry/query`;
   const deadline = Date.now() + waitMs;
   let lastMatched = [];
-  let lastStatus = null;
 
   while (true) {
     const payload = {
@@ -355,15 +390,25 @@ async function queryObservabilityTelemetry({
       },
     };
 
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-    lastStatus = res.status;
+    let res;
+    try {
+      res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch (error) {
+      return {
+        available: false,
+        httpStatus: null,
+        reason: `telemetry_fetch_error: ${scrubSensitiveText(error instanceof Error ? error.message : String(error)).slice(0, 120)}`,
+        events: [],
+      };
+    }
 
     if (res.status === 401 || res.status === 403) {
       return {
@@ -375,10 +420,18 @@ async function queryObservabilityTelemetry({
     }
 
     if (!res.ok) {
+      let apiCode = '';
+      try {
+        const errBody = await res.json();
+        const firstErr = Array.isArray(errBody?.errors) ? errBody.errors[0] : null;
+        if (firstErr) {
+          apiCode = ` (${firstErr.code ?? 'err'}: ${scrubSensitiveText(String(firstErr.message ?? '')).slice(0, 80)})`;
+        }
+      } catch {}
       return {
         available: false,
         httpStatus: res.status,
-        reason: `telemetry_http_${res.status}`,
+        reason: `telemetry_http_${res.status}${apiCode}`,
         events: [],
       };
     }
@@ -440,22 +493,32 @@ async function queryGraphqlCpu({ accountId, apiToken, workerName, startMs, endMs
     }
   }`;
 
-  const res = await fetch('https://api.cloudflare.com/client/v4/graphql', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      query,
-      variables: {
-        accountTag: accountId,
-        datetimeStart: new Date(startMs - 120_000).toISOString(),
-        datetimeEnd: new Date(endMs + 120_000).toISOString(),
-        scriptName: workerName,
+  let res;
+  try {
+    res = await fetch('https://api.cloudflare.com/client/v4/graphql', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiToken}`,
+        'Content-Type': 'application/json',
       },
-    }),
-  });
+      body: JSON.stringify({
+        query,
+        variables: {
+          accountTag: accountId,
+          datetimeStart: new Date(startMs - 120_000).toISOString(),
+          datetimeEnd: new Date(endMs + 120_000).toISOString(),
+          scriptName: workerName,
+        },
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (error) {
+    return {
+      available: false,
+      httpStatus: null,
+      reason: `graphql_fetch_error: ${scrubSensitiveText(error instanceof Error ? error.message : String(error)).slice(0, 120)}`,
+    };
+  }
 
   if (res.status === 401 || res.status === 403) {
     return { available: false, httpStatus: res.status, reason: 'permission_denied_or_unauthorized' };
@@ -469,7 +532,7 @@ async function queryGraphqlCpu({ accountId, apiToken, workerName, startMs, endMs
     return {
       available: false,
       httpStatus: res.status,
-      reason: String(body.errors[0]?.message ?? 'graphql_error').slice(0, 120),
+      reason: scrubSensitiveText(String(body.errors[0]?.message ?? 'graphql_error')).slice(0, 120),
     };
   }
 
@@ -572,9 +635,11 @@ function formatMarkdownSummary(report) {
   const lines = [
     '## Save Worker CPU Trial Report',
     '',
+    `- Status: **${report.ok ? 'passed' : 'failed'}**`,
     `- Worker: \`${report.workerName || 'local'}\``,
     `- Scratch D1: \`${report.dbName || 'local'}\``,
     `- CPU-limit errors observed: **${report.cpuLimitErrorCount}**`,
+    `- Assertion errors: **${report.assertionErrors.length}**`,
     `- Observability REST telemetry: \`${report.telemetry.observability.available ? 'available' : `unavailable (${report.telemetry.observability.reason})`}\``,
     `- GraphQL Analytics: \`${report.telemetry.graphql.available ? 'available' : `unavailable (${report.telemetry.graphql.reason})`}\``,
     `- Wrangler Tail outcomes: \`${report.telemetry.tail.available ? 'available' : `unavailable (${report.telemetry.tail.reason})`}\``,
@@ -595,7 +660,18 @@ function formatMarkdownSummary(report) {
     );
   }
 
-  if (report.telemetry.graphql.available && Array.isArray(report.telemetry.graphql.rows) && report.telemetry.graphql.rows.length > 0) {
+  if (report.assertionErrors.length > 0) {
+    lines.push('', '### Assertion Errors', '');
+    for (const err of report.assertionErrors) {
+      lines.push(`- \`${err.caseId}\`: ${err.message}`);
+    }
+  }
+
+  if (
+    report.telemetry.graphql.available &&
+    Array.isArray(report.telemetry.graphql.rows) &&
+    report.telemetry.graphql.rows.length > 0
+  ) {
     lines.push('', '### GraphQL `workersInvocationsAdaptive` Quantiles', '');
     lines.push('| Status | Requests | Errors | P50 CPU (ms) | P75 CPU (ms) | P90 CPU (ms) | P99 CPU (ms) |');
     lines.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: |');
@@ -637,13 +713,10 @@ export async function main(argv = process.argv.slice(2)) {
         })
       : null;
 
-  if (tailHandle) {
-    await tailHandle.waitReady();
-  }
-
   const startMs = Date.now();
   const cases = [];
   const rayIds = new Set();
+  const assertionErrors = [];
   const authHeaders = {
     Authorization: `Bearer ${token}`,
     'Content-Type': 'application/json',
@@ -651,213 +724,332 @@ export async function main(argv = process.argv.slice(2)) {
 
   let mdFirstSucceeded = false;
   let htmlWorkJaSucceeded = false;
+  let tailSummary = { available: false, reason: opts.skipTail ? 'skipped_by_flag' : 'skipped', events: [] };
+
+  async function runCase(caseId, phase, fn) {
+    try {
+      const result = await fn();
+      if (result.cfRay) {
+        rayIds.add(result.cfRay.split('-')[0]);
+      }
+      cases.push({ id: caseId, phase, ...result });
+      return result;
+    } catch (error) {
+      const message = scrubSensitiveText(error instanceof Error ? error.message : String(error));
+      assertionErrors.push({ caseId, message });
+      if (error?.probeResult) {
+        const result = error.probeResult;
+        if (result.cfRay) rayIds.add(result.cfRay.split('-')[0]);
+        cases.push({ id: caseId, phase, ...result });
+      }
+      return null;
+    }
+  }
+
+  function failWithProbe(result, message) {
+    const detail = result?.errorDetail ? ` (${result.errorDetail})` : '';
+    const err = new Error(`${message}${detail}`);
+    err.probeResult = result;
+    throw err;
+  }
 
   try {
-    // 1. Cold first request: Markdown + inline HTML + XSS stripping + uncached Shiki TS
-    const c1 = await timedRequest(
-      opts.baseUrl,
-      '/trial/01-md-first/save',
-      {
-        method: 'POST',
-        headers: authHeaders,
-        body: JSON.stringify({
-          type: 'note',
-          slug: 'banner-reload-flash',
-          locale: 'en',
-          format: 'markdown',
-          source: fixtures.mdFirstSource,
-          expectedRevision: fixtures.initialRevision,
-        }),
-      },
-      { retryColdEdge: true }
-    );
-    if (c1.cfRay) rayIds.add(c1.cfRay.split('-')[0]);
-    if (!c1.cpuLimitError) {
-      assertCondition(c1.status === 200 && c1.json?.ok === true, `Case 01 failed: HTTP ${c1.status}`);
-      assertCondition(c1.json.unchanged === false, 'Case 01 expected unchanged=false');
-      assertCondition(c1.json.contentRevision === fixtures.initialRevision + 1, 'Case 01 revision did not increment');
-      assertCondition(c1.json.sectionCount === 2, 'Case 01 expected 2 outline sections');
-      mdFirstSucceeded = true;
+    if (tailHandle) {
+      await tailHandle.waitReady();
     }
-    cases.push({ id: '01-md-first', phase: 'first', ...c1 });
+
+    // 1. Cold first request: Markdown + inline HTML + XSS stripping + uncached Shiki TS
+    await runCase('01-md-first', 'first', async () => {
+      const c1 = await timedRequest(
+        opts.baseUrl,
+        '/trial/01-md-first/save',
+        {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            type: 'note',
+            slug: 'banner-reload-flash',
+            locale: 'en',
+            format: 'markdown',
+            source: fixtures.mdFirstSource,
+            expectedRevision: fixtures.initialRevision,
+          }),
+        },
+        { retryColdEdge: true, timeoutMs: opts.requestTimeoutMs }
+      );
+      if (!c1.cpuLimitError) {
+        if (c1.status !== 200 || c1.json?.ok !== true) {
+          failWithProbe(c1, `Case 01 failed: HTTP ${c1.status}`);
+        }
+        if (c1.json.unchanged !== false) failWithProbe(c1, 'Case 01 expected unchanged=false');
+        if (c1.json.contentRevision !== fixtures.initialRevision + 1) {
+          failWithProbe(c1, 'Case 01 revision did not increment');
+        }
+        if (c1.json.sectionCount !== 2) failWithProbe(c1, 'Case 01 expected 2 outline sections');
+        mdFirstSucceeded = true;
+      }
+      return c1;
+    });
 
     // 2. Warm single-grammar uncached Shiki TS
-    const c2 = await timedRequest(opts.baseUrl, '/trial/02-md-warm-uncached-ts/save', {
-      method: 'POST',
-      headers: authHeaders,
-      body: JSON.stringify({
-        type: 'note',
-        slug: 'font-transfer-unicode-range',
-        locale: 'en',
-        format: 'markdown',
-        source: fixtures.mdWarmTsSource,
-        expectedRevision: fixtures.initialRevision,
-      }),
+    await runCase('02-md-warm-uncached-ts', 'warm', async () => {
+      const c2 = await timedRequest(
+        opts.baseUrl,
+        '/trial/02-md-warm-uncached-ts/save',
+        {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            type: 'note',
+            slug: 'font-transfer-unicode-range',
+            locale: 'en',
+            format: 'markdown',
+            source: fixtures.mdWarmTsSource,
+            expectedRevision: fixtures.initialRevision,
+          }),
+        },
+        { timeoutMs: opts.requestTimeoutMs }
+      );
+      if (!c2.cpuLimitError) {
+        if (c2.status !== 200 || c2.json?.ok !== true) {
+          failWithProbe(c2, `Case 02 failed: HTTP ${c2.status}`);
+        }
+        if (c2.json.contentRevision !== fixtures.initialRevision + 1) {
+          failWithProbe(c2, 'Case 02 revision did not increment');
+        }
+      }
+      return c2;
     });
-    if (c2.cfRay) rayIds.add(c2.cfRay.split('-')[0]);
-    if (!c2.cpuLimitError) {
-      assertCondition(c2.status === 200 && c2.json?.ok === true, `Case 02 failed: HTTP ${c2.status}`);
-      assertCondition(c2.json.contentRevision === fixtures.initialRevision + 1, 'Case 02 revision did not increment');
-    }
-    cases.push({ id: '02-md-warm-uncached-ts', phase: 'warm', ...c2 });
 
     // 3. Warm multi-grammar uncached Shiki (tsx, vue, css, json, shellscript)
-    const c3 = await timedRequest(opts.baseUrl, '/trial/03-md-warm-multi-shiki/save', {
-      method: 'POST',
-      headers: authHeaders,
-      body: JSON.stringify({
-        type: 'note',
-        slug: 'webkit-view-transition-startup',
-        locale: 'en',
-        format: 'markdown',
-        source: fixtures.mdMultiSource,
-        expectedRevision: fixtures.initialRevision,
-      }),
+    await runCase('03-md-warm-multi-shiki', 'warm', async () => {
+      const c3 = await timedRequest(
+        opts.baseUrl,
+        '/trial/03-md-warm-multi-shiki/save',
+        {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            type: 'note',
+            slug: 'webkit-view-transition-startup',
+            locale: 'en',
+            format: 'markdown',
+            source: fixtures.mdMultiSource,
+            expectedRevision: fixtures.initialRevision,
+          }),
+        },
+        { timeoutMs: opts.requestTimeoutMs }
+      );
+      if (!c3.cpuLimitError) {
+        if (c3.status !== 200 || c3.json?.ok !== true) {
+          failWithProbe(c3, `Case 03 failed: HTTP ${c3.status}`);
+        }
+        if (c3.json.contentRevision !== fixtures.initialRevision + 1) {
+          failWithProbe(c3, 'Case 03 revision did not increment');
+        }
+      }
+      return c3;
     });
-    if (c3.cfRay) rayIds.add(c3.cfRay.split('-')[0]);
-    if (!c3.cpuLimitError) {
-      assertCondition(c3.status === 200 && c3.json?.ok === true, `Case 03 failed: HTTP ${c3.status}`);
-      assertCondition(c3.json.contentRevision === fixtures.initialRevision + 1, 'Case 03 revision did not increment');
-    }
-    cases.push({ id: '03-md-warm-multi-shiki', phase: 'warm', ...c3 });
 
     // 4. Warm HTML + Japanese Work outline + SQL-hostile characters + uncached Shiki
-    const c4 = await timedRequest(opts.baseUrl, '/trial/04-html-warm-work-ja/save', {
-      method: 'POST',
-      headers: authHeaders,
-      body: JSON.stringify({
-        type: 'work',
-        slug: 'vue-swipe-modal',
-        locale: 'ja',
-        format: 'html',
-        source: fixtures.htmlWorkJaSource,
-        expectedRevision: fixtures.initialRevision,
-      }),
-    });
-    if (c4.cfRay) rayIds.add(c4.cfRay.split('-')[0]);
-    if (!c4.cpuLimitError) {
-      assertCondition(c4.status === 200 && c4.json?.ok === true, `Case 04 failed: HTTP ${c4.status}`);
-      assertCondition(
-        JSON.stringify(c4.json.beforeIds) === JSON.stringify(['section-ライブデモ', 'section-最小限の-vue-実装例']),
-        'Case 04 expected JA work beforeIds'
+    await runCase('04-html-warm-work-ja', 'warm', async () => {
+      const c4 = await timedRequest(
+        opts.baseUrl,
+        '/trial/04-html-warm-work-ja/save',
+        {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            type: 'work',
+            slug: 'vue-swipe-modal',
+            locale: 'ja',
+            format: 'html',
+            source: fixtures.htmlWorkJaSource,
+            expectedRevision: fixtures.initialRevision,
+          }),
+        },
+        { timeoutMs: opts.requestTimeoutMs }
       );
-      htmlWorkJaSucceeded = true;
-    }
-    cases.push({ id: '04-html-warm-work-ja', phase: 'warm', ...c4 });
+      if (!c4.cpuLimitError) {
+        if (c4.status !== 200 || c4.json?.ok !== true) {
+          failWithProbe(c4, `Case 04 failed: HTTP ${c4.status}`);
+        }
+        if (
+          JSON.stringify(c4.json.beforeIds) !==
+          JSON.stringify(['section-ライブデモ', 'section-最小限の-vue-実装例'])
+        ) {
+          failWithProbe(c4, 'Case 04 expected JA work beforeIds');
+        }
+        htmlWorkJaSucceeded = true;
+      }
+      return c4;
+    });
 
     // 5. Revision-guard conflict
-    const staleExpectedRevision = mdFirstSucceeded ? fixtures.initialRevision : fixtures.initialRevision + 99;
-    const c5 = await timedRequest(opts.baseUrl, '/trial/05-revision-conflict/save', {
-      method: 'POST',
-      headers: authHeaders,
-      body: JSON.stringify({
-        type: 'note',
-        slug: 'banner-reload-flash',
-        locale: 'en',
-        format: 'markdown',
-        source: fixtures.mdFirstSource,
-        expectedRevision: staleExpectedRevision,
-      }),
+    await runCase('05-revision-conflict', 'warm', async () => {
+      const staleExpectedRevision = mdFirstSucceeded
+        ? fixtures.initialRevision
+        : fixtures.initialRevision + 99;
+      const c5 = await timedRequest(
+        opts.baseUrl,
+        '/trial/05-revision-conflict/save',
+        {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            type: 'note',
+            slug: 'banner-reload-flash',
+            locale: 'en',
+            format: 'markdown',
+            source: fixtures.mdFirstSource,
+            expectedRevision: staleExpectedRevision,
+          }),
+        },
+        { timeoutMs: opts.requestTimeoutMs }
+      );
+      if (c5.status !== 409 || c5.json?.ok !== false) {
+        failWithProbe(c5, `Case 05 expected 409, got ${c5.status}`);
+      }
+      return c5;
     });
-    if (c5.cfRay) rayIds.add(c5.cfRay.split('-')[0]);
-    assertCondition(c5.status === 409 && c5.json?.ok === false, `Case 05 expected 409, got ${c5.status}`);
-    cases.push({ id: '05-revision-conflict', phase: 'warm', ...c5 });
 
     // 6. Auth fail closed
-    const c6a = await timedRequest(opts.baseUrl, '/trial/06-auth-missing/save', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'note', slug: 'banner-reload-flash', format: 'markdown', source: 'x' }),
+    await runCase('06-auth-missing', 'warm', async () => {
+      const c6a = await timedRequest(
+        opts.baseUrl,
+        '/trial/06-auth-missing/save',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'note',
+            slug: 'banner-reload-flash',
+            format: 'markdown',
+            source: 'x',
+          }),
+        },
+        { timeoutMs: opts.requestTimeoutMs }
+      );
+      if (c6a.status !== 401) failWithProbe(c6a, `Case 06a expected 401, got ${c6a.status}`);
+      return c6a;
     });
-    assertCondition(c6a.status === 401, `Case 06a expected 401, got ${c6a.status}`);
-    cases.push({ id: '06-auth-missing', phase: 'warm', ...c6a });
 
-    const c6b = await timedRequest(opts.baseUrl, '/trial/06-auth-wrong/save', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer wrong-token-value-1234', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'note', slug: 'banner-reload-flash', format: 'markdown', source: 'x' }),
+    await runCase('06-auth-wrong', 'warm', async () => {
+      const c6b = await timedRequest(
+        opts.baseUrl,
+        '/trial/06-auth-wrong/save',
+        {
+          method: 'POST',
+          headers: { Authorization: 'Bearer wrong-token-value-1234', 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'note',
+            slug: 'banner-reload-flash',
+            format: 'markdown',
+            source: 'x',
+          }),
+        },
+        { timeoutMs: opts.requestTimeoutMs }
+      );
+      if (c6b.status !== 401) failWithProbe(c6b, `Case 06b expected 401, got ${c6b.status}`);
+      return c6b;
     });
-    assertCondition(c6b.status === 401, `Case 06b expected 401, got ${c6b.status}`);
-    cases.push({ id: '06-auth-wrong', phase: 'warm', ...c6b });
 
-    const c6c = await timedRequest(
-      opts.baseUrl,
-      '/trial/06-auth-read/read?type=note&slug=banner-reload-flash&locale=en',
-      { method: 'GET' }
-    );
-    assertCondition(c6c.status === 401, `Case 06c expected 401, got ${c6c.status}`);
-    cases.push({ id: '06-auth-read', phase: 'warm', ...c6c });
+    await runCase('06-auth-read', 'warm', async () => {
+      const c6c = await timedRequest(
+        opts.baseUrl,
+        '/trial/06-auth-read/read?type=note&slug=banner-reload-flash&locale=en',
+        { method: 'GET' },
+        { timeoutMs: opts.requestTimeoutMs }
+      );
+      if (c6c.status !== 401) failWithProbe(c6c, `Case 06c expected 401, got ${c6c.status}`);
+      return c6c;
+    });
 
     // 7. D1 roundtrip assertions
     if (mdFirstSucceeded) {
-      const c7a = await timedRequest(
-        opts.baseUrl,
-        '/trial/07-roundtrip-note-en/read?type=note&slug=banner-reload-flash&locale=en',
-        { method: 'GET', headers: { Authorization: `Bearer ${token}` } }
-      );
-      if (c7a.cfRay) rayIds.add(c7a.cfRay.split('-')[0]);
-      assertCondition(c7a.status === 200 && c7a.json?.ok === true, `Case 07a failed: HTTP ${c7a.status}`);
-      assertCondition(c7a.json.raw.bodySource === fixtures.mdFirstSource, 'Case 07a bodySource mismatch');
-      assertCondition(c7a.json.raw.bodyFormat === 'markdown', 'Case 07a bodyFormat mismatch');
-      const renderedHtml = c7a.json.raw.bodyRenderedHtml ?? '';
-      assertCondition(
-        !/<script|onerror=|javascript:/i.test(renderedHtml),
-        'Case 07a rendered HTML failed XSS check'
-      );
-      assertCondition(
-        renderedHtml.includes('id="section-trial-markdown-heading"') &&
-          renderedHtml.includes('id="section-inline-html-subheading"'),
-        'Case 07a missing expected outline heading IDs'
-      );
-      assertCondition(
-        renderedHtml.includes('data-lang="typescript"') &&
-          stripHtmlTagsAndEntities(renderedHtml).includes(fixtures.mdFirstSnippet),
-        'Case 07a missing uncached Shiki TS output or plaintext fidelity'
-      );
-      assertCondition(
-        c7a.json.detail?.safeBodyHtml === renderedHtml,
-        'Case 07a detail readback did not match stored pre-rendered HTML'
-      );
-      cases.push({ id: '07-roundtrip-note-en', phase: 'warm', ...c7a });
+      await runCase('07-roundtrip-note-en', 'warm', async () => {
+        const c7a = await timedRequest(
+          opts.baseUrl,
+          '/trial/07-roundtrip-note-en/read?type=note&slug=banner-reload-flash&locale=en',
+          { method: 'GET', headers: { Authorization: `Bearer ${token}` } },
+          { timeoutMs: opts.requestTimeoutMs }
+        );
+        if (c7a.status !== 200 || c7a.json?.ok !== true) {
+          failWithProbe(c7a, `Case 07a failed: HTTP ${c7a.status}`);
+        }
+        if (c7a.json.raw.bodySource !== fixtures.mdFirstSource) {
+          failWithProbe(c7a, 'Case 07a bodySource mismatch');
+        }
+        if (c7a.json.raw.bodyFormat !== 'markdown') {
+          failWithProbe(c7a, 'Case 07a bodyFormat mismatch');
+        }
+        const renderedHtml = c7a.json.raw.bodyRenderedHtml ?? '';
+        if (/<script|onerror=|javascript:/i.test(renderedHtml)) {
+          failWithProbe(c7a, 'Case 07a rendered HTML failed XSS check');
+        }
+        if (
+          !renderedHtml.includes('id="section-trial-markdown-heading"') ||
+          !renderedHtml.includes('id="section-inline-html-subheading"')
+        ) {
+          failWithProbe(c7a, 'Case 07a missing expected outline heading IDs');
+        }
+        if (
+          !renderedHtml.includes('data-lang="typescript"') ||
+          !stripHtmlTagsAndEntities(renderedHtml).includes(fixtures.mdFirstSnippet)
+        ) {
+          failWithProbe(c7a, 'Case 07a missing uncached Shiki TS output or plaintext fidelity');
+        }
+        if (c7a.json.detail?.safeBodyHtml !== renderedHtml) {
+          failWithProbe(c7a, 'Case 07a detail readback did not match stored pre-rendered HTML');
+        }
+        return c7a;
+      });
     }
 
     if (htmlWorkJaSucceeded) {
-      const c7b = await timedRequest(
-        opts.baseUrl,
-        '/trial/07-roundtrip-work-ja/read?type=work&slug=vue-swipe-modal&locale=ja',
-        { method: 'GET', headers: { Authorization: `Bearer ${token}` } }
-      );
-      if (c7b.cfRay) rayIds.add(c7b.cfRay.split('-')[0]);
-      assertCondition(c7b.status === 200 && c7b.json?.ok === true, `Case 07b failed: HTTP ${c7b.status}`);
-      assertCondition(c7b.json.raw.bodySource === fixtures.htmlWorkJaSource, 'Case 07b bodySource mismatch');
-      const renderedHtml = c7b.json.raw.bodyRenderedHtml ?? '';
-      assertCondition(!/<script/i.test(renderedHtml), 'Case 07b rendered HTML contains script tag');
-      assertCondition(
-        renderedHtml.includes('id="section-実装メモ"') &&
-          renderedHtml.includes('data-lang="typescript"') &&
-          stripHtmlTagsAndEntities(renderedHtml).includes(fixtures.htmlWorkSnippet),
-        'Case 07b missing Japanese outline ID or uncached Shiki output'
-      );
-      assertCondition(
-        JSON.stringify(c7b.json.detail?.beforeIds) ===
-          JSON.stringify(['section-ライブデモ', 'section-最小限の-vue-実装例']),
-        'Case 07b work outline beforeIds mismatch'
-      );
-      cases.push({ id: '07-roundtrip-work-ja', phase: 'warm', ...c7b });
+      await runCase('07-roundtrip-work-ja', 'warm', async () => {
+        const c7b = await timedRequest(
+          opts.baseUrl,
+          '/trial/07-roundtrip-work-ja/read?type=work&slug=vue-swipe-modal&locale=ja',
+          { method: 'GET', headers: { Authorization: `Bearer ${token}` } },
+          { timeoutMs: opts.requestTimeoutMs }
+        );
+        if (c7b.status !== 200 || c7b.json?.ok !== true) {
+          failWithProbe(c7b, `Case 07b failed: HTTP ${c7b.status}`);
+        }
+        if (c7b.json.raw.bodySource !== fixtures.htmlWorkJaSource) {
+          failWithProbe(c7b, 'Case 07b bodySource mismatch');
+        }
+        const renderedHtml = c7b.json.raw.bodyRenderedHtml ?? '';
+        if (/<script/i.test(renderedHtml)) {
+          failWithProbe(c7b, 'Case 07b rendered HTML contains script tag');
+        }
+        if (
+          !renderedHtml.includes('id="section-実装メモ"') ||
+          !renderedHtml.includes('data-lang="typescript"') ||
+          !stripHtmlTagsAndEntities(renderedHtml).includes(fixtures.htmlWorkSnippet)
+        ) {
+          failWithProbe(c7b, 'Case 07b missing Japanese outline ID or uncached Shiki output');
+        }
+        if (
+          JSON.stringify(c7b.json.detail?.beforeIds) !==
+          JSON.stringify(['section-ライブデモ', 'section-最小限の-vue-実装例'])
+        ) {
+          failWithProbe(c7b, 'Case 07b work outline beforeIds mismatch');
+        }
+        return c7b;
+      });
     }
   } finally {
-    // Allow brief window for tail buffer flush before closing tail process.
     if (tailHandle) {
-      await sleep(1500);
+      await sleep(1000);
+      tailSummary = await tailHandle.stop();
     }
   }
 
   const endMs = Date.now();
-  const tailSummary = tailHandle
-    ? await tailHandle.stop()
-    : { available: false, reason: 'skipped', events: [] };
-
   const sentPaths = new Set(cases.map((c) => c.path));
+
   const observabilitySummary = opts.skipTelemetry
     ? { available: false, reason: 'skipped', events: [] }
     : await queryObservabilityTelemetry({
@@ -866,7 +1058,7 @@ export async function main(argv = process.argv.slice(2)) {
         workerName: opts.workerName,
         startMs,
         endMs,
-        allowedPaths: sentPaths,
+        allowedPaths: sentPaths.size > 0 ? sentPaths : probePaths,
         rayIds,
         waitMs: opts.telemetryWaitMs,
         pollMs: opts.telemetryPollMs,
@@ -908,14 +1100,16 @@ export async function main(argv = process.argv.slice(2)) {
       telemetryOutcome,
       cpuLimitError,
       cfRay: item.cfRay,
+      errorDetail: item.errorDetail ?? null,
     };
   });
 
   const report = {
-    ok: true,
+    ok: assertionErrors.length === 0,
     workerName: opts.workerName,
     dbName: opts.dbName,
     cpuLimitErrorCount: enrichedCases.filter((c) => c.cpuLimitError).length,
+    assertionErrors,
     cases: enrichedCases,
     telemetry: {
       observability: {
@@ -943,11 +1137,17 @@ export async function main(argv = process.argv.slice(2)) {
   }
 
   console.log(JSON.stringify(report, null, 2));
+
+  if (assertionErrors.length > 0) {
+    throw new Error(
+      `Trial assertions failed (${assertionErrors.length}): ${assertionErrors.map((e) => `${e.caseId}: ${e.message}`).join('; ')}`
+    );
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main().catch((error) => {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(scrubSensitiveText(error instanceof Error ? error.message : String(error)));
     process.exitCode = 1;
   });
 }
