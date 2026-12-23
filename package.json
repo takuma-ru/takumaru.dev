@@ -13,13 +13,15 @@
     "content:get": "node scripts/content-cli.mjs get",
     "content:save": "node scripts/content-cli.mjs save",
     "content:backfill": "node scripts/content-cli.mjs backfill",
-    "deploy:dry-run": "wrangler deploy --dry-run"
+    "deploy:dry-run": "wrangler deploy --dry-run",
+    "trial:dry-run": "wrangler deploy --config trial/wrangler.trial.jsonc --dry-run"
   },
   "dependencies": {
     "@shikijs/langs-precompiled": "^4.6.1",
     "@takuma-ru/vue-swipe-modal": "5.0.5",
     "hono": "^5.0.0",
     "htmlparser2": "12.0.0",
+    "jose": "^6.3.1",
     "marked": "^18.4.2",
     "sanitize-html": "^2.18.2",
     "shiki": "^4.6.1",
