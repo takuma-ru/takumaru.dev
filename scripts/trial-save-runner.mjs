@@ -688,6 +688,8 @@ function formatMarkdownSummary(report) {
 export async function main(argv = process.argv.slice(2)) {
   const opts = parseArgs(argv);
   const token = readSecretToken(opts.tokenFile);
+  const liveTrial = !opts.skipTelemetry && new URL(opts.baseUrl).hostname.endsWith(".workers.dev");
+  if (liveTrial) await sleep(30_000); // Allow workers.dev routes to propagate.
   const runTag = `${opts.workerName || 'local'}-${Date.now().toString(36)}`;
   const fixtures = buildProbeCases(runTag, opts.initialRevision);
 
@@ -1064,6 +1066,7 @@ export async function main(argv = process.argv.slice(2)) {
         pollMs: opts.telemetryPollMs,
       });
 
+  if (liveTrial) await sleep(120_000); // Allow invocation analytics to ingest before the aggregate query.
   const graphqlSummary = opts.skipTelemetry
     ? { available: false, reason: 'skipped' }
     : await queryGraphqlCpu({
