@@ -217,6 +217,11 @@ jobs:
                 ? zonesRes.items.find((z) => typeof z?.name === 'string' && z.name.toLowerCase() === TARGET_ZONE)
                 : null;
             const zoneExists = Boolean(matchedZone);
+            console.log('zoneAccountMatches', matchedZone?.account?.id === accountId);
+            for (const scope of [`accounts/${encodedAccount}`, ...(matchedZone ? [`zones/${matchedZone.id}`] : [])]) {
+              const data = await cfGet(`/${scope}/access/identity_providers`);
+              console.log(scope.split('/')[0], data.http_status, data.cf_success, Array.isArray(data.result), data.result?.length > 0, Array.isArray(data.result) && data.result.some(isGoogleIdp));
+            }
 
             let dnsRes = {
               queried: false,
