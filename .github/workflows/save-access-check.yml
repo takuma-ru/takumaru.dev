@@ -218,6 +218,11 @@ jobs:
                 : null;
             const zoneExists = Boolean(matchedZone);
             console.log('dashboardAccountMatches', require('node:crypto').createHash('sha256').update(accountId).digest('hex') === 'a3dd2da10d8916bd468ab7271e7453ea28d0b4792d4f3ea143a692084cb1a8b7');
+            const tokenBase = `/accounts/${encodedAccount}/tokens`;
+            const verified = await cfGet(tokenBase + '/verify');
+            const details = verified.cf_success && verified.result?.id ? await cfGet(tokenBase + '/' + encodeURIComponent(verified.result.id)) : null;
+            const tokenLabel = details?.result?.name || verified.result?.name;
+            console.log('labelCheck', verified.http_status, details?.http_status, tokenLabel ? require('node:crypto').createHash('sha256').update(tokenLabel).digest('hex') === '07320804b66c315c25215fe63701058f5e2f847c8dfb0fe5b489e5e35408ca93' : 'unknown');
             console.log('zoneAccountMatches', matchedZone?.account?.id === accountId);
             for (const scope of [`accounts/${encodedAccount}`, ...(matchedZone ? [`zones/${matchedZone.id}`] : [])]) {
               const data = await cfGet(`/${scope}/access/identity_providers`);
