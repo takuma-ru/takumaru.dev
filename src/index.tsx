@@ -6,13 +6,11 @@ import type { PropsWithChildren } from 'hono/jsx';
 import { jsxRenderer } from 'hono/jsx-renderer';
 import { Layout } from './components/Layout';
 import { NotFoundPage } from './components/NotFoundPage';
-import { detailOutline } from './lib/detail-outline';
 import { NoteDetailPage } from './components/NoteDetailPage';
 import { PortfolioPage } from './components/PortfolioPage';
-import { getSwipeModalExampleCode, getSwipeModalOutlineHeadings } from './components/SwipeModalDemoSection';
+import { getSwipeModalExampleCode } from './components/SwipeModalDemoSection';
 import { WorkDetailPage } from './components/WorkDetailPage';
 import { WorksIndexPage } from './components/WorksIndexPage';
-import { getWorkExampleHeadings } from './components/WorkExamples';
 import {
   getLocaleBundle,
   KNOWS_ABOUT_TOPICS,
@@ -21,17 +19,17 @@ import {
 } from './data/portfolio';
 import {
   getNextWork,
-  getNoteBySlug,
+  getNoteDetail,
   getNotesIndex,
   getPortfolioContent,
   getTopicPage,
-  getWorkBySlug,
+  getWorkDetail,
   getWorksIndex,
   topicPath,
 } from './lib/content';
 import { buildPathBreadcrumbs } from './lib/breadcrumbs';
 import { registerCrawlRoutes } from './lib/crawl';
-import { highlightCodeBlock, highlightRichHtmlCodeBlocks } from './lib/highlight';
+import { highlightCodeBlock } from './lib/highlight';
 import { getOgImageAlt, getOgImagePath, OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH } from './lib/og';
 import type { SeoRenderProps } from './lib/seo';
 
@@ -118,9 +116,14 @@ async function renderWorkDetail(
   locale: Locale
 ): Promise<Response> {
   const bundle = getLocaleBundle(locale);
-  const work = await getWorkBySlug(c.env.DB, slug, locale);
+  const hasSwipeModalDemo = slug === 'vue-swipe-modal';
+  const [detail, nextWork, highlightedDemoHtml] = await Promise.all([
+    getWorkDetail(c.env.DB, slug, locale),
+    getNextWork(c.env.DB, slug, locale),
+    hasSwipeModalDemo ? highlightCodeBlock(getSwipeModalExampleCode(locale), 'vue') : Promise.resolve(undefined),
+  ]);
 
-  if (!work || !work.hasBody) {
+  if (!detail) {
     c.status(404);
     return c.render(<NotFoundPage message={bundle.notFound.workMessage} locale={locale} />, {
       lang: locale,
@@ -132,6 +135,7 @@ async function renderWorkDetail(
     });
   }
 
+  const { item: work, sections, beforeIds, afterIds } = detail;
   const encodedSlug = encodeURIComponent(work.slug);
   const enPath = `/works/${encodedSlug}`;
   const jaPath = `/ja/works/${encodedSlug}`;
@@ -139,23 +143,14 @@ async function renderWorkDetail(
   const alternateHref =
     locale === 'en' ? (work.hasJa ? jaPath : null) : work.hasEn ? enPath : null;
   const breadcrumbs = buildPathBreadcrumbs(currentPath, work.title);
-  const hasSwipeModalDemo = work.slug === 'vue-swipe-modal';
-  const beforeOutlineLabels = hasSwipeModalDemo ? getSwipeModalOutlineHeadings(locale) : [];
-  const afterOutlineLabels = getWorkExampleHeadings(work.slug, locale).map(({ label }) => label);
-  const outline = detailOutline(work.safeBodyHtml, beforeOutlineLabels, afterOutlineLabels);
-  const [nextWork, highlightedBodyHtml, highlightedDemoHtml] = await Promise.all([
-    getNextWork(c.env.DB, slug, locale),
-    highlightRichHtmlCodeBlocks(outline.body),
-    hasSwipeModalDemo ? highlightCodeBlock(getSwipeModalExampleCode(locale), 'vue') : Promise.resolve(undefined),
-  ]);
 
   return c.render(
     <WorkDetailPage
       nextWork={nextWork}
-      sections={outline.sections}
-      beforeOutlineIds={outline.beforeIds}
-      afterOutlineIds={outline.afterIds}
-      work={{ ...work, safeBodyHtml: highlightedBodyHtml }}
+      sections={sections}
+      beforeOutlineIds={beforeIds}
+      afterOutlineIds={afterIds}
+      work={work}
       locale={locale}
       breadcrumbs={breadcrumbs}
       alternateHref={alternateHref}
@@ -180,11 +175,11 @@ async function renderWorkDetail(
       authorName: bundle.authorName,
       sameAs: work.externalUrls.length > 0 ? work.externalUrls : undefined,
       extraStyles: [
-        ...(outline.sections.length ? ['/detail-outline.css'] : []),
+        ...(sections.length ? ['/detail-outline.css'] : []),
         ...(hasSwipeModalDemo ? ['/demos/vue-swipe-modal.css'] : []),
       ],
       extraScripts: [
-        ...(outline.sections.length ? ['/detail-outline.js'] : []),
+        ...(sections.length ? ['/detail-outline.js'] : []),
         ...(hasSwipeModalDemo ? ['/demos/vue-swipe-modal.js'] : []),
       ],
     }
@@ -197,9 +192,9 @@ async function renderNoteDetail(
   locale: Locale
 ): Promise<Response> {
   const bundle = getLocaleBundle(locale);
-  const note = await getNoteBySlug(c.env.DB, slug, locale);
+  const detail = await getNoteDetail(c.env.DB, slug, locale);
 
-  if (!note || !note.hasBody) {
+  if (!detail) {
     c.status(404);
     return c.render(<NotFoundPage message={bundle.notFound.noteMessage} locale={locale} />, {
       lang: locale,
@@ -211,6 +206,7 @@ async function renderNoteDetail(
     });
   }
 
+  const { item: note, sections } = detail;
   const encodedSlug = encodeURIComponent(note.slug);
   const enPath = `/notes/${encodedSlug}`;
   const jaPath = `/ja/notes/${encodedSlug}`;
@@ -219,13 +215,10 @@ async function renderNoteDetail(
     locale === 'en' ? (note.hasJa ? jaPath : null) : note.hasEn ? enPath : null;
   const breadcrumbs = buildPathBreadcrumbs(currentPath, note.title);
 
-  const outline = detailOutline(note.safeBodyHtml);
-  const highlightedBodyHtml = await highlightRichHtmlCodeBlocks(outline.body);
-
   return c.render(
     <NoteDetailPage
-      note={{ ...note, safeBodyHtml: highlightedBodyHtml }}
-      sections={outline.sections}
+      note={note}
+      sections={sections}
       locale={locale}
       breadcrumbs={breadcrumbs}
       alternateHref={alternateHref}
@@ -237,8 +230,8 @@ async function renderNoteDetail(
       canonicalPath: currentPath,
       alternates: buildAlternates(note.hasEn, note.hasJa, enPath, jaPath),
       pageType: 'note',
-      extraStyles: outline.sections.length ? ['/detail-outline.css'] : undefined,
-      extraScripts: outline.sections.length ? ['/detail-outline.js'] : undefined,
+      extraStyles: sections.length ? ['/detail-outline.css'] : undefined,
+      extraScripts: sections.length ? ['/detail-outline.js'] : undefined,
       breadcrumbs,
       imagePath: getOgImagePath(locale, 'notes', note.slug),
       imageAlt: getOgImageAlt(locale, 'notes', note.title),

@@ -86,3 +86,29 @@ export function sanitizeRichHtml(rawHtml: string | null | undefined): string {
   }
   return sanitizeHtml(rawHtml, SANITIZE_OPTIONS).trim();
 }
+
+export function stripHtmlToText(rawHtml: string | null | undefined): string {
+  if (!rawHtml) {
+    return '';
+  }
+  return rawHtml
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function extractExternalUrls(safeBodyHtml: string): readonly string[] {
+  const urls = new Set<string>();
+  const hrefRegex = /href="(https:\/\/[^"]+)"/gi;
+  let match: RegExpExecArray | null;
+  while ((match = hrefRegex.exec(safeBodyHtml)) !== null) {
+    urls.add(match[1]);
+  }
+  return [...urls];
+}

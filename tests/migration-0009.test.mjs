@@ -616,6 +616,7 @@ test('0009 handles alternate slugs and preserves custom edits on new notes, prio
 test('0009 verifies all 12 notes (24 EN/JA URLs), OG cards and titles, sitemap, Shiki highlights, links, tags, search index, and check-seo.mjs', async () => {
   const db = createFreshDbThrough0008();
   db.exec(MIGRATION_0009);
+  db.prepare("UPDATE notes SET updated_at = ? WHERE published_date = ?").run(`${NOTE_DATE} 00:00:00`, NOTE_DATE);
 
   const { server, baseUrl } = await startWorkerTestServer(workerApp, db);
   try {

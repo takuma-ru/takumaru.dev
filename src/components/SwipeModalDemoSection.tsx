@@ -1,5 +1,8 @@
 import { Button } from './Button';
 import type { Locale } from '../data/portfolio';
+import { getSwipeModalOutlineHeadings } from '../lib/work-outline';
+
+export { getSwipeModalOutlineHeadings };
 
 interface DemoSectionCopy {
   readonly heading: string;
@@ -13,9 +16,12 @@ interface DemoSectionCopy {
   readonly exampleCode: string;
 }
 
+const [enHeading, enExampleHeading] = getSwipeModalOutlineHeadings('en');
+const [jaHeading, jaExampleHeading] = getSwipeModalOutlineHeadings('ja');
+
 const DEMO_SECTION_COPY: Record<Locale, DemoSectionCopy> = {
   en: {
-    heading: 'Live demo',
+    heading: enHeading,
     introBeforeCode: 'Open the bottom sheet below to inspect live ',
     introMiddleCode: 'v-model',
     introBetweenCode:
@@ -24,7 +30,7 @@ const DEMO_SECTION_COPY: Record<Locale, DemoSectionCopy> = {
       ', tapping the backdrop, or activating Close—then reopen it to verify repeat opening and focus restoration.',
     openLabel: 'Open bottom sheet',
     closedStateLabel: 'closed',
-    exampleHeading: 'Minimal Vue example',
+    exampleHeading: enExampleHeading,
     exampleCode: `<script setup lang="ts">
 import { ref } from 'vue';
 import { SwipeModal } from '@takuma-ru/vue-swipe-modal';
@@ -46,7 +52,7 @@ const isOpen = ref(false);
 </template>`,
   },
   ja: {
-    heading: 'ライブデモ',
+    heading: jaHeading,
     introBeforeCode: '下のボタンからボトムシートを開き、',
     introMiddleCode: 'v-model',
     introBetweenCode: ' の状態同期を確認できます。上部のハンドルを下へスワイプするほか、',
@@ -54,7 +60,7 @@ const isOpen = ref(false);
       ' キー、背景のクリック、シート内の「閉じる」ボタンで閉じられ、閉じた後は元のボタンへフォーカスが戻ります。',
     openLabel: 'ボトムシートを開く',
     closedStateLabel: '閉じた状態',
-    exampleHeading: '最小限の Vue 実装例',
+    exampleHeading: jaExampleHeading,
     exampleCode: `<script setup lang="ts">
 import { ref } from 'vue';
 import { SwipeModal } from '@takuma-ru/vue-swipe-modal';
@@ -85,11 +91,6 @@ export interface SwipeModalDemoSectionProps {
 
 export function getSwipeModalExampleCode(locale: Locale): string {
   return DEMO_SECTION_COPY[locale].exampleCode;
-}
-
-export function getSwipeModalOutlineHeadings(locale: Locale): readonly string[] {
-  const copy = DEMO_SECTION_COPY[locale];
-  return [copy.heading, copy.exampleHeading];
 }
 
 export function SwipeModalDemoSection({ locale, highlightedExampleHtml, outlineIds = [] }: SwipeModalDemoSectionProps) {

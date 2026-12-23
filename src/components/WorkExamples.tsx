@@ -2,32 +2,9 @@ import type { Locale } from '../data/portfolio';
 import { workExamples } from '../data/work-examples';
 import { highlightCodeBlock } from '../lib/highlight';
 import { linkAttributes } from '../lib/links';
+import { getWorkExampleHeadings } from '../lib/work-outline';
 
-interface WorkExampleHeading {
-  readonly label: string;
-  readonly lead?: string;
-  readonly code?: string;
-}
-
-export function getWorkExampleHeadings(slug: string, locale: Locale): readonly WorkExampleHeading[] {
-  const ja = locale === 'ja';
-  if (slug === 'rlse-ts') {
-    return [
-      { label: ja ? 'リリース設定の実例' : 'A release configuration' },
-      { label: 'rlse.config.ts', code: 'rlse.config.ts' },
-    ];
-  }
-  if (slug === 'auto-story-generator') {
-    const sourceLead = ja ? '入力' : 'Source';
-    const storyLead = ja ? '生成結果' : 'Generated story';
-    return [
-      { label: ja ? 'React コンポーネントからストーリーを生成する' : 'From React component to Storybook story' },
-      { label: `${sourceLead} · TestA.tsx`, lead: sourceLead, code: 'TestA.tsx' },
-      { label: `${storyLead} · TestA.stories.tsx`, lead: storyLead, code: 'TestA.stories.tsx' },
-    ];
-  }
-  return [];
-}
+export { getWorkExampleHeadings };
 
 async function CodeExample({ name }: { name: keyof typeof workExamples }) {
   const { code, lang } = workExamples[name];
