@@ -6,10 +6,12 @@ import { DetailPageShell } from './DetailPageShell';
 import { ShareActions } from './ShareActions';
 import { SwipeModalDemoSection } from './SwipeModalDemoSection';
 import { WorkExamples } from './WorkExamples';
+import { RelatedNotesSection } from './RelatedContent';
 
 export interface WorkDetailPageProps {
   readonly work: WorkItem;
   readonly nextWork?: WorkItem | null;
+  readonly relatedNotes?: readonly import('../lib/content').NoteItem[];
   readonly sections: readonly DetailHeading[];
   readonly beforeOutlineIds: readonly string[];
   readonly afterOutlineIds: readonly string[];
@@ -22,6 +24,7 @@ export interface WorkDetailPageProps {
 export function WorkDetailPage({
   work,
   nextWork,
+  relatedNotes = [],
   sections,
   beforeOutlineIds,
   afterOutlineIds,
@@ -78,6 +81,7 @@ export function WorkDetailPage({
         dangerouslySetInnerHTML={{ __html: work.safeBodyHtml }}
       />
       <WorkExamples slug={work.slug} locale={locale} outlineIds={afterOutlineIds} />
+      <RelatedNotesSection notes={relatedNotes} locale={locale} />
       <ShareActions
         url={`${bundle.worksBasePath}/${encodeURIComponent(work.slug)}`}
         title={work.title}

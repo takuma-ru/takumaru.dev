@@ -7,6 +7,7 @@ import { jsxRenderer } from 'hono/jsx-renderer';
 import { Layout } from './components/Layout';
 import { NotFoundPage } from './components/NotFoundPage';
 import { NoteDetailPage } from './components/NoteDetailPage';
+import { RelatedWorksSection } from './components/RelatedContent';
 import { PortfolioPage } from './components/PortfolioPage';
 import { getSwipeModalExampleCode } from './components/SwipeModalDemoSection';
 import { WorkDetailPage } from './components/WorkDetailPage';
@@ -19,6 +20,7 @@ import {
 } from './data/portfolio';
 import {
   getNextWork,
+  getRelatedContent,
   getNoteDetail,
   getNotesIndex,
   getPortfolioContent,
@@ -179,6 +181,7 @@ async function renderWorkDetail(
   }
 
   const { item: work, sections, beforeIds, afterIds } = detail;
+  const { notes: relatedNotes } = await getRelatedContent(c.env.DB, work, locale);
   const encodedSlug = encodeURIComponent(work.slug);
   const enPath = `/works/${encodedSlug}`;
   const jaPath = `/ja/works/${encodedSlug}`;
@@ -191,6 +194,7 @@ async function renderWorkDetail(
   return c.render(
     <WorkDetailPage
       nextWork={nextWork}
+      relatedNotes={relatedNotes}
       sections={sections}
       beforeOutlineIds={beforeIds}
       afterOutlineIds={afterIds}
@@ -248,6 +252,7 @@ async function renderNoteDetail(
   }
 
   const { item: note, sections } = detail;
+  const related = await getRelatedContent(c.env.DB, note, locale);
   const encodedSlug = encodeURIComponent(note.slug);
   const enPath = `/notes/${encodedSlug}`;
   const jaPath = `/ja/notes/${encodedSlug}`;
@@ -260,6 +265,8 @@ async function renderNoteDetail(
   return c.render(
     <NoteDetailPage
       note={note}
+      relatedNotes={related.notes}
+      relatedWorks={related.works}
       sections={sections}
       locale={locale}
       breadcrumbs={breadcrumbs}
@@ -372,6 +379,7 @@ async function renderTopic(c: Context<{ Bindings: AdminSaveEnv }>, locale: Local
       }
     >
       <NotesSection notes={topic.notes} locale={locale} />
+      <RelatedWorksSection works={topic.relatedWorks} locale={locale} />
     </DetailPageShell>,
     {
       lang: locale, pageType: 'topic', canonicalPath: path, alternates, breadcrumbs,

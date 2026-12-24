@@ -5,10 +5,13 @@ import type { BreadcrumbItem } from './Breadcrumbs';
 import type { DetailHeading } from '../lib/detail-outline';
 import { DetailPageShell } from './DetailPageShell';
 import { ShareActions } from './ShareActions';
+import { RelatedNotesSection, RelatedWorksSection } from './RelatedContent';
 
 export interface NoteDetailPageProps {
   readonly sections: readonly DetailHeading[];
   readonly note: NoteItem;
+  readonly relatedNotes?: readonly NoteItem[];
+  readonly relatedWorks?: readonly import('../lib/content').WorkItem[];
   readonly locale?: Locale;
   readonly breadcrumbs: readonly BreadcrumbItem[];
   readonly alternateHref?: string | null;
@@ -16,6 +19,8 @@ export interface NoteDetailPageProps {
 
 export function NoteDetailPage({
   note,
+  relatedNotes = [],
+  relatedWorks = [],
   sections,
   locale = 'en',
   breadcrumbs,
@@ -39,6 +44,10 @@ export function NoteDetailPage({
             <time datetime={note.dateTime} data-note-date={note.dateLabel ? note.slug : undefined}>
               {note.dateLabel}
             </time>
+            {' · '}
+            <a rel="author" href={`${bundle.homePath}#about`}>
+              {locale === 'ja' ? 'takuma-ru（たくまる）' : 'takuma-ru (takumaru)'}
+            </a>
           </p>
           <TopicLinks topics={note.topics} locale={locale} />
         </div>
@@ -59,6 +68,16 @@ export function NoteDetailPage({
         class="rich-html work-detail-body"
         dangerouslySetInnerHTML={{ __html: note.safeBodyHtml }}
       />
+      <aside class="note-author-bio" aria-label={locale === 'ja' ? '著者について' : 'About the author'}>
+        <p>{bundle.about.intro}</p>
+        <ul>
+          <li><a href="https://github.com/takuma-ru" rel="me">GitHub</a></li>
+          <li><a href="https://zenn.dev/takumaru" rel="me">Zenn</a></li>
+          <li><a href="https://twitter.com/takumaru_2222" rel="me">X</a></li>
+        </ul>
+      </aside>
+      <RelatedNotesSection notes={relatedNotes} locale={locale} />
+      <RelatedWorksSection works={relatedWorks} locale={locale} />
       <ShareActions
         url={`${bundle.notesBasePath}/${encodeURIComponent(note.slug)}`}
         title={note.title}

@@ -29,6 +29,9 @@ export interface WorkItem {
   readonly hasJa: boolean;
   readonly updatedAt: string | null;
   readonly externalUrls: readonly string[];
+  readonly relatedText?: string;
+  readonly relatedWorkSlugs?: readonly string[];
+  readonly relatedNoteSlugs?: readonly string[];
 }
 
 export interface TopicLink {
@@ -55,6 +58,9 @@ export interface NoteItem {
   readonly hasJa: boolean;
   readonly updatedAt: string | null;
   readonly externalUrls: readonly string[];
+  readonly relatedText?: string;
+  readonly relatedWorkSlugs?: readonly string[];
+  readonly relatedNoteSlugs?: readonly string[];
 }
 
 export interface PortfolioContent {
@@ -343,6 +349,9 @@ interface ResolvedLocaleSummary {
   readonly hasBody: boolean;
   readonly summaryText: string;
   readonly externalUrls: readonly string[];
+  readonly relatedText: string;
+  readonly relatedWorkSlugs: readonly string[];
+  readonly relatedNoteSlugs: readonly string[];
 }
 
 interface ResolvedLocaleDetail extends ResolvedLocaleSummary {
@@ -408,8 +417,17 @@ function selectCanonicalInput(fields: RawLocaleFields): {
 
 async function resolveLocaleSummary(fields: RawLocaleFields): Promise<ResolvedLocaleSummary> {
   if (!fields.hasTitle) {
-    return { hasBody: false, summaryText: '', externalUrls: [] };
+    return {
+      hasBody: false,
+      summaryText: '',
+      externalUrls: [],
+      relatedText: '',
+      relatedWorkSlugs: [],
+      relatedNoteSlugs: [],
+    };
   }
+
+  const relatedLinks = extractInternalDetailLinks([fields.bodyHtml ?? '', fields.bodySource ?? '']);
 
   const { source, format, meta, isMetaFresh } = selectCanonicalInput(fields);
   if (isMetaFresh && meta) {
@@ -417,11 +435,19 @@ async function resolveLocaleSummary(fields: RawLocaleFields): Promise<ResolvedLo
       hasBody: meta.hasBody,
       summaryText: meta.summaryText,
       externalUrls: meta.externalUrls,
+      relatedText: meta.summaryText,
+      ...relatedLinks,
     };
   }
 
   if (!source) {
-    return { hasBody: false, summaryText: '', externalUrls: [] };
+    return {
+      hasBody: false,
+      summaryText: '',
+      externalUrls: [],
+      relatedText: '',
+      ...relatedLinks,
+    };
   }
 
   if (format === 'markdown') {
@@ -435,6 +461,8 @@ async function resolveLocaleSummary(fields: RawLocaleFields): Promise<ResolvedLo
       hasBody: rendered.safeHtml.length > 0,
       summaryText: stripHtmlToText(rendered.safeHtml),
       externalUrls: extractExternalUrls(rendered.safeHtml),
+      relatedText: stripHtmlToText(rendered.safeHtml),
+      ...relatedLinks,
     };
   }
 
@@ -443,7 +471,44 @@ async function resolveLocaleSummary(fields: RawLocaleFields): Promise<ResolvedLo
     hasBody: safeHtml.length > 0,
     summaryText: stripHtmlToText(safeHtml),
     externalUrls: extractExternalUrls(safeHtml),
+    relatedText: stripHtmlToText(safeHtml),
+    ...relatedLinks,
   };
+}
+
+function extractInternalDetailLinks(sources: readonly string[]) {
+  const hrefs = new Set<string>();
+  for (const source of sources) {
+    for (const match of source.matchAll(/href\s*=\s*["']([^"']+)["']/gi)) {
+      hrefs.add(match[1]);
+    }
+    for (const match of source.matchAll(/\]\(\s*<?([^\s)>]+)>?\s*\)/g)) {
+      hrefs.add(match[1]);
+    }
+  }
+
+  const workSlugs = new Set<string>();
+  const noteSlugs = new Set<string>();
+  for (const href of hrefs) {
+    let url: URL;
+    try {
+      url = new URL(href, 'https://takumaru.dev');
+    } catch {
+      continue;
+    }
+    if (url.origin !== 'https://takumaru.dev') continue;
+    const match = /^\/(?:ja\/)?(works|notes)\/([^/]+)\/?$/.exec(url.pathname);
+    if (!match) continue;
+    let slug: string;
+    try {
+      slug = decodeURIComponent(match[2]);
+    } catch {
+      continue;
+    }
+    if (!slug || slug === '.' || slug === '..') continue;
+    (match[1] === 'works' ? workSlugs : noteSlugs).add(slug);
+  }
+  return { relatedWorkSlugs: [...workSlugs], relatedNoteSlugs: [...noteSlugs] };
 }
 
 async function resolveLocaleDetail(fields: RawLocaleFields): Promise<ResolvedLocaleDetail> {
@@ -452,6 +517,9 @@ async function resolveLocaleDetail(fields: RawLocaleFields): Promise<ResolvedLoc
       hasBody: false,
       summaryText: '',
       externalUrls: [],
+      relatedText: '',
+      relatedWorkSlugs: [],
+      relatedNoteSlugs: [],
       html: '',
       sections: [],
       beforeIds: [],
@@ -460,11 +528,14 @@ async function resolveLocaleDetail(fields: RawLocaleFields): Promise<ResolvedLoc
   }
 
   const { source, format, meta, isMetaFresh } = selectCanonicalInput(fields);
+  const relatedLinks = extractInternalDetailLinks([fields.bodyHtml ?? '', fields.bodySource ?? '']);
   if (isMetaFresh && meta && typeof fields.renderedHtml === 'string') {
     return {
       hasBody: meta.hasBody,
       summaryText: meta.summaryText,
       externalUrls: meta.externalUrls,
+      relatedText: meta.summaryText,
+      ...relatedLinks,
       html: fields.renderedHtml,
       sections: meta.sections,
       beforeIds: meta.beforeIds,
@@ -477,6 +548,8 @@ async function resolveLocaleDetail(fields: RawLocaleFields): Promise<ResolvedLoc
       hasBody: false,
       summaryText: '',
       externalUrls: [],
+      relatedText: '',
+      ...relatedLinks,
       html: '',
       sections: [],
       beforeIds: [],
@@ -495,6 +568,8 @@ async function resolveLocaleDetail(fields: RawLocaleFields): Promise<ResolvedLoc
     hasBody: rendered.safeHtml.length > 0,
     summaryText: stripHtmlToText(rendered.safeHtml),
     externalUrls: extractExternalUrls(rendered.safeHtml),
+    relatedText: stripHtmlToText(rendered.safeHtml),
+    ...relatedLinks,
     html: rendered.html,
     sections: rendered.sections,
     beforeIds: rendered.beforeIds,
@@ -643,12 +718,137 @@ function buildWorkItem(
     hasJa,
     updatedAt: formatTimestampIso(row.updated_at),
     externalUrls: body.externalUrls,
+    relatedText: body.relatedText,
+    relatedWorkSlugs: body.relatedWorkSlugs,
+    relatedNoteSlugs: body.relatedNoteSlugs,
   };
 }
 
 function localizeTopics(row: NoteRow, locale: Locale): TopicLink[] {
   const topics: TopicLabels[] = JSON.parse(row.topics_json);
   return topics.map((topic) => ({ slug: topic.slug, label: locale === 'ja' ? topic.label_ja : topic.label }));
+}
+
+export interface RelatedContentSignals {
+  readonly slug: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly relatedText?: string;
+  readonly relatedWorkSlugs?: readonly string[];
+  readonly relatedNoteSlugs?: readonly string[];
+  readonly topics?: readonly TopicLink[];
+  readonly dateTime?: string;
+  readonly year?: string;
+  readonly updatedAt?: string | null;
+}
+
+const RELATED_STOP_WORDS = new Set([
+  'about', 'after', 'also', 'and', 'are', 'article', 'because', 'been', 'before', 'between',
+  'build', 'building', 'from', 'have', 'into', 'just', 'more', 'most', 'note', 'notes', 'only',
+  'other', 'project', 'projects', 'some', 'such', 'than', 'that', 'their', 'them', 'then',
+  'there', 'these', 'they', 'this', 'through', 'using', 'very', 'was', 'were', 'what', 'when',
+  'where', 'which', 'while', 'with', 'work', 'works', 'would', 'your',
+]);
+
+function relatedTerms(text: string): Set<string> {
+  const terms = new Set<string>();
+  for (const match of text.toLocaleLowerCase().matchAll(/[a-z][a-z0-9+#._-]{1,}/g)) {
+    const term = match[0].replace(/[._-]+$/g, '');
+    if (term.length >= 3 && !RELATED_STOP_WORDS.has(term)) terms.add(term);
+  }
+  for (const run of text.matchAll(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]{2,}/gu)) {
+    const chars = [...run[0]];
+    for (let index = 0; index < chars.length - 1; index += 1) {
+      terms.add(chars.slice(index, index + 2).join(''));
+    }
+  }
+  return terms;
+}
+
+function relatedDate(item: RelatedContentSignals): string {
+  return item.dateTime ?? item.updatedAt ?? item.year ?? '';
+}
+
+function scoreRelatedItem(
+  current: RelatedContentSignals,
+  candidate: RelatedContentSignals,
+  kind: 'notes' | 'works'
+): number | null {
+  const currentLinks = kind === 'notes' ? current.relatedNoteSlugs : current.relatedWorkSlugs;
+  const candidateLinks = kind === 'notes' ? candidate.relatedNoteSlugs : candidate.relatedWorkSlugs;
+  const explicitlyLinked = currentLinks?.includes(candidate.slug) || candidateLinks?.includes(current.slug);
+  const currentTopics = new Set((current.topics ?? []).map((topic) => topic.slug));
+  const sharedTopics = (candidate.topics ?? []).filter((topic) => currentTopics.has(topic.slug)).length;
+
+  const sourceTerms = relatedTerms(`${current.title} ${current.summary} ${current.relatedText ?? ''}`);
+  const titleTerms = relatedTerms(`${candidate.title} ${candidate.slug}`);
+  const bodyTerms = relatedTerms(`${candidate.summary} ${candidate.relatedText ?? ''}`);
+  let titleMatches = 0;
+  for (const term of titleTerms) if (sourceTerms.has(term)) titleMatches += 1;
+  let bodyMatches = 0;
+  for (const term of bodyTerms) if (sourceTerms.has(term) && !titleTerms.has(term)) bodyMatches += 1;
+
+  if (!explicitlyLinked && !sharedTopics && !titleMatches && bodyMatches < 2) return null;
+  return (explicitlyLinked ? 1000 : 0) + sharedTopics * 100 + Math.min(titleMatches, 5) * 15 + Math.min(bodyMatches, 5) * 4;
+}
+
+export function rankRelatedItems<T extends RelatedContentSignals>(
+  current: RelatedContentSignals,
+  candidates: readonly T[],
+  kind: 'notes' | 'works',
+  limit = 3
+): T[] {
+  return candidates
+    .filter((candidate) => candidate.slug !== current.slug)
+    .map((candidate, index) => ({
+      candidate,
+      index,
+      score: scoreRelatedItem(current, candidate, kind),
+      date: relatedDate(candidate),
+    }))
+    .filter((entry): entry is typeof entry & { score: number } => entry.score !== null)
+    .sort((a, b) => b.score - a.score || b.date.localeCompare(a.date) || a.index - b.index)
+    .slice(0, Math.max(0, limit))
+    .map(({ candidate }) => candidate);
+}
+
+export async function getRelatedContent(
+  db: D1Database,
+  current: WorkItem | NoteItem,
+  locale: Locale = 'en'
+): Promise<{ readonly notes: readonly NoteItem[]; readonly works: readonly WorkItem[] }> {
+  const content = await getPortfolioContent(db, locale);
+  const allWorks = [...content.selectedWorks, ...content.archiveWorks];
+  return {
+    notes: rankRelatedItems(current, content.notes, 'notes'),
+    works: rankRelatedItems(current, allWorks, 'works'),
+  };
+}
+
+export async function getRelatedWorksForNotes(
+  db: D1Database,
+  notes: readonly NoteItem[],
+  locale: Locale = 'en',
+  limit = 3
+): Promise<WorkItem[]> {
+  if (!notes.length) return [];
+  const index = await getWorksIndex(db, locale);
+  const candidates = [...index.selectedWorks, ...index.archiveWorks];
+  const scores = new Map<string, { item: WorkItem; score: number; date: string; index: number }>();
+  for (const note of notes) {
+    candidates.forEach((candidate, index) => {
+      const score = scoreRelatedItem(note, candidate, 'works');
+      if (score === null) return;
+      const previous = scores.get(candidate.slug);
+      if (!previous || score > previous.score) {
+        scores.set(candidate.slug, { item: candidate, score, date: relatedDate(candidate), index });
+      }
+    });
+  }
+  return [...scores.values()]
+    .sort((a, b) => b.score - a.score || b.date.localeCompare(a.date) || a.index - b.index)
+    .slice(0, Math.max(0, limit))
+    .map((entry) => entry.item);
 }
 
 function buildNoteItem(
@@ -682,6 +882,9 @@ function buildNoteItem(
     hasJa,
     updatedAt: formatTimestampIso(row.updated_at),
     externalUrls: body.externalUrls,
+    relatedText: body.relatedText,
+    relatedWorkSlugs: body.relatedWorkSlugs,
+    relatedNoteSlugs: body.relatedNoteSlugs,
   };
 }
 
@@ -1099,6 +1302,7 @@ export async function getTopicPage(db: D1Database, slug: string, locale: Locale)
     hasEn: resolved.some((entry) => entry.en.hasBody),
     hasJa: resolved.some((entry) => entry.ja.hasBody),
     notes,
+    relatedWorks: await getRelatedWorksForNotes(db, notes, locale),
   };
 }
 
