@@ -746,11 +746,11 @@ function linksTo(item: RelatedContentSignals, kind: DetailKind) {
 }
 
 const RELATED_STOP_WORDS = new Set([
-  'about', 'after', 'another', 'article', 'before', 'build', 'building', 'code',
-  'design', 'example', 'from', 'guide', 'have', 'implementation', 'into', 'more', 'note', 'other',
-  'project', 'recent', 'release', 'report', 'review', 'simple', 'software', 'system', 'test',
-  'their', 'these', 'this', 'through', 'tool', 'update', 'using', 'what', 'when', 'where', 'which',
-  'with', 'work', 'your',
+  'about', 'after', 'another', 'article', 'before', 'based', 'build', 'building', 'code',
+  'content', 'create', 'created', 'design', 'development', 'example', 'fixture', 'from', 'guide', 'have',
+  'implementation', 'into', 'more', 'note', 'other', 'project', 'recent', 'release', 'report',
+  'review', 'simple', 'software', 'summary', 'synthetic', 'system', 'test', 'their', 'these', 'this', 'through', 'tool',
+  'update', 'using', 'website', 'what', 'when', 'where', 'which', 'with', 'work', 'your', 'local',
 ]);
 
 function normalizeRelatedText(text: string) {
@@ -764,6 +764,12 @@ function relatedTerms(text: string) {
       .map((word) => word.replace(/ies$/, 'y').replace(/(?<=[a-z]{3})s$/, ''))
       .filter((word) => !RELATED_STOP_WORDS.has(word))
   );
+}
+
+function sharedSpecificTermCount(left: RelatedContentSignals, right: RelatedContentSignals) {
+  const leftTerms = relatedTerms(`${left.title} ${left.summary}`);
+  const rightTerms = relatedTerms(`${right.title} ${right.summary}`);
+  return [...leftTerms].filter((term) => rightTerms.has(term)).length;
 }
 
 function projectNames(work: RelatedContentSignals) {
@@ -793,20 +799,12 @@ function scoreRelatedItem(
       linksTo(candidate, currentKind).includes(current.slug)) return 1000;
 
   if (currentKind === candidateKind) {
-    const topics = new Set(current.topics?.map((topic) => topic.slug));
-    const sharedTopics = candidate.topics?.filter((topic) => topics.has(topic.slug)).length ?? 0;
-    if (sharedTopics) return 100 * sharedTopics;
-    const currentTerms = relatedTerms(current.title);
-    const titleMatches = [...relatedTerms(candidate.title)].filter((term) => currentTerms.has(term)).length;
-    return titleMatches >= 2 ? 1 : 0;
+    return sharedSpecificTermCount(current, candidate) >= 2 ? 10 : 0;
   }
 
   const [note, work] = currentKind === 'notes' ? [current, candidate] : [candidate, current];
   if (mentionsProject(`${note.title} ${note.summary} ${note.relatedText ?? ''}`, work)) return 50;
-  // A shared tool name alone is too weak to suggest a project.
-  const workTerms = relatedTerms(`${work.title} ${work.summary} ${work.relatedText ?? ''}`);
-  const titleTerms = relatedTerms(note.title);
-  return titleTerms.size >= 3 && [...titleTerms].every((term) => workTerms.has(term)) ? 1 : 0;
+  return 0;
 }
 
 export function rankRelatedItems<T extends RelatedContentSignals>(
@@ -869,10 +867,10 @@ async function queryRelatedRows<T extends NoteRow | WorkRow>(
     )).map(({ slug }) => slug);
 
     // Look for possible backlinks and project-name mentions in D1. Fetch row
-    // bodies only for matches, then verify them against the canonical render.
+    // bodies only for matches, then score their canonical localized text below.
     const needles = new Set(sources.flatMap(({ slug }) => [slug, encodeURIComponent(slug)]));
-    if (sourceKind === 'works' && kind === 'notes') {
-      for (const source of sources) {
+    for (const source of sources) {
+      if (sourceKind === 'works' && kind === 'notes') {
         for (const name of projectNames(source)) {
           const anchor = name.split(' ').find((word) => word.length >= 3);
           if (anchor) needles.add(anchor);

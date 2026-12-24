@@ -32,12 +32,12 @@ after(() => {
   if (tempDir) rmSync(tempDir, { recursive: true, force: true });
 });
 
-test('related ranking uses explicit links, shared topics, relevant terms, recency, and a three-item cap', () => {
+test('related ranking requires links or multiple specific terms and caps results at three', () => {
   const current = {
     slug: 'fixture-note-current',
     title: 'Storybook workflow',
-    summary: 'A synthetic TypeScript note.',
-    relatedText: 'This note covers Storybook automation and Vue components.',
+    summary: 'Vue component automation tutorial.',
+    relatedText: 'Performance caching architecture.',
     topics: [{ slug: 'frontend', label: 'Frontend' }],
   };
   const candidates = [
@@ -50,8 +50,16 @@ test('related ranking uses explicit links, shared topics, relevant terms, recenc
       dateTime: '2025-01-01', topics: [{ slug: 'frontend', label: 'Frontend' }],
     },
     {
-      slug: 'fixture-note-term', title: 'Storybook automation', summary: 'Synthetic story.',
+      slug: 'fixture-note-term', title: 'Storybook automation', summary: 'Vue components guide.',
       dateTime: '2026-01-01',
+    },
+    {
+      slug: 'fixture-note-second-term', title: 'Vue component tests', summary: 'Storybook workflow.',
+      dateTime: '2024-06-01', topics: [{ slug: 'frontend', label: 'Frontend' }],
+    },
+    {
+      slug: 'fixture-note-body-only', title: 'Independent subject', summary: 'Separate discussion.',
+      relatedText: 'Storybook workflow, Vue components, and automation.', dateTime: '2027-01-01',
     },
     {
       slug: 'fixture-note-linked', title: 'Explicitly linked', summary: 'Synthetic text.',
@@ -70,12 +78,30 @@ test('related ranking uses explicit links, shared topics, relevant terms, recenc
   const related = content.rankRelatedItems(current, candidates, 'notes', 'notes');
   assert.deepEqual(related.map((item) => item.slug), [
     'fixture-note-linked',
-    'fixture-note-topic-new',
-    'fixture-note-topic-old',
+    'fixture-note-term',
+    'fixture-note-second-term',
   ]);
 });
 
-test('related ranking recognizes explicit links in either direction and relevant work terms', () => {
+test('related ranking ignores topic-only and generic overlap even across several topics', () => {
+  const current = {
+    slug: 'fixture-note-topic-source', title: 'Reading notes', summary: 'A short entry.',
+    topics: [{ slug: 'frontend', label: 'Frontend' }, { slug: 'tools', label: 'Tools' }],
+  };
+  const candidates = [
+    {
+      slug: 'fixture-note-many-topics', title: 'Independent entry', summary: 'Different subject.',
+      topics: [{ slug: 'frontend', label: 'Frontend' }, { slug: 'tools', label: 'Tools' }],
+    },
+    {
+      slug: 'fixture-note-generic', title: 'A simple project guide', summary: 'Software tools and design.',
+      topics: [{ slug: 'frontend', label: 'Frontend' }, { slug: 'tools', label: 'Tools' }],
+    },
+  ];
+  assert.deepEqual(content.rankRelatedItems(current, candidates, 'notes', 'notes'), []);
+});
+
+test('cross-type ranking requires explicit links or project mentions', () => {
   const currentWork = {
     slug: 'fixture-work-storybook',
     title: 'Storybook Generator',
@@ -92,6 +118,10 @@ test('related ranking recognizes explicit links in either direction and relevant
       dateTime: '2025-01-01',
     },
     {
+      slug: 'fixture-note-project', title: 'Portfolio reflection', summary: 'A synthetic account.',
+      relatedText: 'A project write-up for Storybook Generator.', dateTime: '2024-01-01',
+    },
+    {
       slug: 'fixture-note-unrelated', title: 'Travel journal', summary: 'Mountains and trains.',
       dateTime: '2026-01-01',
     },
@@ -100,7 +130,7 @@ test('related ranking recognizes explicit links in either direction and relevant
   const related = content.rankRelatedItems(currentWork, candidates, 'works', 'notes');
   assert.deepEqual(related.map((item) => item.slug), [
     'fixture-note-explicit',
-    'fixture-note-term',
+    'fixture-note-project',
   ]);
 });
 
@@ -160,7 +190,7 @@ test('D1 related sections follow canonical links and project names in the reques
       assert.deepEqual(slugs(await content.getRelatedWorksForNotes(db, [alpha], locale)), [work.slug]);
       assert.deepEqual(slugs(await content.getRelatedWorksForNotes(db, [beta], locale)), [work.slug]);
       assert.deepEqual(slugs((await content.getTopicPage(db, 'fixture-topic', locale)).relatedWorks), [work.slug]);
-      assert.equal((await content.getRelatedNotes(db, alpha, locale)).length, 3);
+      assert.deepEqual(slugs(await content.getRelatedNotes(db, alpha, locale)), []);
       assert.ok(!selectedCandidates.includes('fixture-work-alpha'));
     }
   } finally {
