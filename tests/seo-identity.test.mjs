@@ -305,6 +305,44 @@ test('localized About and Activity pages emit profile/crawl metadata and only sh
   }
 });
 
+test('EN and JA homepages restore the full About profile and hide unavailable project links', async () => {
+  const db = createDb();
+  db.exec(`
+    UPDATE works SET deleted_at = '2026-12-01 00:00:00' WHERE slug = 'vue-swipe-modal';
+    UPDATE works SET publish_at = '2099-01-01T00:00:00Z', publish_at_ja = '2099-01-01T00:00:00Z' WHERE slug = 'auto-story-generator';
+    UPDATE works SET published_en = 0, published_ja = 0 WHERE slug = 'rlse-ts';
+  `);
+  const env = { DB: wrapSqliteAsD1(db) };
+
+  for (const [path, locale, profilePath, activityPath, expectedSummary, expectedExperience, expectedIndependent] of [
+    ['/', 'en', '/about', '/activity', 'Professional summary', 'Work experience', 'Independent work'],
+    ['/ja', 'ja', '/ja/about', '/ja/activity', 'Professional summary', 'Work experience', 'Independent work'],
+  ]) {
+    const response = await workerApp.fetch(new Request(`https://takumaru.dev${path}`), env);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    const aboutStart = html.indexOf('<section id="about"');
+    const skillsStart = html.indexOf('<section class="editorial" id="skills"', aboutStart);
+    assert.ok(aboutStart >= 0 && skillsStart > aboutStart, `${path} should render About before Skills`);
+    const aboutHtml = html.slice(aboutStart, skillsStart);
+
+    assert.match(aboutHtml, /<p class="about-lead">/);
+    assert.match(aboutHtml, new RegExp(`<a href="${profilePath}" class="button button-accent">${locale === 'ja' ? 'プロフィールを見る' : 'Read the full profile'}<\\/a>`));
+    assert.match(aboutHtml, new RegExp(`<a class="work-link" href="${activityPath}">${locale === 'ja' ? '公開した制作物と記事を見る' : 'Browse published work and writing'}<\\/a>`));
+    assert.ok(aboutHtml.indexOf(`href="${profilePath}"`) < aboutHtml.indexOf(`href="${activityPath}"`));
+    assert.match(aboutHtml, new RegExp(`<h3 id="professional-summary-heading"[^>]*>${expectedSummary}<\\/h3>`));
+    assert.match(aboutHtml, new RegExp(`<h3 id="work-experience-heading"[^>]*>${expectedExperience}<\\/h3>`));
+    assert.match(aboutHtml, /<div class="experience-timeline">[\s\S]*?<time datetime="2023-04">/);
+    assert.match(aboutHtml, new RegExp(`<h3 id="independent-work-heading"[^>]*>${expectedIndependent}<\\/h3>`));
+    assert.doesNotMatch(aboutHtml, /href="(?:\/ja)?\/works\/(?:vue-swipe-modal|auto-story-generator|rlse-ts)"/);
+    assert.match(aboutHtml, /reading W3C APG accordion accessibility requirements for React|W3C APG を踏まえた React アクセシビリティ準拠アコーディオンの実装解説/);
+  }
+
+  const styles = readFileSync(resolve(rootDir, 'src/client/styles.css'), 'utf8');
+  assert.match(styles, /#about \.about-lead\s*\{[^}]*font-size:\s*16px;[^}]*line-height:\s*24px;/);
+  assert.match(styles, /\.experience-timeline\s*\{[^}]*position:\s*relative;/);
+});
+
 test('All routes emit natural titles and BlogPosting reuses truthful author, dates, keywords, articleSection, language, image, and mainEntityOfPage', async () => {
   const db = createDb();
   db.exec(

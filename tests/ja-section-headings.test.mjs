@@ -107,7 +107,7 @@ test('JA homepage renders EN structural headings with lang=en while preserving J
     'aria-label="制作実績"',
     'テスト用ノート A',
     '<span class="nowrap">takuma-ru</span>（takumaru・たくまる）は、Vue.js と TypeScript を中心に開発するフロントエンドエンジニアです。',
-    '<a class="work-link" href="/ja/about">プロフィールを読む</a>',
+    '<a href="/ja/about" class="button button-accent">プロフィールを見る</a>',
     '<a class="work-link" href="/ja/activity">公開した制作物と記事を見る</a>',
     '3年以上5年未満',
     '<time datetime="2026-04-21">2026年4月21日</time>時点の自己申告による経験年数です。',
