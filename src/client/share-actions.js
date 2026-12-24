@@ -31,6 +31,9 @@ for (const container of document.querySelectorAll('[data-share-actions]')) {
     }
     clearTimeout(statusTimer);
     statusEl.textContent = '';
+    const copied = message === messages.copied;
+    statusEl.style.height = copied ? '0' : '';
+    statusEl.style.overflow = copied ? 'hidden' : '';
     statusEl.textContent = message;
     statusTimer = setTimeout(() => {
       statusEl.textContent = '';
