@@ -788,10 +788,7 @@ a.preview-box:focus-visible {
 }
 
 #about .about-lead {
-  font-size: var(--display-size);
-  line-height: var(--display-line-height);
-  letter-spacing: var(--display-tracking);
-  font-weight: 750;
+  max-width: var(--reading-width, 64ch);
 }
 
 #about .about-body {
