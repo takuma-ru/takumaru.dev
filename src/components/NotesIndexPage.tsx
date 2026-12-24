@@ -39,6 +39,7 @@ export function NotesIndexPage({
         <div class="work-detail-header">
           <h1 tabindex={-1} lang={headingLang}>{bundle.notes.heading}</h1>
           <p class="work-detail-meta">{formatNotesCountLabel(notes.length, locale)}</p>
+          <p class="work-detail-meta"><a href={locale === 'ja' ? '/ja/feed.xml' : '/feed.xml'}>{locale === 'ja' ? 'Atom フィード' : 'Atom feed'}</a></p>
           <TopicLinks topics={topics} locale={locale} />
         </div>
       }
