@@ -27,6 +27,7 @@ import {
   getWorksIndex,
   topicPath,
 } from './lib/content';
+import { createAdminSaveApp, type AdminSaveEnv } from './lib/admin-save';
 import { buildPathBreadcrumbs } from './lib/breadcrumbs';
 import { registerCrawlRoutes } from './lib/crawl';
 import { highlightCodeBlock } from './lib/highlight';
@@ -43,7 +44,9 @@ const LayoutWithSeo = Layout as unknown as (
   props: PropsWithChildren<SeoRenderProps>
 ) => ReturnType<typeof Layout>;
 
-const app = new Hono<{ Bindings: Env }>();
+const app = new Hono<{ Bindings: AdminSaveEnv }>();
+
+app.route('/api/admin', createAdminSaveApp());
 
 app.use(
   '*',
@@ -75,7 +78,7 @@ function buildAlternates(
   return undefined;
 }
 
-async function renderPortfolio(c: Context<{ Bindings: Env }>, locale: Locale): Promise<Response> {
+async function renderPortfolio(c: Context<{ Bindings: AdminSaveEnv }>, locale: Locale): Promise<Response> {
   const bundle = getLocaleBundle(locale);
   const content = await getPortfolioContent(c.env.DB, locale);
   const homePath = bundle.homePath;
@@ -111,7 +114,7 @@ async function renderPortfolio(c: Context<{ Bindings: Env }>, locale: Locale): P
 }
 
 async function renderWorkDetail(
-  c: Context<{ Bindings: Env }>,
+  c: Context<{ Bindings: AdminSaveEnv }>,
   slug: string,
   locale: Locale
 ): Promise<Response> {
@@ -187,7 +190,7 @@ async function renderWorkDetail(
 }
 
 async function renderNoteDetail(
-  c: Context<{ Bindings: Env }>,
+  c: Context<{ Bindings: AdminSaveEnv }>,
   slug: string,
   locale: Locale
 ): Promise<Response> {
@@ -246,7 +249,7 @@ async function renderNoteDetail(
   );
 }
 
-async function renderWorksIndex(c: Context<{ Bindings: Env }>, locale: Locale): Promise<Response> {
+async function renderWorksIndex(c: Context<{ Bindings: AdminSaveEnv }>, locale: Locale): Promise<Response> {
   const bundle = getLocaleBundle(locale);
   const index = await getWorksIndex(c.env.DB, locale);
   if (!index.selectedWorks.length && !index.archiveWorks.length) {
@@ -277,7 +280,7 @@ async function renderWorksIndex(c: Context<{ Bindings: Env }>, locale: Locale): 
   );
 }
 
-async function renderNotesIndex(c: Context<{ Bindings: Env }>, locale: Locale): Promise<Response> {
+async function renderNotesIndex(c: Context<{ Bindings: AdminSaveEnv }>, locale: Locale): Promise<Response> {
   const bundle = getLocaleBundle(locale);
   const index = await getNotesIndex(c.env.DB, locale);
   if (!index.notes.length) {
@@ -308,7 +311,7 @@ async function renderNotesIndex(c: Context<{ Bindings: Env }>, locale: Locale): 
   );
 }
 
-async function renderTopic(c: Context<{ Bindings: Env }>, locale: Locale) {
+async function renderTopic(c: Context<{ Bindings: AdminSaveEnv }>, locale: Locale) {
   const slug = c.req.param('slug')!;
   const topic = await getTopicPage(c.env.DB, slug, locale);
   if (!topic) return c.notFound();

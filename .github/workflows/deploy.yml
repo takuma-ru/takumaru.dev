@@ -37,6 +37,35 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
+      - name: Verify required secrets
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCESS_AUD: ${{ secrets.ACCESS_AUD }}
+          ACCESS_ALLOWED_EMAIL: ${{ secrets.ACCESS_ALLOWED_EMAIL }}
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN ACCESS_AUD ACCESS_ALLOWED_EMAIL; do
+            val="${!name:-}"
+            if [ -z "${val}" ]; then
+              echo "Missing required GitHub Actions secret: ${name}" >&2
+              exit 1
+            fi
+          done
+          node -e '
+            const aud = (process.env.ACCESS_AUD ?? "").trim();
+            if (!aud || /\s/.test(aud)) {
+              console.error("Invalid ACCESS_AUD secret format.");
+              process.exit(1);
+            }
+            const email = (process.env.ACCESS_ALLOWED_EMAIL ?? "").trim();
+            if (!email || /[\0\r\n]/.test(email) || !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email)) {
+              console.error("Invalid ACCESS_ALLOWED_EMAIL secret format.");
+              process.exit(1);
+            }
+          '
+
       - name: Apply D1 migrations
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -50,7 +79,25 @@ jobs:
         run: node scripts/content-cli.mjs backfill --remote
 
       - name: Deploy Worker
+        shell: bash
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: pnpm exec wrangler deploy --message "Deploy ${{ github.sha }}"
+          ACCESS_AUD: ${{ secrets.ACCESS_AUD }}
+          ACCESS_ALLOWED_EMAIL: ${{ secrets.ACCESS_ALLOWED_EMAIL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          SECRETS_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/wrangler-secrets.XXXXXX")"
+          trap 'rm -rf "${SECRETS_DIR}"' EXIT
+          SECRETS_FILE="${SECRETS_DIR}/secrets.json"
+          node -e '
+            const fs = require("node:fs");
+            const payload = {
+              ACCESS_AUD: (process.env.ACCESS_AUD ?? "").trim(),
+              ACCESS_ALLOWED_EMAIL: (process.env.ACCESS_ALLOWED_EMAIL ?? "").trim().toLowerCase(),
+            };
+            fs.writeFileSync(process.argv[1], JSON.stringify(payload), { mode: 0o600 });
+          ' "${SECRETS_FILE}"
+          chmod 600 "${SECRETS_FILE}"
+          pnpm exec wrangler deploy --secrets-file "${SECRETS_FILE}" --message "Deploy ${{ github.sha }}"

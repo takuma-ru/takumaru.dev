@@ -44,3 +44,7 @@ pnpm run content:backfill
 # Remote backfill
 pnpm run content:backfill -- --remote
 ```
+
+## Production Admin Save API
+
+Authenticated same-origin `GET` / `PUT` endpoints (`/api/admin/{notes|works}/:slug?locale=en|ja`) for updating existing localized Work and Note bodies in production D1 are documented in [docs/production-save-api.md](docs/production-save-api.md).
