@@ -24,7 +24,7 @@ export function ShareActions({ url, title, locale = 'en' }: ShareActionsProps) {
       data-share-title={model.title}
     >
       <div class="share-actions-row">
-        <span class="share-label" id="share-actions-label">
+        <span class="share-label" id="share-actions-label" hidden>
           {model.label}
         </span>
         <div class="share-actions-buttons">
