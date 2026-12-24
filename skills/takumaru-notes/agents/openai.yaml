@@ -1,0 +1,4 @@
+interface:
+  display_name: "takumaru Notes"
+  short_description: "takumaru.dev Notes を安全に確認・作成・更新する CLI"
+  default_prompt: "Use $takumaru-notes to inspect or update a Notes article."
