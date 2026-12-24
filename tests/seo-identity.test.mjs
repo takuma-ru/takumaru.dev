@@ -1,0 +1,502 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import http from 'node:http';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, extname, join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import test, { after, before } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
+import { createFixtureDatabase } from './helpers/d1-fixtures.mjs';
+
+const execFileAsync = promisify(execFile);
+const require = createRequire(import.meta.url);
+const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+function createDb() {
+  return createFixtureDatabase(DatabaseSync);
+}
+
+function wrapSqliteAsD1(sqliteDb) {
+  function stmt(sql, args = []) {
+    return {
+      bind(...b) {
+        return stmt(sql, b);
+      },
+      async all() {
+        return { results: sqliteDb.prepare(sql).all(...args) };
+      },
+      async first() {
+        return sqliteDb.prepare(sql).get(...args) ?? null;
+      },
+    };
+  }
+  return {
+    prepare(sql) {
+      return stmt(sql);
+    },
+    async batch(stmts) {
+      return Promise.all(stmts.map((s) => s.all()));
+    },
+  };
+}
+
+const ASSET_CONTENT_TYPES = {
+  '.css': 'text/css; charset=utf-8',
+  '.ico': 'image/x-icon',
+  '.js': 'text/javascript; charset=utf-8',
+  '.png': 'image/png',
+  '.txt': 'text/plain; charset=utf-8',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+};
+
+function startWorkerTestServer(workerApp, sqliteDb) {
+  const assetsDir = resolve(rootDir, 'dist/assets');
+  const env = { DB: wrapSqliteAsD1(sqliteDb) };
+
+  return new Promise((resolveServer) => {
+    const server = http.createServer(async (req, res) => {
+      try {
+        const host = req.headers.host || '127.0.0.1';
+        const reqUrl = new URL(`http://${host}${req.url || '/'}`);
+        const cleanPath = decodeURIComponent(reqUrl.pathname);
+
+        if (cleanPath !== '/' && !cleanPath.includes('..')) {
+          const candidateAsset = resolve(assetsDir, `.${cleanPath}`);
+          if (
+            candidateAsset.startsWith(assetsDir) &&
+            existsSync(candidateAsset) &&
+            statSync(candidateAsset).isFile()
+          ) {
+            const ext = extname(candidateAsset).toLowerCase();
+            res.statusCode = 200;
+            res.setHeader('Content-Type', ASSET_CONTENT_TYPES[ext] || 'application/octet-stream');
+            res.end(readFileSync(candidateAsset));
+            return;
+          }
+        }
+
+        const headers = new Headers();
+        for (const [k, v] of Object.entries(req.headers)) {
+          if (Array.isArray(v)) {
+            for (const item of v) headers.append(k, item);
+          } else if (v !== undefined) {
+            headers.set(k, v);
+          }
+        }
+        const webReq = new Request(reqUrl.toString(), { method: req.method, headers });
+        const webRes = await workerApp.fetch(webReq, env);
+        res.statusCode = webRes.status;
+        webRes.headers.forEach((value, key) => {
+          res.setHeader(key, value);
+        });
+        res.end(Buffer.from(await webRes.arrayBuffer()));
+      } catch (error) {
+        res.statusCode = 500;
+        res.end(String(error));
+      }
+    });
+
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      resolveServer({
+        server,
+        baseUrl: `http://127.0.0.1:${address.port}`,
+      });
+    });
+  });
+}
+
+function extractJsonLdGraph(html) {
+  const match = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(match, 'Expected JSON-LD script');
+  const parsed = JSON.parse(match[1]);
+  assert.equal(parsed['@context'], 'https://schema.org');
+  assert.ok(Array.isArray(parsed['@graph']));
+  return parsed['@graph'];
+}
+
+function extractMetaContent(html, attrName, attrValue) {
+  const escaped = attrValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`<meta\\b[^>]*${attrName}="${escaped}"[^>]*content="([^"]*)"`, 'i');
+  return html.match(re)?.[1] ?? null;
+}
+
+function extractTitle(html) {
+  return html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? null;
+}
+
+let tempDir;
+let workerApp;
+let seoMod;
+let honoMod;
+
+before(async () => {
+  const esbuildPath = require.resolve('esbuild', {
+    paths: [
+      join(rootDir, 'node_modules'),
+      join(rootDir, 'node_modules/wrangler/node_modules'),
+      join(rootDir, 'node_modules/.pnpm'),
+    ],
+  });
+  const esbuild = await import(pathToFileURL(esbuildPath).href);
+  tempDir = mkdtempSync(join(tmpdir(), 'takumaru-seo-identity-test-'));
+
+  await Promise.all([
+    esbuild.build({
+      entryPoints: [resolve(rootDir, 'src/index.tsx')],
+      outfile: join(tempDir, 'worker.cjs'),
+      bundle: true,
+      format: 'cjs',
+      platform: 'node',
+      target: 'node24',
+      jsx: 'automatic',
+      jsxImportSource: 'hono/jsx',
+    }),
+    esbuild.build({
+      entryPoints: [resolve(rootDir, 'src/lib/seo.ts')],
+      outfile: join(tempDir, 'seo.cjs'),
+      bundle: true,
+      format: 'cjs',
+      platform: 'node',
+      target: 'node24',
+    }),
+  ]);
+
+  workerApp = require(join(tempDir, 'worker.cjs')).default;
+  seoMod = require(join(tempDir, 'seo.cjs'));
+  honoMod = await import(pathToFileURL(require.resolve('hono', { paths: [rootDir] })).href);
+});
+
+after(() => {
+  if (tempDir) {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('EN and JA homepages preserve takuma-ru primary ID, expose readings and Zenn in Elsewhere, and emit aligned ProfilePage/Person JSON-LD', async () => {
+  const db = createDb();
+  const env = { DB: wrapSqliteAsD1(db) };
+
+  const expectedByLocale = [
+    {
+      locale: 'en',
+      path: '/',
+      expectedTitle: 'takuma-ru (takumaru) — Vue &amp; TypeScript Frontend Engineer',
+      expectedPlainTitle: 'takuma-ru (takumaru) — Vue & TypeScript Frontend Engineer',
+      expectedUrl: 'https://takumaru.dev/',
+      expectedIntroPlain: 'I’m takuma-ru (takumaru / たくまる), a web engineer who likes Vue.',
+    },
+    {
+      locale: 'ja',
+      path: '/ja',
+      expectedTitle: 'takuma-ru（takumaru・たくまる）— Vue・TypeScript フロントエンドエンジニア',
+      expectedPlainTitle: 'takuma-ru（takumaru・たくまる）— Vue・TypeScript フロントエンドエンジニア',
+      expectedUrl: 'https://takumaru.dev/ja',
+      expectedIntroPlain: 'Vue が好きな Web エンジニア、takuma-ru（takumaru・たくまる）です。',
+    },
+  ];
+
+  for (const item of expectedByLocale) {
+    const res = await workerApp.fetch(new Request(`https://takumaru.dev${item.path}`), env);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+
+    assert.equal(extractTitle(html), item.expectedTitle);
+    assert.equal(extractMetaContent(html, 'property', 'og:title'), item.expectedTitle);
+    assert.equal(extractMetaContent(html, 'name', 'twitter:title'), item.expectedTitle);
+
+    const leadRaw = html.match(/<p class="about-lead">([\s\S]*?)<\/p>/)?.[1] ?? '';
+    assert.ok(leadRaw.includes('<span class="nowrap">takuma-ru</span>'));
+    assert.equal(leadRaw.replace(/<[^>]+>/g, ''), item.expectedIntroPlain);
+
+    const footer = html.match(/<footer class="site-footer">([\s\S]*?)<\/footer>/)?.[1] ?? '';
+    assert.match(
+      footer,
+      /<a class="work-link" href="https:\/\/zenn\.dev\/takumaru"[^>]*\brel="me noopener noreferrer"[^>]*>Zenn \(@takumaru\)<\/a>/
+    );
+
+    const graph = extractJsonLdGraph(html);
+    const website = graph.find((node) => node['@type'] === 'WebSite');
+    assert.ok(website);
+    assert.equal(website['@id'], 'https://takumaru.dev/#website');
+    assert.equal(website.name, 'takuma-ru');
+    assert.deepEqual(website.alternateName, ['takumaru', 'takumaru.dev']);
+    assert.equal(website.inLanguage, item.locale);
+
+    const profilePage = graph.find((node) => node['@type'] === 'ProfilePage');
+    assert.ok(profilePage);
+    assert.equal(profilePage.name, item.expectedPlainTitle);
+    assert.equal(profilePage.url, item.expectedUrl);
+    assert.equal(profilePage.inLanguage, item.locale);
+
+    const person = profilePage.mainEntity;
+    assert.ok(person);
+    assert.equal(person['@type'], 'Person');
+    assert.equal(person['@id'], 'https://takumaru.dev/#person');
+    assert.equal(person.name, 'takuma-ru');
+    assert.deepEqual(person.alternateName, ['takumaru', 'たくまる']);
+    assert.equal(person.url, item.expectedUrl);
+    assert.deepEqual(person.sameAs, [
+      'https://github.com/takuma-ru',
+      'https://bsky.app/profile/takuma-ru.bsky.social',
+      'https://twitter.com/takumaru_2222',
+      'https://zenn.dev/takumaru',
+    ]);
+  }
+});
+
+test('All routes emit natural titles and BlogPosting reuses truthful author, dates, keywords, articleSection, language, image, and mainEntityOfPage', async () => {
+  const db = createDb();
+  db.exec(
+    "UPDATE notes SET updated_at = '2026-01-03 10:20:30' WHERE slug = 'fixture-note-alpha';"
+  );
+  const env = { DB: wrapSqliteAsD1(db) };
+
+  const titleCases = [
+    ['/works', 'Works — takuma-ru'],
+    ['/ja/works', '制作実績 — takuma-ru'],
+    ['/notes', 'Notes — takuma-ru'],
+    ['/ja/notes', 'ノート — takuma-ru'],
+    ['/notes/topics/fixture-topic', 'Fixture topic — Notes — takuma-ru'],
+    ['/ja/notes/topics/fixture-topic', 'テスト用トピック — ノート — takuma-ru'],
+    ['/works/fixture-work-portfolio', 'Fixture portfolio work — Fixture discipline — takuma-ru'],
+    ['/ja/works/fixture-work-portfolio', 'テスト用の制作実績 — テスト用分野 — takuma-ru'],
+    ['/notes/fixture-note-alpha', 'Fixture note alpha — takuma-ru'],
+    ['/ja/notes/fixture-note-alpha', 'テスト用ノート A — takuma-ru'],
+    ['/missing-route', 'Not found — takuma-ru'],
+    ['/ja/missing-route', 'ページが見つかりません — takuma-ru'],
+  ];
+
+  for (const [path, expectedTitle] of titleCases) {
+    const res = await workerApp.fetch(new Request(`https://takumaru.dev${path}`), env);
+    const html = await res.text();
+    assert.equal(extractTitle(html), expectedTitle, `Title mismatch on ${path}`);
+  }
+
+  for (const noteCase of [
+    {
+      locale: 'en',
+      path: '/notes/fixture-note-alpha',
+      expectedUrl: 'https://takumaru.dev/notes/fixture-note-alpha',
+      expectedAuthorUrl: 'https://takumaru.dev/',
+      expectedHeadline: 'Fixture note alpha',
+      expectedSection: 'Fixture topic',
+      expectedKeywords: ['Fixture topic'],
+      expectedImage: 'https://takumaru.dev/og/en/notes/fixture-note-alpha.png',
+    },
+    {
+      locale: 'ja',
+      path: '/ja/notes/fixture-note-alpha',
+      expectedUrl: 'https://takumaru.dev/ja/notes/fixture-note-alpha',
+      expectedAuthorUrl: 'https://takumaru.dev/ja',
+      expectedHeadline: 'テスト用ノート A',
+      expectedSection: 'テスト用トピック',
+      expectedKeywords: ['テスト用トピック'],
+      expectedImage: 'https://takumaru.dev/og/ja/notes/fixture-note-alpha.png',
+    },
+  ]) {
+    const res = await workerApp.fetch(new Request(`https://takumaru.dev${noteCase.path}`), env);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+
+    assert.equal(extractMetaContent(html, 'property', 'article:author'), noteCase.expectedAuthorUrl);
+    assert.equal(extractMetaContent(html, 'property', 'article:published_time'), '2026-01-02');
+    assert.equal(extractMetaContent(html, 'property', 'article:modified_time'), '2026-01-03T10:20:30Z');
+
+    const graph = extractJsonLdGraph(html);
+    const blogPosting = graph.find((node) => node['@type'] === 'BlogPosting');
+    assert.ok(blogPosting, `${noteCase.path} should emit BlogPosting`);
+    assert.equal(blogPosting['@id'], `${noteCase.expectedUrl}#article`);
+    assert.equal(blogPosting.url, noteCase.expectedUrl);
+    assert.deepEqual(blogPosting.mainEntityOfPage, {
+      '@type': 'WebPage',
+      '@id': noteCase.expectedUrl,
+    });
+    assert.equal(blogPosting.headline, noteCase.expectedHeadline);
+    assert.equal(blogPosting.inLanguage, noteCase.locale);
+    assert.equal(blogPosting.datePublished, '2026-01-02');
+    assert.equal(blogPosting.dateModified, '2026-01-03T10:20:30Z');
+    assert.equal(blogPosting.articleSection, noteCase.expectedSection);
+    assert.deepEqual(blogPosting.keywords, noteCase.expectedKeywords);
+    assert.deepEqual(blogPosting.image, [noteCase.expectedImage]);
+
+    assert.equal(blogPosting.author['@type'], 'Person');
+    assert.equal(blogPosting.author['@id'], 'https://takumaru.dev/#person');
+    assert.equal(blogPosting.author.name, 'takuma-ru');
+    assert.deepEqual(blogPosting.author.alternateName, ['takumaru', 'たくまる']);
+    assert.equal(blogPosting.author.url, noteCase.expectedAuthorUrl);
+    assert.deepEqual(blogPosting.author.sameAs, [
+      'https://github.com/takuma-ru',
+      'https://bsky.app/profile/takuma-ru.bsky.social',
+      'https://twitter.com/takumaru_2222',
+      'https://zenn.dev/takumaru',
+    ]);
+    assert.equal(blogPosting.publisher['@id'], 'https://takumaru.dev/#person');
+    assert.equal(blogPosting.publisher.url, noteCase.expectedAuthorUrl);
+  }
+
+  // Verify draft, future-scheduled, and soft-deleted notes stay excluded from routes and sitemap.
+  db.exec(`
+    UPDATE notes SET published = 0 WHERE slug = 'fixture-note-beta';
+    UPDATE notes SET publish_at = '2099-01-01T00:00:00Z', publish_at_ja = '2099-01-01T00:00:00Z' WHERE slug = 'fixture-note-gamma';
+    UPDATE notes SET deleted_at = '2026-01-05 00:00:00' WHERE slug = 'fixture-note-delta';
+  `);
+  for (const hidden of [
+    '/notes/fixture-note-beta',
+    '/ja/notes/fixture-note-beta',
+    '/notes/fixture-note-gamma',
+    '/ja/notes/fixture-note-gamma',
+    '/notes/fixture-note-delta',
+    '/ja/notes/fixture-note-delta',
+  ]) {
+    const res = await workerApp.fetch(new Request(`https://takumaru.dev${hidden}`), env);
+    assert.equal(res.status, 404, `${hidden} should stay excluded`);
+  }
+  const sitemapXml = await (await workerApp.fetch(new Request('https://takumaru.dev/sitemap.xml'), env)).text();
+  assert.doesNotMatch(sitemapXml, /fixture-note-(?:beta|gamma|delta)/);
+});
+
+test('Works with identical EN/JA titles stay distinct via localized discipline or category fallback', async () => {
+  const db = createDb();
+  db.exec(`
+    UPDATE works
+    SET title = 'vue-swipe-modal', title_ja = 'vue-swipe-modal',
+        discipline = 'Vue library', discipline_ja = 'Vue ライブラリ'
+    WHERE slug = 'vue-swipe-modal';
+    UPDATE works
+    SET title = 'rlse-ts', title_ja = 'rlse-ts',
+        discipline = NULL, discipline_ja = NULL
+    WHERE slug = 'rlse-ts';
+  `);
+  const env = { DB: wrapSqliteAsD1(db) };
+
+  const enLibraryHtml = await (
+    await workerApp.fetch(new Request('https://takumaru.dev/works/vue-swipe-modal'), env)
+  ).text();
+  const jaLibraryHtml = await (
+    await workerApp.fetch(new Request('https://takumaru.dev/ja/works/vue-swipe-modal'), env)
+  ).text();
+  assert.equal(extractTitle(enLibraryHtml), 'vue-swipe-modal — Vue library — takuma-ru');
+  assert.equal(extractTitle(jaLibraryHtml), 'vue-swipe-modal — Vue ライブラリ — takuma-ru');
+
+  const enFallbackHtml = await (
+    await workerApp.fetch(new Request('https://takumaru.dev/works/rlse-ts'), env)
+  ).text();
+  const jaFallbackHtml = await (
+    await workerApp.fetch(new Request('https://takumaru.dev/ja/works/rlse-ts'), env)
+  ).text();
+  assert.equal(extractTitle(enFallbackHtml), 'rlse-ts — Works — takuma-ru');
+  assert.equal(extractTitle(jaFallbackHtml), 'rlse-ts — 制作実績 — takuma-ru');
+});
+
+test('resolveSeoMetadata preserves brand suffixes on long titles and rejects invalid dates truthfully', () => {
+  const longNoteTitle = 'A'.repeat(65);
+  const resolvedTitle = seoMod.resolveSeoMetadata({
+    lang: 'en',
+    pageType: 'note',
+    canonicalPath: '/notes/long-title',
+    title: `${longNoteTitle} — takuma-ru`,
+    headline: longNoteTitle,
+    publishedTime: '2026-02-31',
+    modifiedTime: '2026-02-28T12:00:00Z',
+    keywords: ['TypeScript', 'typescript', '  Vue  ', ''],
+  });
+
+  assert.ok(resolvedTitle.title.length <= seoMod.MAX_TITLE_LENGTH);
+  assert.ok(resolvedTitle.title.endsWith(' — takuma-ru'));
+  assert.equal(resolvedTitle.publishedTime, null);
+  assert.equal(resolvedTitle.modifiedTime, '2026-02-28T12:00:00Z');
+
+  const graph = JSON.parse(resolvedTitle.jsonLdScript)['@graph'];
+  const post = graph.find((node) => node['@type'] === 'BlogPosting');
+  assert.equal(post.datePublished, undefined);
+  assert.equal(post.dateModified, '2026-02-28T12:00:00Z');
+  assert.deepEqual(post.keywords, ['TypeScript', 'Vue']);
+  assert.equal(post.articleSection, 'TypeScript');
+  assert.equal(post.image, undefined);
+});
+
+test('scripts/check-seo.mjs --require-structured-data passes on real SSR worker and catches missing identity/BlogPosting fields', async () => {
+  const db = createDb();
+  const { server, baseUrl } = await startWorkerTestServer(workerApp, db);
+  try {
+    const { stdout } = await execFileAsync(
+      process.execPath,
+      [
+        resolve(rootDir, 'scripts/check-seo.mjs'),
+        '--base-url',
+        baseUrl,
+        '--canonical-origin',
+        'https://takumaru.dev',
+        '--require-ja',
+        '--require-notes',
+        '--require-structured-data',
+        '--json',
+      ],
+      { cwd: rootDir }
+    );
+    const report = JSON.parse(stdout);
+    assert.equal(report.ok, true);
+    assert.deepEqual(report.failures, []);
+    assert.deepEqual(report.warnings, []);
+  } finally {
+    await new Promise((resolveClose) => server.close(resolveClose));
+  }
+
+  const badApp = new honoMod.Hono();
+  badApp.get('/robots.txt', (c) =>
+    c.text('User-agent: *\nAllow: /\nSitemap: https://takumaru.dev/sitemap.xml\n', 200)
+  );
+  badApp.get('/sitemap.xml', (c) =>
+    c.body(
+      '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://takumaru.dev/</loc></url></urlset>',
+      200,
+      { 'Content-Type': 'application/xml; charset=utf-8' }
+    )
+  );
+  badApp.get('/', (c) =>
+    c.html(
+      '<!DOCTYPE html><html lang="en"><head><title>Home</title><meta name="description" content="Desc"><link rel="canonical" href="https://takumaru.dev/"></head><body></body></html>'
+    )
+  );
+  badApp.get('/vt-gate.css', (c) => c.body('', 200, { 'Content-Type': 'text/css' }));
+  badApp.notFound((c) => c.html('<h1>404</h1>', 404));
+
+  const badServer = await new Promise((resolveServer) => {
+    const s = http.createServer(async (req, res) => {
+      const webRes = await badApp.fetch(new Request(`http://127.0.0.1${req.url || '/'}`));
+      res.statusCode = webRes.status;
+      webRes.headers.forEach((v, k) => res.setHeader(k, v));
+      res.end(Buffer.from(await webRes.arrayBuffer()));
+    });
+    s.listen(0, '127.0.0.1', () => {
+      resolveServer({ server: s, baseUrl: `http://127.0.0.1:${s.address().port}` });
+    });
+  });
+
+  try {
+    await assert.rejects(
+      execFileAsync(process.execPath, [
+        resolve(rootDir, 'scripts/check-seo.mjs'),
+        '--base-url',
+        badServer.baseUrl,
+        '--canonical-origin',
+        'https://takumaru.dev',
+        '--require-structured-data',
+        '--json',
+      ]),
+      (err) => {
+        const report = JSON.parse(err.stdout);
+        assert.equal(report.ok, false);
+        assert.ok(report.failures.some((f) => f.includes('application/ld+json')));
+        return true;
+      }
+    );
+  } finally {
+    await new Promise((resolveClose) => badServer.server.close(resolveClose));
+  }
+});

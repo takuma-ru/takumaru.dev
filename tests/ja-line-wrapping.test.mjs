@@ -112,15 +112,18 @@ test('AboutSection wraps only takuma-ru handle with .nowrap on JA while keeping 
   const jaHtml = await jaRes.text();
   assert.match(
     jaHtml,
-    /<p class="about-lead">Vue が好きな Web エンジニア、takumaru（<span class="nowrap">takuma-ru<\/span>）です。<\/p>/
+    /<p class="about-lead">Vue が好きな Web エンジニア、<span class="nowrap">takuma-ru<\/span>（takumaru・たくまる）です。<\/p>/
   );
   const jaPlain = jaHtml
     .match(/<p class="about-lead">([\s\S]*?)<\/p>/)?.[1]
     .replace(/<[^>]+>/g, '');
-  assert.equal(jaPlain, 'Vue が好きな Web エンジニア、takumaru（takuma-ru）です。');
+  assert.equal(jaPlain, 'Vue が好きな Web エンジニア、takuma-ru（takumaru・たくまる）です。');
 
   const enRes = await workerApp.fetch(new Request('https://takumaru.dev/'), env);
   assert.equal(enRes.status, 200);
   const enHtml = await enRes.text();
-  assert.match(enHtml, /<p class="about-lead">I’m takumaru, a web engineer who likes Vue\.<\/p>/);
+  assert.match(
+    enHtml,
+    /<p class="about-lead">I’m <span class="nowrap">takuma-ru<\/span> \(takumaru \/ <span lang="ja">たくまる<\/span>\), a web engineer who likes Vue\.<\/p>/
+  );
 });

@@ -133,8 +133,7 @@ async function renderPortfolio(c: Context<{ Bindings: AdminSaveEnv }>, locale: L
     />,
     {
       lang: locale,
-      title: bundle.siteTitle,
-      documentTitle: bundle.homeTitle,
+      title: bundle.homeTitle,
       description: bundle.homeMetaDescription,
       canonicalPath: homePath,
       alternates: { en: '/', ja: '/ja', xDefault: '/' },
@@ -203,7 +202,7 @@ async function renderWorkDetail(
     />,
     {
       lang: locale,
-      title: `${work.title} — ${bundle.siteTitle}`,
+      title: `${work.title} — ${work.discipline || bundle.workBreadcrumbLabel} — ${bundle.siteTitle}`,
       description: work.summary,
       preloadImage: work.thumbnailPath,
       canonicalPath: currentPath,
@@ -215,7 +214,7 @@ async function renderWorkDetail(
       headline: work.title,
       discipline: work.discipline,
       authorName: bundle.authorName,
-      sameAs: work.externalUrls.length > 0 ? work.externalUrls : undefined,
+      sameAs: PROFILE_SAME_AS,
       extraStyles: [
         ...(sections.length ? ['/detail-outline.css'] : []),
         ...(hasSwipeModalDemo ? ['/demos/vue-swipe-modal.css'] : []),
@@ -281,8 +280,10 @@ async function renderNoteDetail(
       publishedTime: note.dateTime,
       modifiedTime: note.updatedAt,
       headline: note.title,
+      articleSection: note.topics[0]?.label ?? bundle.notesBreadcrumbLabel,
+      keywords: note.topics.map((topic) => topic.label),
       authorName: bundle.authorName,
-      sameAs: note.externalUrls.length > 0 ? note.externalUrls : undefined,
+      sameAs: PROFILE_SAME_AS,
     }
   );
 }

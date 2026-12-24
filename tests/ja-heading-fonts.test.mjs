@@ -208,7 +208,7 @@ test('distributed Japanese font subsets, CSS, and OFL license attribution are se
     '外部リンク',
     'ライブデモ',
     '最小限の Vue 実装例',
-    'Vue が好きな Web エンジニア、takumaru（takuma-ru）です。',
+    'Vue が好きな Web エンジニア、takuma-ru（takumaru・たくまる）です。',
     'サーバー描画からクライアント起動への境界設計',
     'アクティベーション前の capability 検証',
     'パッケージ構成と設計',

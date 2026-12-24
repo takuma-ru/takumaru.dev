@@ -1,4 +1,4 @@
-import { FOOTER_COPY, SKILLS_COPY } from '../data/portfolio';
+import { FOOTER_COPY, LOCALE_BUNDLES, SKILLS_COPY } from '../data/portfolio';
 import type { BreadcrumbItem } from './breadcrumbs';
 
 export type { BreadcrumbItem };
@@ -32,6 +32,8 @@ export interface SeoRenderProps {
   readonly sameAs?: readonly string[] | null;
   readonly headline?: string | null;
   readonly discipline?: string | null;
+  readonly articleSection?: string | null;
+  readonly keywords?: readonly string[] | null;
   readonly authorName?: string | null;
   readonly jobTitle?: string | null;
   readonly knowsAbout?: readonly string[] | null;
@@ -73,6 +75,9 @@ export interface ResolvedSeoMetadata {
 
 export const SITE_ORIGIN = 'https://takumaru.dev';
 export const SITE_NAME = 'takuma-ru';
+export const PERSON_ID = `${SITE_ORIGIN}/#person`;
+export const WEBSITE_ID = `${SITE_ORIGIN}/#website`;
+export const PERSON_ALTERNATE_NAMES = ['takumaru', 'たくまる'] as const;
 export const SITE_ALTERNATE_NAMES = ['takumaru', 'takumaru.dev'] as const;
 export const DEFAULT_IMAGE_PATH = '/thumbnails/takumaru-dev.webp';
 export const DEFAULT_IMAGE_WIDTH = 960;
@@ -111,30 +116,28 @@ const LOCALE_DEFAULTS: Record<
   }
 > = {
   en: {
-    homePath: '/',
-    homeLabel: 'Home',
-    homeTitle: 'takuma-ru — Portfolio',
-    homeDescription:
-      'Portfolio of takuma-ru (takumaru), a frontend web engineer specializing in TypeScript, Vue.js, React, Next.js, Nuxt, and Cloudflare.',
+    homePath: LOCALE_BUNDLES.en.homePath,
+    homeLabel: LOCALE_BUNDLES.en.homeBreadcrumbLabel,
+    homeTitle: LOCALE_BUNDLES.en.homeTitle,
+    homeDescription: LOCALE_BUNDLES.en.homeMetaDescription,
     defaultImageAlt: 'Preview of takuma-ru portfolio website',
     workPreviewAltSuffix: 'preview',
     notFoundTitle: 'Not found — takuma-ru',
     notFoundDescription: 'The requested page could not be found on takumaru.dev.',
-    jobTitle: 'Frontend specialist',
+    jobTitle: LOCALE_BUNDLES.en.jobTitle,
     ogLocale: 'en_US',
     alternateOgLocale: 'ja_JP',
   },
   ja: {
-    homePath: '/ja',
-    homeLabel: 'ホーム',
-    homeTitle: 'takuma-ru — ポートフォリオ',
-    homeDescription:
-      'TypeScript・Vue.js・React・Next.js・Nuxt・Cloudflareなどを扱うウェブエンジニア takuma-ru（takumaru）のポートフォリオサイト。',
+    homePath: LOCALE_BUNDLES.ja.homePath,
+    homeLabel: LOCALE_BUNDLES.ja.homeBreadcrumbLabel,
+    homeTitle: LOCALE_BUNDLES.ja.homeTitle,
+    homeDescription: LOCALE_BUNDLES.ja.homeMetaDescription,
     defaultImageAlt: 'takuma-ru ポートフォリオサイトのプレビュー',
     workPreviewAltSuffix: 'のプレビュー',
     notFoundTitle: 'ページが見つかりません — takuma-ru',
     notFoundDescription: 'お探しのページは takumaru.dev 上で見つかりませんでした。',
-    jobTitle: 'フロントエンドスペシャリスト',
+    jobTitle: LOCALE_BUNDLES.ja.jobTitle,
     ogLocale: 'ja_JP',
     alternateOgLocale: 'en_US',
   },
@@ -326,18 +329,88 @@ function normalizeHttpsUrlList(urls: readonly string[] | null | undefined): stri
   return result;
 }
 
+function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
 function normalizeIsoDate(raw: string | null | undefined, allowYearOnly = false): string | null {
   const normalized = normalizeText(raw);
   if (!normalized) {
     return null;
   }
   const pattern = allowYearOnly ? YEAR_OR_ISO_DATE_RE : ISO_DATE_RE;
-  return pattern.test(normalized) ? normalized : null;
+  if (!pattern.test(normalized)) {
+    return null;
+  }
+  if (/^\d{4}$/.test(normalized)) {
+    return normalized;
+  }
+  const datePrefix = /^(\d{4})-(\d{2})-(\d{2})/.exec(normalized);
+  if (!datePrefix) {
+    return null;
+  }
+  const [, y, m, d] = datePrefix.map(Number);
+  if (!isValidCalendarDate(y, m, d)) {
+    return null;
+  }
+  if (normalized.includes('T') && Number.isNaN(Date.parse(normalized))) {
+    return null;
+  }
+  return normalized;
+}
+
+function normalizeKeywordList(raw: readonly string[] | null | undefined): string[] {
+  if (!raw || raw.length === 0) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of raw) {
+    const normalized = normalizeText(item);
+    if (!normalized) {
+      continue;
+    }
+    const key = normalized.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(normalized);
+    }
+  }
+  return result;
+}
+
+function formatPageTitle(rawTitle: string, maxLength = MAX_TITLE_LENGTH): string {
+  const normalized = normalizeText(rawTitle);
+  if (!normalized || Array.from(normalized).length <= maxLength) {
+    return normalized;
+  }
+  const suffixMatch = /^(.*?)(\s+—\s+(?:(?:Works|Notes|制作実績|ノート)\s+—\s+)?takuma-ru)$/u.exec(
+    normalized
+  );
+  if (suffixMatch) {
+    const [, prefix, suffix] = suffixMatch;
+    const remaining = maxLength - Array.from(suffix).length;
+    if (remaining >= 16) {
+      return `${truncateText(prefix, remaining)}${suffix}`;
+    }
+  }
+  return truncateText(normalized, maxLength);
 }
 
 function stripKnownTitleSuffix(title: string): string {
   return title
-    .replace(/\s+[—-]\s+takuma-ru(?:\s+[—-]\s+(?:Portfolio|ポートフォリオ))?$/i, '')
+    .replace(
+      /\s+[—-]\s+(?:(?:Works|Notes|制作実績|ノート)\s+[—-]\s+)?takuma-ru(?:\s+[—-]\s+(?:Portfolio|ポートフォリオ))?$/i,
+      ''
+    )
     .trim();
 }
 
@@ -411,6 +484,24 @@ function resolveBreadcrumbs(
   return [];
 }
 
+function buildAuthorPerson(params: {
+  readonly authorName: string;
+  readonly url: string;
+  readonly sameAs: readonly string[];
+}): Record<string, unknown> {
+  const person: Record<string, unknown> = {
+    '@type': 'Person',
+    '@id': PERSON_ID,
+    name: params.authorName,
+    alternateName: [...PERSON_ALTERNATE_NAMES],
+    url: params.url,
+  };
+  if (params.sameAs.length > 0) {
+    person.sameAs = [...params.sameAs];
+  }
+  return person;
+}
+
 function buildJsonLdGraph(params: {
   readonly pageType: PageType;
   readonly lang: Locale;
@@ -423,6 +514,8 @@ function buildJsonLdGraph(params: {
   readonly workDatePublished: string | null;
   readonly modifiedTime: string | null;
   readonly discipline: string | null;
+  readonly articleSection: string | null;
+  readonly keywords: readonly string[];
   readonly authorName: string;
   readonly jobTitle: string;
   readonly knowsAbout: readonly string[];
@@ -441,6 +534,8 @@ function buildJsonLdGraph(params: {
     workDatePublished,
     modifiedTime,
     discipline,
+    articleSection,
+    keywords,
     authorName,
     jobTitle,
     knowsAbout,
@@ -454,33 +549,24 @@ function buildJsonLdGraph(params: {
 
   const copy = LOCALE_DEFAULTS[lang];
   const homeUrl = `${SITE_ORIGIN}${copy.homePath}`;
-  const websiteId = `${SITE_ORIGIN}/#website`;
-  const personId = `${SITE_ORIGIN}/#person`;
   const graph: Record<string, unknown>[] = [];
 
   if (pageType === 'home') {
     graph.push({
       '@type': 'WebSite',
-      '@id': websiteId,
+      '@id': WEBSITE_ID,
       url: `${SITE_ORIGIN}/`,
       name: SITE_NAME,
       alternateName: [...SITE_ALTERNATE_NAMES],
       inLanguage: lang,
-      publisher: { '@id': personId },
+      publisher: { '@id': PERSON_ID },
     });
 
     const person: Record<string, unknown> = {
-      '@type': 'Person',
-      '@id': personId,
-      name: authorName,
-      alternateName: 'takumaru',
-      url: canonicalUrl,
+      ...buildAuthorPerson({ authorName, url: canonicalUrl, sameAs }),
       jobTitle,
       knowsAbout: [...knowsAbout],
     };
-    if (sameAs.length > 0) {
-      person.sameAs = [...sameAs];
-    }
 
     const profilePage: Record<string, unknown> = {
       '@type': 'ProfilePage',
@@ -489,7 +575,7 @@ function buildJsonLdGraph(params: {
       name: title,
       description,
       inLanguage: lang,
-      isPartOf: { '@id': websiteId },
+      isPartOf: { '@id': WEBSITE_ID },
       mainEntity: person,
     };
     if (publishedTime) {
@@ -512,13 +598,8 @@ function buildJsonLdGraph(params: {
       headline: truncateText(itemHeadline, MAX_HEADLINE_LENGTH),
       description,
       inLanguage: lang,
-      isPartOf: { '@id': websiteId },
-      author: {
-        '@type': 'Person',
-        '@id': personId,
-        name: authorName,
-        url: homeUrl,
-      },
+      isPartOf: { '@id': WEBSITE_ID },
+      author: buildAuthorPerson({ authorName, url: homeUrl, sameAs }),
     };
     if (workDatePublished) {
       workNode.datePublished = workDatePublished;
@@ -534,7 +615,15 @@ function buildJsonLdGraph(params: {
     }
     graph.push(workNode);
   } else if (pageType === 'topic' || pageType === 'notes' || pageType === 'works') {
-    graph.push({ '@type': 'CollectionPage', '@id': canonicalUrl, name: itemHeadline, description, inLanguage: lang });
+    graph.push({
+      '@type': 'CollectionPage',
+      '@id': canonicalUrl,
+      url: canonicalUrl,
+      name: itemHeadline,
+      description,
+      inLanguage: lang,
+      isPartOf: { '@id': WEBSITE_ID },
+    });
   } else if (pageType === 'note') {
     const blogPosting: Record<string, unknown> = {
       '@type': 'BlogPosting',
@@ -547,18 +636,13 @@ function buildJsonLdGraph(params: {
       headline: truncateText(itemHeadline, MAX_HEADLINE_LENGTH),
       description,
       inLanguage: lang,
-      isPartOf: { '@id': websiteId },
-      author: {
-        '@type': 'Person',
-        '@id': personId,
-        name: authorName,
-        url: homeUrl,
-      },
+      isPartOf: { '@id': WEBSITE_ID },
+      author: buildAuthorPerson({ authorName, url: homeUrl, sameAs }),
       publisher: {
         '@type': 'Person',
-        '@id': personId,
+        '@id': PERSON_ID,
         name: authorName,
-        url: `${SITE_ORIGIN}/`,
+        url: homeUrl,
       },
     };
     if (publishedTime) {
@@ -566,6 +650,12 @@ function buildJsonLdGraph(params: {
     }
     if (modifiedTime) {
       blogPosting.dateModified = modifiedTime;
+    }
+    if (articleSection) {
+      blogPosting.articleSection = articleSection;
+    }
+    if (keywords.length > 0) {
+      blogPosting.keywords = [...keywords];
     }
     if (explicitImageUrl) {
       blogPosting.image = [explicitImageUrl];
@@ -608,7 +698,7 @@ export function resolveSeoMetadata(props: SeoRenderProps = {}): ResolvedSeoMetad
   const fallbackTitle =
     pageType === 'not_found' ? copy.notFoundTitle : copy.homeTitle;
   const rawTitle = normalizeText(props.title) || fallbackTitle;
-  const title = truncateText(rawTitle, MAX_TITLE_LENGTH);
+  const title = formatPageTitle(rawTitle, MAX_TITLE_LENGTH);
 
   const rawHeadline =
     normalizeText(props.headline) || stripKnownTitleSuffix(rawTitle) || rawTitle;
@@ -697,6 +787,8 @@ export function resolveSeoMetadata(props: SeoRenderProps = {}): ResolvedSeoMetad
   const authorName = normalizeText(props.authorName) || SITE_NAME;
   const jobTitle = normalizeText(props.jobTitle) || copy.jobTitle;
   const discipline = normalizeText(props.discipline) || null;
+  const keywords = normalizeKeywordList(props.keywords);
+  const articleSection = normalizeText(props.articleSection) || keywords[0] || null;
   const knowsAbout =
     props.knowsAbout && props.knowsAbout.length > 0
       ? props.knowsAbout.map((item) => normalizeText(item)).filter(Boolean)
@@ -724,6 +816,8 @@ export function resolveSeoMetadata(props: SeoRenderProps = {}): ResolvedSeoMetad
     workDatePublished,
     modifiedTime,
     discipline,
+    articleSection,
+    keywords,
     authorName,
     jobTitle,
     knowsAbout,
