@@ -386,7 +386,7 @@ test('EN and JA homepages restore the full About profile and hide unavailable pr
     const aboutHtml = html.slice(aboutStart, skillsStart);
 
     assert.match(aboutHtml, /<p class="about-lead">/);
-    assert.match(aboutHtml, new RegExp(`<a href="${profilePath}" class="button button-accent">${locale === 'ja' ? 'プロフィールを見る' : 'Read the full profile'}<\\/a>`));
+    assert.match(aboutHtml, new RegExp(`<a class="work-link" href="${profilePath}">${locale === 'ja' ? 'プロフィールを見る' : 'Read the full profile'}<\\/a>`));
     assert.match(aboutHtml, new RegExp(`<a class="work-link" href="${activityPath}">${locale === 'ja' ? '公開した制作物と記事を見る' : 'Browse published work and writing'}<\\/a>`));
     assert.ok(aboutHtml.indexOf(`href="${profilePath}"`) < aboutHtml.indexOf(`href="${activityPath}"`));
     assert.match(aboutHtml, new RegExp(`<h3 id="professional-summary-heading"[^>]*>${expectedSummary}<\\/h3>`));

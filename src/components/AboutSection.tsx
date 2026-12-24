@@ -1,6 +1,5 @@
 import { linkAttributes } from '../lib/links';
 import { getEnglishHeadingLang, getLocaleBundle, type Locale, type ProjectLink } from '../data/portfolio';
-import { ButtonLink } from './Button';
 
 export interface AboutSectionProps {
   readonly locale?: Locale;
@@ -62,9 +61,9 @@ export function AboutSection({ locale = 'en', publishedWorkSlugs }: AboutSection
       <div class="about-content">
         <p class="about-lead">{renderIntroWithHandle(about.intro, locale)}</p>
         <nav class="about-page-links" aria-label={locale === 'ja' ? 'プロフィールと活動' : 'Profile and activity'}>
-          <ButtonLink href={locale === 'ja' ? '/ja/about' : '/about'} tone="accent">
+          <a class="work-link" href={locale === 'ja' ? '/ja/about' : '/about'}>
             {locale === 'ja' ? 'プロフィールを見る' : 'Read the full profile'}
-          </ButtonLink>
+          </a>
           <a class="work-link" href={locale === 'ja' ? '/ja/activity' : '/activity'}>
             {locale === 'ja' ? '公開した制作物と記事を見る' : 'Browse published work and writing'}
           </a>
