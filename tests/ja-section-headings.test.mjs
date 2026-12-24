@@ -109,7 +109,7 @@ test('JA homepage renders EN structural headings with lang=en while preserving J
     'aria-label="次の制作実績"',
     'aria-label="制作実績"',
     'テスト用ノート A',
-    'Vue が好きな Web エンジニア、takumaru（<span class="nowrap">takuma-ru</span>）です。',
+    'Vue が好きな Web エンジニア、<span class="nowrap">takuma-ru</span>（takumaru・たくまる）です。',
     'チームラボ（teamLab） · フロントエンドスペシャリスト',
     '3年以上5年未満',
     '<time datetime="2026-04-21">2026年4月21日</time>時点の自己申告による経験年数です。',

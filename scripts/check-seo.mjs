@@ -15,6 +15,7 @@ function parseArgs(args) {
     requireJa: false,
     requireNotes: false,
     allowMissingHeadMeta: false,
+    requireStructuredData: false,
     checkHttp: false,
     checkWww: false,
     json: false,
@@ -38,6 +39,8 @@ function parseArgs(args) {
       opts.requireNotes = true;
     } else if (arg === '--allow-missing-head-meta') {
       opts.allowMissingHeadMeta = true;
+    } else if (arg === '--require-structured-data') {
+      opts.requireStructuredData = true;
     } else if (arg === '--check-http') {
       opts.checkHttp = true;
     } else if (arg === '--check-www') {
@@ -46,7 +49,7 @@ function parseArgs(args) {
       opts.json = true;
     } else if (arg === '--help' || arg === '-h') {
       console.log(
-        'Usage: node scripts/check-seo.mjs [--base-url <url>] [--canonical-origin <url>] [--retries <n>] [--retry-delay-ms <ms>] [--timeout-ms <ms>] [--require-ja] [--require-notes] [--allow-missing-head-meta] [--check-http] [--check-www] [--json]'
+        'Usage: node scripts/check-seo.mjs [--base-url <url>] [--canonical-origin <url>] [--retries <n>] [--retry-delay-ms <ms>] [--timeout-ms <ms>] [--require-ja] [--require-notes] [--allow-missing-head-meta] [--require-structured-data] [--check-http] [--check-www] [--json]'
       );
       exit(0);
     } else {
@@ -129,6 +132,24 @@ function extractTagText(html, tagName) {
   const re = new RegExp(`<${tagName}\\b[^>]*>([\\s\\S]*?)<\\/${tagName}>`, 'i');
   const match = re.exec(html);
   return match ? decodeXmlEntities(match[1]).trim() : '';
+}
+
+function extractJsonLdGraphs(html) {
+  const blocks = [];
+  const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  let match;
+  while ((match = re.exec(html)) !== null) {
+    const attrs = parseAttributes(match[1]);
+    if (attrs.type?.toLowerCase() !== 'application/ld+json') {
+      continue;
+    }
+    blocks.push(match[2].trim());
+  }
+  return blocks;
+}
+
+function stripTags(html) {
+  return decodeXmlEntities(html.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
 }
 
 function parseRobotsTxt(body) {
@@ -387,6 +408,7 @@ async function main() {
   const visitedPages = new Set();
   const discoveredAssets = new Set();
   const internalLinkSources = new Map();
+  const seenTitles = new Map();
 
   while (pagesToCheck.length > 0) {
     const pathname = pagesToCheck.shift();
@@ -425,6 +447,10 @@ async function main() {
     const title = extractTagText(html, 'title');
     if (!title) {
       fail(`Public page ${pathname} has empty or missing <title>`);
+    } else {
+      const existingPaths = seenTitles.get(title) ?? [];
+      existingPaths.push(pathname);
+      seenTitles.set(title, existingPaths);
     }
 
     const metas = extractTags(html, 'meta');
@@ -564,6 +590,156 @@ async function main() {
       }
     }
 
+    const ogTitleMeta = metas.find((m) => m.property?.toLowerCase() === 'og:title');
+    if (ogTitleMeta?.content && title && ogTitleMeta.content.trim() !== title) {
+      fail(`Public page ${pathname} og:title ("${ogTitleMeta.content}") does not match <title> ("${title}")`);
+    }
+
+    const jsonLdBlocks = extractJsonLdGraphs(html);
+    if (opts.requireStructuredData && jsonLdBlocks.length === 0) {
+      fail(`Public page ${pathname} is missing <script type="application/ld+json">`);
+    }
+    if (jsonLdBlocks.length > 0) {
+      const nodes = [];
+      for (const block of jsonLdBlocks) {
+        try {
+          const parsed = JSON.parse(block);
+          if (Array.isArray(parsed['@graph'])) {
+            nodes.push(...parsed['@graph']);
+          } else if (parsed && typeof parsed === 'object') {
+            nodes.push(parsed);
+          }
+        } catch (error) {
+          fail(`Public page ${pathname} has invalid JSON-LD: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+
+      const expectedPersonId = `${opts.canonicalOrigin}/#person`;
+      const expectedHomeUrl = `${opts.canonicalOrigin}${locale === 'ja' ? '/ja' : '/'}`;
+      const expectedCanonical = `${opts.canonicalOrigin}${pathname}`;
+
+      if (pathname === '/' || pathname === '/ja') {
+        const website = nodes.find((node) => node['@type'] === 'WebSite');
+        if (!website || website.name !== 'takuma-ru') {
+          fail(`Homepage ${pathname} JSON-LD missing WebSite with name "takuma-ru"`);
+        }
+        const profilePage = nodes.find((node) => node['@type'] === 'ProfilePage');
+        const person = profilePage?.mainEntity;
+        if (!profilePage || !person || person['@type'] !== 'Person') {
+          fail(`Homepage ${pathname} JSON-LD missing ProfilePage with Person mainEntity`);
+        } else {
+          if (person['@id'] !== expectedPersonId) {
+            fail(`Homepage ${pathname} Person @id was "${person['@id']}", expected "${expectedPersonId}"`);
+          }
+          if (person.name !== 'takuma-ru') {
+            fail(`Homepage ${pathname} Person name was "${person.name}", expected "takuma-ru"`);
+          }
+          if (person.url !== expectedCanonical) {
+            fail(`Homepage ${pathname} Person url was "${person.url}", expected "${expectedCanonical}"`);
+          }
+          const altNames = Array.isArray(person.alternateName) ? person.alternateName : [person.alternateName];
+          for (const expectedAlt of ['takumaru', 'たくまる']) {
+            if (!altNames.includes(expectedAlt)) {
+              fail(`Homepage ${pathname} Person.alternateName missing "${expectedAlt}"`);
+            }
+          }
+          const sameAs = Array.isArray(person.sameAs) ? person.sameAs : [];
+          if (!sameAs.includes('https://zenn.dev/takumaru')) {
+            fail(`Homepage ${pathname} Person.sameAs missing "https://zenn.dev/takumaru"`);
+          }
+        }
+
+        const leadMatch = html.match(/<p\s+class="about-lead"[^>]*>([\s\S]*?)<\/p>/i);
+        if (leadMatch) {
+          const leadText = stripTags(leadMatch[1]);
+          for (const token of ['takuma-ru', 'takumaru', 'たくまる']) {
+            if (!leadText.includes(token)) {
+              fail(`Homepage ${pathname} visible intro missing "${token}"`);
+            }
+          }
+        }
+      } else if (/^\/(?:ja\/)?notes\/[^/]+$/.test(pathname) && !/^\/(?:ja\/)?notes\/topics\//.test(pathname)) {
+        const blogPosting = nodes.find((node) => node['@type'] === 'BlogPosting');
+        if (!blogPosting) {
+          fail(`Note page ${pathname} JSON-LD missing BlogPosting`);
+        } else {
+          if (!blogPosting.headline) {
+            fail(`Note page ${pathname} BlogPosting missing headline`);
+          }
+          if (blogPosting.inLanguage !== locale) {
+            fail(`Note page ${pathname} BlogPosting inLanguage was "${blogPosting.inLanguage}", expected "${locale}"`);
+          }
+          if (blogPosting.mainEntityOfPage?.['@id'] !== expectedCanonical) {
+            fail(`Note page ${pathname} BlogPosting mainEntityOfPage.@id mismatch`);
+          }
+          const author = blogPosting.author;
+          if (!author || author['@id'] !== expectedPersonId || author.name !== 'takuma-ru' || author.url !== expectedHomeUrl) {
+            fail(`Note page ${pathname} BlogPosting author mismatch (expected @id=${expectedPersonId}, name=takuma-ru, url=${expectedHomeUrl})`);
+          }
+          const altNames = Array.isArray(author?.alternateName) ? author.alternateName : [author?.alternateName];
+          if (!altNames.includes('takumaru') || !altNames.includes('たくまる')) {
+            fail(`Note page ${pathname} BlogPosting author.alternateName missing readings`);
+          }
+          if (!blogPosting.datePublished || !isValidW3CDatetime(String(blogPosting.datePublished))) {
+            fail(`Note page ${pathname} BlogPosting missing or invalid datePublished: "${blogPosting.datePublished}"`);
+          }
+          if (blogPosting.dateModified !== undefined && !isValidW3CDatetime(String(blogPosting.dateModified))) {
+            fail(`Note page ${pathname} BlogPosting invalid dateModified: "${blogPosting.dateModified}"`);
+          }
+          if (!blogPosting.articleSection) {
+            fail(`Note page ${pathname} BlogPosting missing articleSection`);
+          }
+          const tagAnchors = [...html.matchAll(/<a\b[^>]*rel="tag"[^>]*>([\s\S]*?)<\/a>/gi)].map((m) =>
+            stripTags(m[1]).replace(/^#/, '')
+          );
+          if (tagAnchors.length > 0) {
+            const kw = Array.isArray(blogPosting.keywords) ? blogPosting.keywords : [];
+            for (const tagLabel of tagAnchors) {
+              if (!kw.includes(tagLabel)) {
+                fail(`Note page ${pathname} BlogPosting keywords missing topic "${tagLabel}"`);
+              }
+            }
+          }
+          if (ogImageMeta?.content && !ogImageMeta.content.endsWith('/thumbnails/takumaru-dev.webp')) {
+            const images = Array.isArray(blogPosting.image) ? blogPosting.image : [];
+            if (!images.includes(ogImageMeta.content)) {
+              fail(`Note page ${pathname} BlogPosting image missing "${ogImageMeta.content}"`);
+            }
+          }
+        }
+        const articleAuthorMeta = metas.find((m) => m.property?.toLowerCase() === 'article:author');
+        if (articleAuthorMeta?.content && articleAuthorMeta.content !== expectedHomeUrl) {
+          fail(`Note page ${pathname} article:author was "${articleAuthorMeta.content}", expected "${expectedHomeUrl}"`);
+        }
+      } else if (/^\/(?:ja\/)?works\/[^/]+$/.test(pathname)) {
+        const workNode = nodes.find((node) => node['@type'] === 'CreativeWork');
+        if (!workNode) {
+          fail(`Work page ${pathname} JSON-LD missing CreativeWork`);
+        } else {
+          if (workNode.inLanguage !== locale) {
+            fail(`Work page ${pathname} CreativeWork inLanguage was "${workNode.inLanguage}", expected "${locale}"`);
+          }
+          if (workNode.mainEntityOfPage?.['@id'] !== expectedCanonical) {
+            fail(`Work page ${pathname} CreativeWork mainEntityOfPage.@id mismatch`);
+          }
+          const author = workNode.author;
+          if (!author || author['@id'] !== expectedPersonId || author.name !== 'takuma-ru' || author.url !== expectedHomeUrl) {
+            fail(`Work page ${pathname} CreativeWork author mismatch`);
+          }
+        }
+      } else if (/^\/(?:ja\/)?(?:works|notes|notes\/topics\/[^/]+)$/.test(pathname)) {
+        const collectionNode = nodes.find((node) => node['@type'] === 'CollectionPage');
+        if (!collectionNode || collectionNode.inLanguage !== locale) {
+          fail(`Collection page ${pathname} JSON-LD missing CollectionPage for locale "${locale}"`);
+        }
+      }
+
+      const footerMatch = html.match(/<footer\b[^>]*class="site-footer"[^>]*>([\s\S]*?)<\/footer>/i);
+      if (footerMatch && !footerMatch[1].includes('https://zenn.dev/takumaru')) {
+        fail(`Public page ${pathname} footer Elsewhere missing Zenn profile link`);
+      }
+    }
+
     const isDetailSocialRoute = /^\/(?:ja\/)?(?:works|notes)\/[^/]+$/.test(pathname);
     if (
       !opts.allowMissingHeadMeta &&
@@ -613,6 +789,12 @@ async function main() {
   for (const [linkedPath, sourcePath] of internalLinkSources.entries()) {
     if (!sitemapPaths.has(linkedPath)) {
       fail(`Internal link "${linkedPath}" (linked from ${sourcePath}) is not included in /sitemap.xml`);
+    }
+  }
+
+  for (const [pageTitle, paths] of seenTitles.entries()) {
+    if (paths.length > 1) {
+      warnings.push(`Duplicate <title> "${pageTitle}" shared by: ${paths.join(', ')}`);
     }
   }
 

@@ -197,6 +197,7 @@ export const PUBLIC_PROFILES: readonly ProfileLink[] = [
   { label: 'GitHub (@takuma-ru)', href: 'https://github.com/takuma-ru' },
   { label: 'Bluesky (@takuma-ru.bsky.social)', href: 'https://bsky.app/profile/takuma-ru.bsky.social' },
   { label: 'X (@takumaru_2222)', href: 'https://twitter.com/takumaru_2222' },
+  { label: 'Zenn (@takumaru)', href: 'https://zenn.dev/takumaru' },
 ];
 
 export const PROFILE_SAME_AS: readonly string[] = PUBLIC_PROFILES.map((profile) => profile.href);
@@ -216,7 +217,7 @@ export const KNOWS_ABOUT_TOPICS: readonly string[] = [
 
 export const ABOUT_COPY: AboutCopy = {
   heading: 'About',
-  intro: 'I’m takumaru, a web engineer who likes Vue.',
+  intro: 'I’m takuma-ru (takumaru / たくまる), a web engineer who likes Vue.',
   summaryHeading: 'Professional summary',
   summaryParagraphs: [
     'I’ve worked on client projects with teams ranging from about 10 to 200 people, covering everything from early planning and requirements through implementation, integration testing and release.',
@@ -258,7 +259,7 @@ export const ABOUT_COPY: AboutCopy = {
 
 export const ABOUT_COPY_JA: AboutCopy = {
   heading: ABOUT_COPY.heading,
-  intro: 'Vue が好きな Web エンジニア、takumaru（takuma-ru）です。',
+  intro: 'Vue が好きな Web エンジニア、takuma-ru（takumaru・たくまる）です。',
   summaryHeading: ABOUT_COPY.summaryHeading,
   summaryParagraphs: [
     '10 名規模から 200 名規模までのクライアントプロジェクトに携わり、企画・要件定義の初期段階から実装、結合テスト、リリースまでを一貫して担当してきました。',
@@ -421,14 +422,14 @@ export const FOOTER_COPY_JA: FooterCopy = {
 const EN_LOCALE_BUNDLE: LocaleBundle = {
   locale: 'en',
   siteTitle: SITE_BRAND,
-  homeTitle: 'takumaru (takuma-ru) — Vue & TypeScript Frontend Engineer',
+  homeTitle: 'takuma-ru (takumaru) — Vue & TypeScript Frontend Engineer',
   homePath: '/',
   homeWorkHref: '/#work',
   homeNotesHref: '/#notes',
   worksBasePath: '/works',
   notesBasePath: '/notes',
   homeMetaDescription:
-    'Explore UI components, developer tools, and technical notes from takumaru (takuma-ru), a frontend engineer working with Vue and TypeScript.',
+    'Explore UI components, developer tools, and technical notes from takuma-ru (takumaru), a frontend engineer working with Vue and TypeScript.',
   authorName: 'takuma-ru',
   jobTitle: 'Frontend specialist',
   currentLanguageName: 'English',
@@ -484,14 +485,14 @@ export const LOCALE_BUNDLES: Record<Locale, LocaleBundle> = {
   ja: {
     locale: 'ja',
     siteTitle: SITE_BRAND,
-    homeTitle: 'takumaru（takuma-ru）｜Vue・TypeScriptのフロントエンドエンジニア',
+    homeTitle: 'takuma-ru（takumaru・たくまる）— Vue・TypeScript フロントエンドエンジニア',
     homePath: '/ja',
     homeWorkHref: '/ja#work',
     homeNotesHref: '/ja#notes',
     worksBasePath: '/ja/works',
     notesBasePath: '/ja/notes',
     homeMetaDescription:
-      'Vue と TypeScript を使うフロントエンドエンジニア、takumaru（takuma-ru）のポートフォリオです。自作の UI コンポーネントや開発者向けツールを紹介し、実装で得た知見を技術ノートにまとめています。',
+      'Vue と TypeScript を使うフロントエンドエンジニア、takuma-ru（takumaru・たくまる）のポートフォリオです。自作の UI コンポーネントや開発者向けツールを紹介し、実装で得た知見を技術ノートにまとめています。',
     authorName: 'takuma-ru',
     jobTitle: 'フロントエンドスペシャリスト',
     currentLanguageName: '日本語',

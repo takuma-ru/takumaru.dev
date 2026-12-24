@@ -18,17 +18,33 @@ function renderBioProject(project: ProjectLink, publishedWorkSlugs?: ReadonlySet
   );
 }
 
-function renderIntroWithHandle(intro: string) {
+function renderIntroWithHandle(intro: string, locale: Locale) {
   const handle = 'takuma-ru';
-  const index = intro.indexOf(handle);
-  if (index === -1) {
+  const readingJa = 'たくまる';
+  const handleIndex = intro.indexOf(handle);
+  if (handleIndex === -1) {
     return intro;
   }
+
+  const afterHandle = intro.slice(handleIndex + handle.length);
+  const readingIndex = locale === 'en' ? afterHandle.indexOf(readingJa) : -1;
+  if (readingIndex === -1) {
+    return (
+      <>
+        {intro.slice(0, handleIndex)}
+        <span class="nowrap">{handle}</span>
+        {afterHandle}
+      </>
+    );
+  }
+
   return (
     <>
-      {intro.slice(0, index)}
+      {intro.slice(0, handleIndex)}
       <span class="nowrap">{handle}</span>
-      {intro.slice(index + handle.length)}
+      {afterHandle.slice(0, readingIndex)}
+      <span lang="ja">{readingJa}</span>
+      {afterHandle.slice(readingIndex + readingJa.length)}
     </>
   );
 }
@@ -43,7 +59,7 @@ export function AboutSection({ locale = 'en', publishedWorkSlugs }: AboutSection
     <section id="about" aria-labelledby="about-heading">
       <h2 id="about-heading" lang={headingLang}>{about.heading}</h2>
       <div class="about-content">
-        <p class="about-lead">{renderIntroWithHandle(about.intro)}</p>
+        <p class="about-lead">{renderIntroWithHandle(about.intro, locale)}</p>
         <div class="about-body">
           <section
             class="about-subsection"
