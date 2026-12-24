@@ -154,6 +154,22 @@ test('resolveCanonicalRedirectUrl handles production host/scheme, trailing slash
     null
   );
   assert.equal(
+    resolveCanonicalRedirectUrl(new Request('https://takumaru.dev/.well-known/atproto-did')),
+    null
+  );
+  assert.equal(
+    resolveCanonicalRedirectUrl(new Request('https://takumaru.dev/.well-known/atproto-did/')),
+    null
+  );
+  assert.equal(
+    resolveCanonicalRedirectUrl(
+      new Request('http://takumaru.dev/.well-known/atproto-did', {
+        headers: { 'cf-visitor': '{"scheme":"https"}' },
+      })
+    ),
+    null
+  );
+  assert.equal(
     resolveCanonicalRedirectUrl(new Request('https://takumaru.dev/works/foo/', { method: 'POST' })),
     null
   );

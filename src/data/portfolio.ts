@@ -3,6 +3,8 @@ export type Locale = 'en' | 'ja';
 export const PUBLIC_ORIGIN = 'https://takumaru.dev';
 export const SITE_BRAND = 'takuma-ru';
 export const SITE_TITLE = 'takuma-ru — Portfolio';
+export const ATPROTO_DID = 'did:plc:2ytfpmwfmxrkryssvrbpvhzx';
+export const ATPROTO_DID_PATH = '/.well-known/atproto-did';
 
 export interface WordmarkGlyph {
   readonly letter: string;
@@ -195,7 +197,7 @@ export interface LocaleBundle {
 
 export const PUBLIC_PROFILES: readonly ProfileLink[] = [
   { label: 'GitHub (@takuma-ru)', href: 'https://github.com/takuma-ru' },
-  { label: 'Bluesky (@takuma-ru.bsky.social)', href: 'https://bsky.app/profile/takuma-ru.bsky.social' },
+  { label: 'Bluesky', href: `https://bsky.app/profile/${ATPROTO_DID}` },
   { label: 'X (@takumaru_2222)', href: 'https://twitter.com/takumaru_2222' },
   { label: 'Zenn (@takumaru)', href: 'https://zenn.dev/takumaru' },
 ];

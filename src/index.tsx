@@ -14,6 +14,7 @@ import { getSwipeModalExampleCode } from './components/SwipeModalDemoSection';
 import { WorkDetailPage } from './components/WorkDetailPage';
 import { WorksIndexPage } from './components/WorksIndexPage';
 import {
+  ATPROTO_DID_PATH,
   getLocaleBundle,
   KNOWS_ABOUT_TOPICS,
   type Locale,
@@ -33,6 +34,7 @@ import {
 } from './lib/content';
 import { createAdminSaveApp, type AdminSaveEnv } from './lib/admin-save';
 import { handlePublicMedia } from './lib/admin-media';
+import { createAtprotoDidResponse } from './lib/atproto';
 import { buildPathBreadcrumbs } from './lib/breadcrumbs';
 import { registerCrawlRoutes } from './lib/crawl';
 import { highlightCodeBlock } from './lib/highlight';
@@ -64,6 +66,7 @@ app.use(
 );
 
 registerCrawlRoutes(app);
+app.get(ATPROTO_DID_PATH, () => createAtprotoDidResponse());
 
 function buildAlternates(
   hasEn: boolean,
