@@ -348,6 +348,7 @@ export function Layout(props: LayoutProps) {
         <meta name="theme-color" data-theme-hint="dark" media="(prefers-color-scheme: dark)" content="#080808" />
         <meta name="theme-color" data-theme-hint="light" media="(prefers-color-scheme: light)" content="#f3f6f4" />
         <title>{props.documentTitle ?? meta.title}</title>
+        <link rel="alternate" type="application/atom+xml" title="takuma-ru Notes" href={meta.lang === 'ja' ? '/ja/feed.xml' : '/feed.xml'} />
         {meta.description ? <meta name="description" content={meta.description} /> : null}
         {meta.robots ? <meta name="robots" content={meta.robots} /> : null}
         {meta.canonicalUrl ? <link rel="canonical" href={meta.canonicalUrl} /> : null}

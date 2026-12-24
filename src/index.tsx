@@ -5,6 +5,7 @@ import { type Context, Hono } from 'hono';
 import type { PropsWithChildren } from 'hono/jsx';
 import { jsxRenderer } from 'hono/jsx-renderer';
 import { Layout } from './components/Layout';
+import { createFeedResponse } from './lib/feed';
 import { NotFoundPage } from './components/NotFoundPage';
 import { NoteDetailPage } from './components/NoteDetailPage';
 import { PortfolioPage } from './components/PortfolioPage';
@@ -401,6 +402,8 @@ for (const locale of ['en', 'ja'] as const) {
   });
 }
 
+app.get('/feed.xml', (c) => createFeedResponse(c.env.DB, 'en'));
+app.get('/ja/feed.xml', (c) => createFeedResponse(c.env.DB, 'ja'));
 app.get('/works', (c) => renderWorksIndex(c, 'en'));
 app.get('/ja/works', (c) => renderWorksIndex(c, 'ja'));
 app.get('/notes', (c) => renderNotesIndex(c, 'en'));
