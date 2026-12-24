@@ -799,6 +799,8 @@ function scoreRelatedItem(
       linksTo(candidate, currentKind).includes(current.slug)) return 1000;
 
   if (currentKind === candidateKind) {
+    if (current.topics?.length && candidate.topics?.length &&
+        !current.topics.some(({ slug }) => candidate.topics?.some((topic) => topic.slug === slug))) return 0;
     return sharedSpecificTermCount(current, candidate) >= 2 ? 10 : 0;
   }
 
