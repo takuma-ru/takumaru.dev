@@ -22,6 +22,17 @@ const ACCESS_JWKS_URL = `${ACCESS_ISSUER}/cdn-cgi/access/certs`;
 const TEST_AUD = 'unit-test-access-audience-0123456789abcdef';
 const OWNER_EMAIL = 'owner@example.test';
 const OTHER_EMAIL = 'other@example.test';
+const AI_CLIENT_ID = '0123456789abcdef0123456789abcdef.access';
+const OTHER_CLIENT_ID = 'fedcba9876543210fedcba9876543210.access';
+
+function makePng(width = 16, height = 12) {
+  const bytes = new Uint8Array(24);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+  bytes.set([0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52], 8);
+  new DataView(bytes.buffer).setUint32(16, width);
+  new DataView(bytes.buffer).setUint32(20, height);
+  return bytes;
+}
 
 function findPersistedD1Sqlite(persistDir) {
   const d1Dir = join(persistDir, 'v3/d1/miniflare-D1DatabaseObject');
@@ -47,6 +58,10 @@ function wrapSqliteAsD1(sqliteDb, options = {}) {
         options.onQuery?.(sql, args);
         return sqliteDb.prepare(sql).get(...args) ?? null;
       },
+      async run() {
+        options.onQuery?.(sql, args);
+        return sqliteDb.prepare(sql).run(...args);
+      },
     };
   }
   return {
@@ -59,11 +74,12 @@ function wrapSqliteAsD1(sqliteDb, options = {}) {
   };
 }
 
-function validEnv(db) {
+function validEnv(db, extra = {}) {
   return {
     DB: db,
     ACCESS_AUD: TEST_AUD,
     ACCESS_ALLOWED_EMAIL: OWNER_EMAIL,
+    ...extra,
   };
 }
 
@@ -115,6 +131,53 @@ async function signAccessJwt({
   }
   if (aud !== undefined) {
     builder.setAudience(aud);
+  }
+  if (!omitExp) {
+    builder.setExpirationTime(nowSec + expOffsetSec);
+  }
+  if (nbfOffsetSec !== undefined) {
+    builder.setNotBefore(nowSec + nbfOffsetSec);
+  }
+  return builder.sign(privateKey);
+}
+
+async function signServiceAccessJwt({
+  privateKey = rsaTrustedPrivateKey,
+  kid = 'rsa-key-1',
+  alg = 'RS256',
+  iss = ACCESS_ISSUER,
+  aud = [TEST_AUD],
+  commonName = AI_CLIENT_ID,
+  sub = '',
+  type = 'app',
+  email,
+  expOffsetSec = 300,
+  nbfOffsetSec,
+  omitExp = false,
+  omitCommonName = false,
+  omitSub = false,
+  omitType = false,
+} = {}) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const claims = {};
+  if (!omitCommonName && commonName !== undefined) {
+    claims.common_name = commonName;
+  }
+  if (!omitType && type !== undefined) {
+    claims.type = type;
+  }
+  if (email !== undefined) {
+    claims.email = email;
+  }
+  const builder = new SignJWT(claims).setProtectedHeader({ alg, kid }).setIssuedAt(nowSec);
+  if (iss !== undefined) {
+    builder.setIssuer(iss);
+  }
+  if (aud !== undefined) {
+    builder.setAudience(aud);
+  }
+  if (!omitSub && sub !== undefined) {
+    builder.setSubject(sub);
   }
   if (!omitExp) {
     builder.setExpirationTime(nowSec + expOffsetSec);
@@ -316,6 +379,8 @@ test('deploy workflow, wrangler config, and docs follow secret-file and privacy 
 
   assert.match(workflow, /secrets\.ACCESS_AUD/);
   assert.match(workflow, /secrets\.ACCESS_ALLOWED_EMAIL/);
+  assert.match(workflow, /secrets\.ACCESS_AI_CLIENT_ID/);
+  assert.ok(!/for name in[^\n]*ACCESS_AI_CLIENT_ID/.test(workflow));
   assert.match(workflow, /umask 077/);
   assert.match(workflow, /chmod 600/);
   assert.match(workflow, /trap 'rm -rf "\$\{SECRETS_DIR\}"' EXIT/);
@@ -332,6 +397,10 @@ test('deploy workflow, wrangler config, and docs follow secret-file and privacy 
   }
   assert.match(docSrc, /fetch\(/);
   assert.match(docSrc, /\/api\/admin\//);
+  assert.match(docSrc, /Service Auth/);
+  assert.match(docSrc, /ACCESS_AI_CLIENT_ID/);
+  assert.match(docSrc, /common_name/);
+  assert.match(docSrc, /Service Tokens/);
 });
 
 test('missing or invalid Access/DB configuration fails closed with 503 before touching DB', async () => {
@@ -353,6 +422,11 @@ test('missing or invalid Access/DB configuration fails closed with 503 before to
     { DB: spyDb, ACCESS_AUD: TEST_AUD, ACCESS_ALLOWED_EMAIL: 'not-an-email' },
     { DB: spyDb, ACCESS_AUD: TEST_AUD, ACCESS_ALLOWED_EMAIL: `${OWNER_EMAIL},${OTHER_EMAIL}` },
     { DB: spyDb, ACCESS_AUD: TEST_AUD, ACCESS_ALLOWED_EMAIL: `${OWNER_EMAIL};${OTHER_EMAIL}` },
+    { DB: spyDb, ACCESS_AUD: TEST_AUD, ACCESS_ALLOWED_EMAIL: OWNER_EMAIL, ACCESS_AI_CLIENT_ID: '   ' },
+    { DB: spyDb, ACCESS_AUD: TEST_AUD, ACCESS_ALLOWED_EMAIL: OWNER_EMAIL, ACCESS_AI_CLIENT_ID: 'client with space' },
+    { DB: spyDb, ACCESS_AUD: TEST_AUD, ACCESS_ALLOWED_EMAIL: OWNER_EMAIL, ACCESS_AI_CLIENT_ID: `${AI_CLIENT_ID},${OTHER_CLIENT_ID}` },
+    { DB: spyDb, ACCESS_AUD: TEST_AUD, ACCESS_ALLOWED_EMAIL: OWNER_EMAIL, ACCESS_AI_CLIENT_ID: `${AI_CLIENT_ID};${OTHER_CLIENT_ID}` },
+    { DB: spyDb, ACCESS_AUD: TEST_AUD, ACCESS_ALLOWED_EMAIL: OWNER_EMAIL, ACCESS_AI_CLIENT_ID: `${AI_CLIENT_ID}\nnext` },
     { DB: undefined, ACCESS_AUD: TEST_AUD, ACCESS_ALLOWED_EMAIL: OWNER_EMAIL },
   ];
 
@@ -368,6 +442,7 @@ test('missing or invalid Access/DB configuration fails closed with 503 before to
     const body = await res.text();
     assert.ok(!body.includes(OWNER_EMAIL));
     assert.ok(!body.includes(TEST_AUD));
+    assert.ok(!body.includes(AI_CLIENT_ID));
   }
   assert.equal(dbQueried, false);
 
@@ -1138,6 +1213,428 @@ test('ordinary public routes work without Access headers and without running adm
       assert.equal(res.status, 200, `Expected 200 on ${path}`);
     }
   } finally {
+    sqliteDb.close();
+  }
+});
+
+test('optional AI Access Service Auth validates common_name/type/empty sub, rejects raw headers & invalid tokens, scopes strictly to Notes/Topics/Media, and preserves owner access', async () => {
+  const sqlitePath = findPersistedD1Sqlite(persistDir);
+  const sqliteDb = new DatabaseSync(sqlitePath);
+  const d1 = wrapSqliteAsD1(sqliteDb);
+  const ownerOnlyEnv = validEnv(d1);
+  const emptyAiEnv = validEnv(d1, { ACCESS_AI_CLIENT_ID: '' });
+  const aiEnv = validEnv(d1, { ACCESS_AI_CLIENT_ID: AI_CLIENT_ID });
+
+  const logs = [];
+  const origLog = console.log;
+  const origWarn = console.warn;
+  const origError = console.error;
+  console.log = (...args) => logs.push(args.join(' '));
+  console.warn = (...args) => logs.push(args.join(' '));
+  console.error = (...args) => logs.push(args.join(' '));
+
+  try {
+    const ownerJwt = await signAccessJwt();
+    const validServiceJwt = await signServiceAccessJwt();
+    const validEsServiceJwt = await signServiceAccessJwt({
+      privateKey: esTrustedPrivateKey,
+      kid: 'es-key-1',
+      alg: 'ES256',
+      aud: TEST_AUD,
+    });
+
+    // 1. When ACCESS_AI_CLIENT_ID is unset or empty, service tokens are rejected (401) while owner still works (200)
+    for (const envWithoutAi of [ownerOnlyEnv, emptyAiEnv]) {
+      const svcDisabledRes = await workerApp.fetch(
+        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes`, {
+          headers: { 'Cf-Access-Jwt-Assertion': validServiceJwt },
+        }),
+        envWithoutAi
+      );
+      assert.equal(svcDisabledRes.status, 401);
+      assertPrivateNoStoreAndNoCors(svcDisabledRes);
+
+      const ownerStillOk = await workerApp.fetch(
+        new Request(`${PRODUCTION_ORIGIN}/api/admin/works`, {
+          headers: { 'Cf-Access-Jwt-Assertion': ownerJwt },
+        }),
+        envWithoutAi
+      );
+      assert.equal(ownerStillOk.status, 200);
+    }
+
+    // 2. Raw CF-Access-Client-Id / CF-Access-Client-Secret / Bearer / Cookie headers are never trusted
+    for (const rawHeaders of [
+      {
+        'CF-Access-Client-Id': AI_CLIENT_ID,
+        'CF-Access-Client-Secret': 'raw-secret-ignored',
+      },
+      {
+        Authorization: `Bearer ${validServiceJwt}`,
+        'CF-Access-Client-Id': AI_CLIENT_ID,
+      },
+      {
+        Cookie: `CF_Authorization=${validServiceJwt}`,
+        'CF-Access-Client-Id': AI_CLIENT_ID,
+      },
+    ]) {
+      const res = await workerApp.fetch(
+        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes`, { headers: rawHeaders }),
+        aiEnv
+      );
+      assert.equal(res.status, 401);
+      assertPrivateNoStoreAndNoCors(res);
+    }
+
+    // 3. Invalid Service JWTs (forged, HS256, wrong iss/aud, expired, future nbf, missing exp,
+    // missing/malformed common_name, non-empty/missing sub, non-app/missing type, email present) -> 401/403
+    const hsServiceJwt = await new SignJWT({
+      common_name: AI_CLIENT_ID,
+      type: 'app',
+      sub: '',
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuer(ACCESS_ISSUER)
+      .setAudience(TEST_AUD)
+      .setExpirationTime(Math.floor(Date.now() / 1000) + 300)
+      .sign(new TextEncoder().encode('shared-secret-key-0123456789abcdef'));
+
+    const rejected401Tokens = [
+      hsServiceJwt,
+      ...(await Promise.all([
+        signServiceAccessJwt({ privateKey: untrustedPrivateKey }),
+        signServiceAccessJwt({ iss: 'https://other-team.cloudflareaccess.com' }),
+        signServiceAccessJwt({ aud: 'wrong-aud' }),
+        signServiceAccessJwt({ expOffsetSec: -5 }),
+        signServiceAccessJwt({ nbfOffsetSec: 60 }),
+        signServiceAccessJwt({ omitExp: true }),
+        signServiceAccessJwt({ omitCommonName: true }),
+        signServiceAccessJwt({ commonName: '' }),
+        signServiceAccessJwt({ commonName: ` ${AI_CLIENT_ID} ` }),
+        signServiceAccessJwt({ commonName: `${AI_CLIENT_ID},${OTHER_CLIENT_ID}` }),
+        signServiceAccessJwt({ omitSub: true }),
+        signServiceAccessJwt({ sub: '7335d417-61da-459d-899c-0a01c76a2f94' }),
+        signServiceAccessJwt({ sub: '   ' }),
+        signServiceAccessJwt({ omitType: true }),
+        signServiceAccessJwt({ type: 'org' }),
+        signServiceAccessJwt({ type: 'service' }),
+        signServiceAccessJwt({ email: '' }),
+        signServiceAccessJwt({ email: `${OWNER_EMAIL},${OTHER_EMAIL}` }),
+      ])),
+    ];
+
+    for (const badToken of rejected401Tokens) {
+      const res = await workerApp.fetch(
+        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes`, {
+          headers: {
+            'Cf-Access-Jwt-Assertion': badToken,
+            'CF-Access-Client-Id': AI_CLIENT_ID,
+          },
+        }),
+        aiEnv
+      );
+      assert.equal(res.status, 401);
+      assertPrivateNoStoreAndNoCors(res);
+      const body = await res.text();
+      assert.ok(!body.includes(AI_CLIENT_ID));
+    }
+
+    // Wrong common_name, case-mismatched common_name, or non-owner email (even with matching common_name) -> 403
+    for (const forbiddenToken of await Promise.all([
+      signServiceAccessJwt({ commonName: OTHER_CLIENT_ID }),
+      signServiceAccessJwt({ commonName: AI_CLIENT_ID.toUpperCase() }),
+      signServiceAccessJwt({ email: OTHER_EMAIL }),
+    ])) {
+      const res = await workerApp.fetch(
+        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes`, {
+          headers: {
+            'Cf-Access-Jwt-Assertion': forbiddenToken,
+            'CF-Access-Client-Id': AI_CLIENT_ID,
+          },
+        }),
+        aiEnv
+      );
+      assert.equal(res.status, 403);
+      assertPrivateNoStoreAndNoCors(res);
+    }
+
+    // 4. Same-origin protections remain enforced for Service Auth
+    for (const badReq of [
+      new Request(`http://takumaru.dev/api/admin/notes`, {
+        headers: { 'Cf-Access-Jwt-Assertion': validServiceJwt },
+      }),
+      new Request(`https://www.takumaru.dev/api/admin/notes`, {
+        headers: { 'Cf-Access-Jwt-Assertion': validServiceJwt },
+      }),
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes`, {
+        headers: { 'Cf-Access-Jwt-Assertion': validServiceJwt, Origin: 'https://evil.example' },
+      }),
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes`, {
+        headers: { 'Cf-Access-Jwt-Assertion': validServiceJwt, 'Sec-Fetch-Site': 'cross-site' },
+      }),
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes`, {
+        method: 'POST',
+        headers: {
+          'Cf-Access-Jwt-Assertion': validServiceJwt,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ slug: 'blocked-no-origin', en: { title: 'Blocked' } }),
+      }),
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes`, {
+        method: 'POST',
+        headers: {
+          'Cf-Access-Jwt-Assertion': validServiceJwt,
+          Origin: 'https://evil.example',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ slug: 'blocked-bad-origin', en: { title: 'Blocked' } }),
+      }),
+    ]) {
+      const res = await workerApp.fetch(badReq, aiEnv);
+      assert.equal(res.status, 403);
+      assertPrivateNoStoreAndNoCors(res);
+    }
+
+    // 5. Service Auth allowed workflow: topics GET, media POST, notes GET/POST/PUT/PATCH (RS256 & ES256)
+    const topicsRes = await workerApp.fetch(
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/topics`, {
+        headers: { 'Cf-Access-Jwt-Assertion': validServiceJwt },
+      }),
+      aiEnv
+    );
+    assert.equal(topicsRes.status, 200);
+    assertPrivateNoStoreAndNoCors(topicsRes);
+
+    const listRes = await workerApp.fetch(
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes`, {
+        headers: { 'Cf-Access-Jwt-Assertion': validEsServiceJwt },
+      }),
+      aiEnv
+    );
+    assert.equal(listRes.status, 200);
+    assertPrivateNoStoreAndNoCors(listRes);
+
+    const mediaRes = await workerApp.fetch(
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/media`, {
+        method: 'POST',
+        headers: {
+          'Cf-Access-Jwt-Assertion': validServiceJwt,
+          Origin: PRODUCTION_ORIGIN,
+          'Content-Type': 'image/png',
+        },
+        body: makePng(),
+      }),
+      aiEnv
+    );
+    assert.equal(mediaRes.status, 200);
+    const mediaJson = await mediaRes.json();
+    assert.match(mediaJson.thumbnailPath, /^\/media\/[0-9a-f]{64}$/);
+
+    const createNoteRes = await workerApp.fetch(
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes`, {
+        method: 'POST',
+        headers: {
+          'Cf-Access-Jwt-Assertion': validServiceJwt,
+          Origin: PRODUCTION_ORIGIN,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          slug: 'ai-service-authored-note',
+          publishedDate: '2026-12-24',
+          thumbnailPath: mediaJson.thumbnailPath,
+          tags: ['developer-tools'],
+          en: {
+            title: 'AI Service Authored Note',
+            summary: 'Created via scoped Service Auth token.',
+            thumbnailAlt: 'Uploaded thumbnail',
+          },
+        }),
+      }),
+      aiEnv
+    );
+    assert.equal(createNoteRes.status, 201);
+    const createdNote = await createNoteRes.json();
+
+    const metaGetRes = await workerApp.fetch(
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/ai-service-authored-note/meta`, {
+        headers: { 'Cf-Access-Jwt-Assertion': validServiceJwt },
+      }),
+      aiEnv
+    );
+    assert.equal(metaGetRes.status, 200);
+
+    const putBodyRes = await workerApp.fetch(
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/ai-service-authored-note?locale=en`, {
+        method: 'PUT',
+        headers: {
+          'Cf-Access-Jwt-Assertion': validEsServiceJwt,
+          Origin: PRODUCTION_ORIGIN,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          source: '## Scoped Update\n\nWritten by AI Service Auth.',
+          format: 'markdown',
+          expectedRevision: createdNote.contentRevision,
+          expectedUpdatedAt: createdNote.updatedAt,
+        }),
+      }),
+      aiEnv
+    );
+    assert.equal(putBodyRes.status, 200);
+    const putBodyJson = await putBodyRes.json();
+
+    const getBodyRes = await workerApp.fetch(
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/ai-service-authored-note?locale=en`, {
+        headers: { 'Cf-Access-Jwt-Assertion': validServiceJwt },
+      }),
+      aiEnv
+    );
+    assert.equal(getBodyRes.status, 200);
+    const getBodyJson = await getBodyRes.json();
+    assert.equal(getBodyJson.source, '## Scoped Update\n\nWritten by AI Service Auth.');
+
+    const patchNoteRes = await workerApp.fetch(
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/ai-service-authored-note`, {
+        method: 'PATCH',
+        headers: {
+          'Cf-Access-Jwt-Assertion': validServiceJwt,
+          Origin: PRODUCTION_ORIGIN,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          expectedRevision: putBodyJson.contentRevision,
+          expectedUpdatedAt: putBodyJson.updatedAt,
+          en: { summary: 'Updated via PATCH.' },
+        }),
+      }),
+      aiEnv
+    );
+    assert.equal(patchNoteRes.status, 200);
+    const patchNoteJson = await patchNoteRes.json();
+
+    const patchMetaAliasRes = await workerApp.fetch(
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/ai-service-authored-note/meta`, {
+        method: 'PATCH',
+        headers: {
+          'Cf-Access-Jwt-Assertion': validServiceJwt,
+          Origin: PRODUCTION_ORIGIN,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          expectedRevision: patchNoteJson.contentRevision,
+          expectedUpdatedAt: patchNoteJson.updatedAt,
+          en: { summary: 'Updated via /meta PATCH.' },
+        }),
+      }),
+      aiEnv
+    );
+    assert.equal(patchMetaAliasRes.status, 200);
+    const patchMetaJson = await patchMetaAliasRes.json();
+
+    // 6. Service Auth strictly denied (403) on DELETE, restore, Works, and disallowed routes/methods
+    const forbiddenServiceRequests = [
+      ['DELETE', '/api/admin/notes/ai-service-authored-note', { expectedRevision: patchMetaJson.contentRevision }],
+      ['POST', '/api/admin/notes/ai-service-authored-note/restore', { expectedRevision: patchMetaJson.contentRevision }],
+      ['GET', '/api/admin/works'],
+      ['POST', '/api/admin/works', { slug: 'ai-forbidden-work', en: { title: 'Blocked' } }],
+      ['GET', '/api/admin/works/vue-swipe-modal?locale=en'],
+      ['GET', '/api/admin/works/vue-swipe-modal/meta'],
+      ['PUT', '/api/admin/works/vue-swipe-modal?locale=en', { source: '<p>Blocked</p>', format: 'html', expectedRevision: 1 }],
+      ['PATCH', '/api/admin/works/vue-swipe-modal', { expectedRevision: 1, en: { title: 'Blocked' } }],
+      ['PATCH', '/api/admin/works/vue-swipe-modal/meta', { expectedRevision: 1, en: { title: 'Blocked' } }],
+      ['DELETE', '/api/admin/works/vue-swipe-modal', { expectedRevision: 1 }],
+      ['POST', '/api/admin/works/vue-swipe-modal/restore', { expectedRevision: 1 }],
+      ['DELETE', '/api/admin/notes'],
+      ['POST', '/api/admin/topics', {}],
+      ['GET', '/api/admin/media'],
+      ['GET', '/api/admin/unknown'],
+    ];
+
+    for (const [method, path, payload] of forbiddenServiceRequests) {
+      const headers = {
+        'Cf-Access-Jwt-Assertion': validServiceJwt,
+      };
+      if (method !== 'GET') {
+        headers.Origin = PRODUCTION_ORIGIN;
+      }
+      if (payload !== undefined) {
+        headers['Content-Type'] = 'application/json';
+      }
+      const res = await workerApp.fetch(
+        new Request(`${PRODUCTION_ORIGIN}${path}`, {
+          method,
+          headers,
+          body: payload !== undefined ? JSON.stringify(payload) : undefined,
+        }),
+        aiEnv
+      );
+      assert.equal(res.status, 403, `Expected 403 for service token on ${method} ${path}`);
+      assertPrivateNoStoreAndNoCors(res);
+    }
+
+    // 7. Owner regression when ACCESS_AI_CLIENT_ID is configured: owner keeps Works, DELETE, and restore access
+    // Even if an unrelated CF-Access-Client-Id header is present, owner is authorized by verified JWT email.
+    const worksListOwner = await workerApp.fetch(
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/works`, {
+        headers: {
+          'Cf-Access-Jwt-Assertion': ownerJwt,
+          'CF-Access-Client-Id': OTHER_CLIENT_ID,
+        },
+      }),
+      aiEnv
+    );
+    assert.equal(worksListOwner.status, 200);
+
+    const workGetOwner = await workerApp.fetch(
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/works/vue-swipe-modal?locale=en`, {
+        headers: { 'Cf-Access-Jwt-Assertion': ownerJwt },
+      }),
+      aiEnv
+    );
+    assert.equal(workGetOwner.status, 200);
+
+    const deleteOwnerRes = await workerApp.fetch(
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/ai-service-authored-note`, {
+        method: 'DELETE',
+        headers: {
+          'Cf-Access-Jwt-Assertion': ownerJwt,
+          Origin: PRODUCTION_ORIGIN,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          expectedRevision: patchMetaJson.contentRevision,
+          expectedUpdatedAt: patchMetaJson.updatedAt,
+        }),
+      }),
+      aiEnv
+    );
+    assert.equal(deleteOwnerRes.status, 200);
+    const deletedOwnerJson = await deleteOwnerRes.json();
+
+    const restoreOwnerRes = await workerApp.fetch(
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/ai-service-authored-note/restore`, {
+        method: 'POST',
+        headers: {
+          'Cf-Access-Jwt-Assertion': ownerJwt,
+          Origin: PRODUCTION_ORIGIN,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          expectedRevision: deletedOwnerJson.contentRevision,
+          expectedUpdatedAt: deletedOwnerJson.updatedAt,
+        }),
+      }),
+      aiEnv
+    );
+    assert.equal(restoreOwnerRes.status, 200);
+
+    const combinedLogs = logs.join('\n');
+    assert.equal(combinedLogs.includes(AI_CLIENT_ID), false);
+    assert.equal(combinedLogs.includes(OTHER_CLIENT_ID), false);
+  } finally {
+    console.log = origLog;
+    console.warn = origWarn;
+    console.error = origError;
     sqliteDb.close();
   }
 });

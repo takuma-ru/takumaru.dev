@@ -44,6 +44,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCESS_AUD: ${{ secrets.ACCESS_AUD }}
           ACCESS_ALLOWED_EMAIL: ${{ secrets.ACCESS_ALLOWED_EMAIL }}
+          ACCESS_AI_CLIENT_ID: ${{ secrets.ACCESS_AI_CLIENT_ID }}
         run: |
           set -euo pipefail
           for name in CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN ACCESS_AUD ACCESS_ALLOWED_EMAIL; do
@@ -63,6 +64,14 @@ jobs:
             if (!email || /[\0\r\n]/.test(email) || !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email)) {
               console.error("Invalid ACCESS_ALLOWED_EMAIL secret format.");
               process.exit(1);
+            }
+            const rawAiClientId = process.env.ACCESS_AI_CLIENT_ID ?? "";
+            if (rawAiClientId !== "") {
+              const aiClientId = rawAiClientId.trim();
+              if (!aiClientId || /[\0\r\n\s,;]/.test(aiClientId)) {
+                console.error("Invalid ACCESS_AI_CLIENT_ID secret format.");
+                process.exit(1);
+              }
             }
           '
 
@@ -85,6 +94,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCESS_AUD: ${{ secrets.ACCESS_AUD }}
           ACCESS_ALLOWED_EMAIL: ${{ secrets.ACCESS_ALLOWED_EMAIL }}
+          ACCESS_AI_CLIENT_ID: ${{ secrets.ACCESS_AI_CLIENT_ID }}
         run: |
           set -euo pipefail
           umask 077
@@ -97,6 +107,10 @@ jobs:
               ACCESS_AUD: (process.env.ACCESS_AUD ?? "").trim(),
               ACCESS_ALLOWED_EMAIL: (process.env.ACCESS_ALLOWED_EMAIL ?? "").trim().toLowerCase(),
             };
+            const aiClientId = (process.env.ACCESS_AI_CLIENT_ID ?? "").trim();
+            if (aiClientId) {
+              payload.ACCESS_AI_CLIENT_ID = aiClientId;
+            }
             fs.writeFileSync(process.argv[1], JSON.stringify(payload), { mode: 0o600 });
           ' "${SECRETS_FILE}"
           chmod 600 "${SECRETS_FILE}"

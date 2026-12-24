@@ -112,10 +112,32 @@ Ordinary public routes (`/`, `/works/*`, `/notes/*`, `/ja/*`, `/robots.txt`, `/s
 
 ## Security & Cloudflare Access
 
-- **Existing Google-only Access policy**: `/api/admin/*` is protected at the edge by the existing Google-only Cloudflare Access policy on `takumaru.dev`.
-- **Cryptographic JWT verification (`jose`)**: Every `/api/admin/*` request verifies the `Cf-Access-Jwt-Assertion` header against `https://takumaru-dev-pages.cloudflareaccess.com/cdn-cgi/access/certs` (`RS256`/`ES256`, exact `issuer`, exact `ACCESS_AUD` audience, required `exp` and `email` claims, `clockTolerance: 0`), followed by a constant-time lowercase email match against `ACCESS_ALLOWED_EMAIL`.
-- **No bypasses**: `Authorization: Bearer ...` headers, cookies without `Cf-Access-Jwt-Assertion`, and dev bypasses are rejected (`401`). Missing or malformed `ACCESS_AUD` / `ACCESS_ALLOWED_EMAIL` / `DB` configuration fails closed with `503` before touching D1.
-- **Same-origin & response hardening**: Requests must target `https://takumaru.dev` (`403` otherwise); all non-`GET` methods (`POST`, `PUT`, `PATCH`, `DELETE`) require `Origin: https://takumaru.dev`; any non-matching `Origin` or cross-site `Sec-Fetch-Site` is rejected (`403`); no CORS headers are emitted; admin JSON responses carry `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`; raw exceptions are never leaked.
+- **Existing Google-only Access policy**: `/api/admin/*` is protected at the edge by the existing Google-only Cloudflare Access policy on `takumaru.dev` (`ACCESS_ALLOWED_EMAIL`), granting the owner full access to all `/api/admin/*` endpoints.
+- **Optional dedicated AI Service Auth (`ACCESS_AI_CLIENT_ID`)**: When `ACCESS_AI_CLIENT_ID` is configured, `/api/admin/*` additionally accepts a single dedicated Cloudflare Access Service Token scoped strictly to the Notes editorial workflow:
+  - **Allowed**: `GET /api/admin/notes`, `POST /api/admin/notes`, `GET /api/admin/notes/:slug?locale=en|ja`, `PUT /api/admin/notes/:slug?locale=en|ja`, `GET /api/admin/notes/:slug/meta`, `PATCH /api/admin/notes/:slug`, `PATCH /api/admin/notes/:slug/meta`, `GET /api/admin/topics`, and `POST /api/admin/media`.
+  - **Forbidden (`403`)**: `DELETE /api/admin/notes/:slug`, `POST /api/admin/notes/:slug/restore`, and all `/api/admin/works*` endpoints.
+- **Cryptographic JWT verification (`jose`)**: Every `/api/admin/*` request verifies the `Cf-Access-Jwt-Assertion` header against `https://takumaru-dev-pages.cloudflareaccess.com/cdn-cgi/access/certs` (`RS256`/`ES256`, exact `issuer`, exact `ACCESS_AUD` audience, required `exp`, `clockTolerance: 0`):
+  - Owner JWTs must carry a valid single `email` claim matching `ACCESS_ALLOWED_EMAIL` (case-insensitive, constant-time).
+  - Service Auth JWTs (only accepted when `ACCESS_AI_CLIENT_ID` is configured) must have no `email` claim, `type === "app"`, empty `sub === ""` (per Cloudflare Access Service Token JWT claims), and an exact `common_name` claim matching `ACCESS_AI_CLIENT_ID` (constant-time).
+- **No bypasses or raw header trust**: `Authorization: Bearer ...` headers, cookies without `Cf-Access-Jwt-Assertion`, raw `CF-Access-Client-Id` / `CF-Access-Client-Secret` headers without a verified `Cf-Access-Jwt-Assertion`, and dev bypasses are rejected (`401`). Missing or malformed `ACCESS_AUD` / `ACCESS_ALLOWED_EMAIL` / `ACCESS_AI_CLIENT_ID` (when provided as non-empty) / `DB` configuration fails closed with `503` before touching D1.
+- **Same-origin & response hardening**: Requests must target `https://takumaru.dev` (`403` otherwise); all non-`GET` methods (`POST`, `PUT`, `PATCH`, `DELETE`) require `Origin: https://takumaru.dev` (including Service Auth clients); any non-matching `Origin` or cross-site `Sec-Fetch-Site` is rejected (`403`); no CORS headers are emitted; admin JSON responses carry `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`; raw exceptions are never leaked.
+
+### Cloudflare Service Auth Policy & Token Provisioning
+
+1. **Create a dedicated Service Token in Cloudflare Zero Trust**:
+   - Navigate to **Zero Trust > Access > Service Auth > Service Tokens** and create a single dedicated token (for example, `takumaru-dev-notes-ai`) with a deliberate expiration duration and rotation plan.
+   - Copy the generated **Client ID** (`<32-hex>.access`) and **Client Secret**. Never commit either value into repository files, workflows, or logs.
+2. **Attach a `Service Auth` policy to the `/api/admin/*` Access Application**:
+   - Open the existing `takumaru.dev` Access Application whose Application Audience matches `ACCESS_AUD`.
+   - Keep the existing human owner **Allow** policy (Google IdP) unchanged.
+   - Add a separate policy with Action set to **Service Auth** (do **not** use `Allow` or `Bypass`), and add an **Include** rule matching **Service Token** = the dedicated token created in step 1.
+   - When an authorized caller sends `CF-Access-Client-Id` and `CF-Access-Client-Secret` to `https://takumaru.dev/api/admin/...`, Cloudflare Access validates them at the edge and forwards a signed `Cf-Access-Jwt-Assertion` JWT containing `type: "app"`, `sub: ""`, and `common_name: "<client-id>.access"` to the Worker.
+3. **Configure Worker and caller secrets**:
+   - Set the optional GitHub Actions repository secret `ACCESS_AI_CLIENT_ID` to the exact Client ID string (`<32-hex>.access`), then deploy.
+   - Provide `CF-Access-Client-Id` and `CF-Access-Client-Secret` only to the dedicated AI Notes client environment (not to GitHub Actions).
+   - Non-`GET` requests (`POST`, `PUT`, `PATCH`) from the automated client must still include `Origin: https://takumaru.dev` and `Content-Type: application/json` (or `image/jpeg|png|webp` for `/api/admin/media`).
+4. **Revocation / Disabling**:
+   - To disable Service Auth immediately, revoke or delete the Service Token in Cloudflare Zero Trust (or remove it from the `Service Auth` policy), remove `ACCESS_AI_CLIENT_ID` from GitHub repository secrets, and delete the existing Worker secret with `wrangler secret delete ACCESS_AI_CLIENT_ID` if it was previously deployed.
 
 ## Browser `fetch` Examples
 
@@ -225,9 +247,10 @@ async function editLocalizedArticle({ type, slug, locale, nextSource, nextFormat
 
 ## Deployment Secrets (`.github/workflows/deploy.yml`)
 
-Configure these two GitHub repository secrets separately before running the deploy workflow (never commit real owner emails, tokens, or AUD values into repository files or logs):
+Configure these GitHub repository secrets before running the deploy workflow (never commit real owner emails, tokens, Client IDs, Client Secrets, or AUD values into repository files or logs):
 
-- `ACCESS_AUD`: Cloudflare Access Application Audience (AUD) tag for `https://takumaru-dev-pages.cloudflareaccess.com`.
-- `ACCESS_ALLOWED_EMAIL`: Single owner Google account email authorized to call `/api/admin/*`.
+- `ACCESS_AUD` (required): Cloudflare Access Application Audience (AUD) tag for `https://takumaru-dev-pages.cloudflareaccess.com`.
+- `ACCESS_ALLOWED_EMAIL` (required): Single owner Google account email authorized to call `/api/admin/*`.
+- `ACCESS_AI_CLIENT_ID` (optional): Exact Cloudflare Access Service Token Client ID (`<id>.access`) authorized for the Notes-only Service Auth scope. When unset/empty, deployment succeeds with Service Auth disabled.
 
-The workflow validates all required secrets before applying D1 migrations, writes `ACCESS_AUD` and `ACCESS_ALLOWED_EMAIL` into a `0600` temporary JSON file cleaned up on exit, and passes it to `wrangler deploy --secrets-file` so Worker code and secrets deploy atomically without printing secret values.
+The workflow validates all required secrets (and `ACCESS_AI_CLIENT_ID` when non-empty) before applying D1 migrations, writes `ACCESS_AUD`, `ACCESS_ALLOWED_EMAIL`, and (when set) `ACCESS_AI_CLIENT_ID` into a `0600` temporary JSON file cleaned up on exit, and passes it to `wrangler deploy --secrets-file` so Worker code and secrets deploy atomically without printing secret values.

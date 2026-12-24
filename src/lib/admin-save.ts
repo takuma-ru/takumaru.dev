@@ -20,7 +20,10 @@ import { getWorkOutlineLabels } from './work-outline';
 export interface AdminSaveEnv extends Env {
   readonly ACCESS_AUD?: string;
   readonly ACCESS_ALLOWED_EMAIL?: string;
+  readonly ACCESS_AI_CLIENT_ID?: string;
 }
+
+type AdminPrincipal = 'owner' | 'ai-notes';
 
 export type AdminContentType = 'notes' | 'works';
 export type PublicationStatus = 'draft' | 'scheduled' | 'published';
@@ -111,6 +114,7 @@ interface ValidatedAccessConfig {
   readonly certsUrl: string;
   readonly audience: string;
   readonly allowedEmail: string;
+  readonly aiClientId: string | null;
 }
 
 interface PutPayload {
@@ -276,6 +280,32 @@ function parseSingleEmail(raw: unknown): string | null {
   return trimmed.toLowerCase();
 }
 
+function parseOptionalSingleClientId(
+  raw: unknown
+): { ok: true; value: string | null } | { ok: false; error: string } {
+  if (raw === undefined || raw === '') {
+    return { ok: true, value: null };
+  }
+  if (typeof raw !== 'string') {
+    return { ok: false, error: 'Cloudflare Access AI service client ID is invalid.' };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed || /[\0\r\n\s,;]/.test(trimmed)) {
+    return { ok: false, error: 'Cloudflare Access AI service client ID is invalid.' };
+  }
+  return { ok: true, value: trimmed };
+}
+
+function parseServiceCommonName(raw: unknown): string | null {
+  if (typeof raw !== 'string') {
+    return null;
+  }
+  if (!raw || raw !== raw.trim() || /[\0\r\n\s,;]/.test(raw)) {
+    return null;
+  }
+  return raw;
+}
+
 function validateAccessConfig(
   env: Partial<AdminSaveEnv>
 ): { ok: true; value: ValidatedAccessConfig; db: D1Database } | { ok: false; error: string } {
@@ -287,6 +317,10 @@ function validateAccessConfig(
   if (!allowedEmail) {
     return { ok: false, error: 'Cloudflare Access allowed owner email is not configured.' };
   }
+  const aiClientIdResult = parseOptionalSingleClientId(env.ACCESS_AI_CLIENT_ID);
+  if (!aiClientIdResult.ok) {
+    return { ok: false, error: aiClientIdResult.error };
+  }
   if (!env.DB) {
     return { ok: false, error: 'Content database binding is unavailable.' };
   }
@@ -297,6 +331,7 @@ function validateAccessConfig(
       certsUrl: PRODUCTION_ACCESS_CERTS_URL,
       audience,
       allowedEmail,
+      aiClientId: aiClientIdResult.value,
     },
     db: env.DB,
   };
@@ -319,23 +354,26 @@ function isJwtRejectionError(err: unknown): boolean {
 async function verifyCloudflareAccessAssertion(
   request: Request,
   config: ValidatedAccessConfig
-): Promise<{ ok: true } | { ok: false; status: 401 | 403 | 503; error: string }> {
+): Promise<
+  | { ok: true; principal: AdminPrincipal }
+  | { ok: false; status: 401 | 403 | 503; error: string }
+> {
   const assertion = request.headers.get('cf-access-jwt-assertion')?.trim() ?? '';
   if (!assertion || /[\r\n\s]/.test(assertion)) {
     return { ok: false, status: 401, error: 'Unauthorized.' };
   }
 
-  let payloadEmail: string | null = null;
+  let payload: Record<string, unknown>;
   try {
     const jwks = getRemoteJwks();
-    const { payload } = await jwtVerify(assertion, jwks, {
+    const verified = await jwtVerify(assertion, jwks, {
       issuer: config.issuer,
       audience: config.audience,
       algorithms: ACCESS_JWT_ALGORITHMS,
       clockTolerance: 0,
-      requiredClaims: ['exp', 'email'],
+      requiredClaims: ['exp'],
     });
-    payloadEmail = parseSingleEmail(payload.email);
+    payload = verified.payload as Record<string, unknown>;
   } catch (err) {
     if (isJwtRejectionError(err)) {
       return { ok: false, status: 401, error: 'Unauthorized.' };
@@ -343,16 +381,58 @@ async function verifyCloudflareAccessAssertion(
     return { ok: false, status: 503, error: 'Cloudflare Access key verification unavailable.' };
   }
 
-  if (!payloadEmail) {
+  if (payload.email !== undefined) {
+    const payloadEmail = parseSingleEmail(payload.email);
+    if (!payloadEmail) {
+      return { ok: false, status: 401, error: 'Unauthorized.' };
+    }
+    const emailMatches = await constantTimeStringMatch(payloadEmail, config.allowedEmail);
+    if (!emailMatches) {
+      return { ok: false, status: 403, error: 'Forbidden.' };
+    }
+    return { ok: true, principal: 'owner' };
+  }
+
+  if (!config.aiClientId) {
     return { ok: false, status: 401, error: 'Unauthorized.' };
   }
 
-  const emailMatches = await constantTimeStringMatch(payloadEmail, config.allowedEmail);
-  if (!emailMatches) {
+  // Per Cloudflare Access Service Token JWT specification:
+  // service tokens carry type="app", empty sub="", and common_name="<client_id>.access".
+  if (payload.type !== 'app' || payload.sub !== '') {
+    return { ok: false, status: 401, error: 'Unauthorized.' };
+  }
+
+  const commonName = parseServiceCommonName(payload.common_name);
+  if (!commonName) {
+    return { ok: false, status: 401, error: 'Unauthorized.' };
+  }
+
+  const clientMatches = await constantTimeStringMatch(commonName, config.aiClientId);
+  if (!clientMatches) {
     return { ok: false, status: 403, error: 'Forbidden.' };
   }
 
-  return { ok: true };
+  return { ok: true, principal: 'ai-notes' };
+}
+
+function isAllowedForAiServiceToken(pathname: string, method: string): boolean {
+  if (pathname === '/api/admin/media') {
+    return method === 'POST';
+  }
+  if (pathname === '/api/admin/topics') {
+    return method === 'GET';
+  }
+  if (pathname === '/api/admin/notes') {
+    return method === 'GET' || method === 'POST';
+  }
+  if (/^\/api\/admin\/notes\/[^/]+\/meta$/.test(pathname)) {
+    return method === 'GET' || method === 'PATCH';
+  }
+  if (/^\/api\/admin\/notes\/[^/]+$/.test(pathname)) {
+    return method === 'GET' || method === 'PUT' || method === 'PATCH';
+  }
+  return false;
 }
 
 function validateSameOriginRequest(request: Request): { ok: true } | { ok: false; error: string } {
@@ -2884,6 +2964,12 @@ export function createAdminSaveApp(): Hono<{ Bindings: AdminSaveEnv }> {
       }
 
       const url = new URL(request.url);
+      if (
+        authResult.principal === 'ai-notes' &&
+        !isAllowedForAiServiceToken(url.pathname, request.method)
+      ) {
+        return jsonResponse({ ok: false, error: 'Forbidden.' }, 403);
+      }
 
       if (url.pathname === '/api/admin/media') {
         if (request.method !== 'POST') {
