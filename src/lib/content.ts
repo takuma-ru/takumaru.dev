@@ -1,3 +1,4 @@
+import { Parser } from 'htmlparser2';
 import { LOCALE_BUNDLES, type Locale } from '../data/portfolio';
 import type { DetailHeading } from './detail-outline';
 import { extractExternalUrls, sanitizeRichHtml, stripHtmlToText } from './html';
@@ -9,6 +10,7 @@ import {
   renderContent,
 } from './render-content';
 import { getWorkOutlineLabels } from './work-outline';
+import { DEFAULT_CANONICAL_ORIGIN } from './seo-routing';
 
 export { extractExternalUrls, stripHtmlToText };
 
@@ -180,11 +182,13 @@ const WORK_LIST_COLUMNS = `${WORK_0010_LIST_COLUMNS}, published, published_en, p
 
 const WORK_DETAIL_COLUMNS = `${WORK_0010_DETAIL_COLUMNS}, published, published_en, publish_at, publish_at_ja, deleted_at`;
 
-const NOTE_LEGACY_COLUMNS =
-  `slug, published_date, date_label, title, summary, body_html, date_label_ja, title_ja, summary_ja, body_html_ja, published_ja, updated_at,
-   (SELECT json_group_array(json_object('slug', t.slug, 'label', t.label, 'label_ja', t.label_ja) ORDER BY t.slug)
+const NOTE_TOPICS_COLUMN =
+  `(SELECT json_group_array(json_object('slug', t.slug, 'label', t.label, 'label_ja', t.label_ja) ORDER BY t.slug)
     FROM note_topics nt JOIN topics t ON nt.topic_slug = t.slug
     WHERE nt.note_id = notes.id AND t.published = 1) AS topics_json`;
+
+const NOTE_LEGACY_COLUMNS =
+  `slug, published_date, date_label, title, summary, body_html, date_label_ja, title_ja, summary_ja, body_html_ja, published_ja, updated_at, ${NOTE_TOPICS_COLUMN}`;
 
 const NOTE_0010_LIST_COLUMNS = `${NOTE_LEGACY_COLUMNS}, body_source, body_format, body_rendered_meta, body_source_ja, body_format_ja, body_rendered_meta_ja`;
 
@@ -349,9 +353,9 @@ interface ResolvedLocaleSummary {
   readonly hasBody: boolean;
   readonly summaryText: string;
   readonly externalUrls: readonly string[];
-  readonly relatedText: string;
-  readonly relatedWorkSlugs: readonly string[];
-  readonly relatedNoteSlugs: readonly string[];
+  readonly relatedText?: string;
+  readonly relatedWorkSlugs?: readonly string[];
+  readonly relatedNoteSlugs?: readonly string[];
 }
 
 interface ResolvedLocaleDetail extends ResolvedLocaleSummary {
@@ -415,28 +419,22 @@ function selectCanonicalInput(fields: RawLocaleFields): {
   return { source, format, meta, isMetaFresh };
 }
 
-async function resolveLocaleSummary(fields: RawLocaleFields): Promise<ResolvedLocaleSummary> {
+async function resolveLocaleSummary(fields: RawLocaleFields, relatedPath?: string): Promise<ResolvedLocaleSummary> {
   if (!fields.hasTitle) {
     return {
       hasBody: false,
       summaryText: '',
       externalUrls: [],
-      relatedText: '',
-      relatedWorkSlugs: [],
-      relatedNoteSlugs: [],
     };
   }
 
-  const relatedLinks = extractInternalDetailLinks([fields.bodyHtml ?? '', fields.bodySource ?? '']);
-
   const { source, format, meta, isMetaFresh } = selectCanonicalInput(fields);
-  if (isMetaFresh && meta) {
+  if (isMetaFresh && meta && (!relatedPath || typeof fields.renderedHtml === 'string')) {
     return {
       hasBody: meta.hasBody,
       summaryText: meta.summaryText,
       externalUrls: meta.externalUrls,
-      relatedText: meta.summaryText,
-      ...relatedLinks,
+      ...relatedBodySignals(fields.renderedHtml ?? '', relatedPath),
     };
   }
 
@@ -445,8 +443,6 @@ async function resolveLocaleSummary(fields: RawLocaleFields): Promise<ResolvedLo
       hasBody: false,
       summaryText: '',
       externalUrls: [],
-      relatedText: '',
-      ...relatedLinks,
     };
   }
 
@@ -461,8 +457,7 @@ async function resolveLocaleSummary(fields: RawLocaleFields): Promise<ResolvedLo
       hasBody: rendered.safeHtml.length > 0,
       summaryText: stripHtmlToText(rendered.safeHtml),
       externalUrls: extractExternalUrls(rendered.safeHtml),
-      relatedText: stripHtmlToText(rendered.safeHtml),
-      ...relatedLinks,
+      ...relatedBodySignals(rendered.safeHtml, relatedPath),
     };
   }
 
@@ -471,32 +466,32 @@ async function resolveLocaleSummary(fields: RawLocaleFields): Promise<ResolvedLo
     hasBody: safeHtml.length > 0,
     summaryText: stripHtmlToText(safeHtml),
     externalUrls: extractExternalUrls(safeHtml),
-    relatedText: stripHtmlToText(safeHtml),
-    ...relatedLinks,
+    ...relatedBodySignals(safeHtml, relatedPath),
   };
 }
 
-function extractInternalDetailLinks(sources: readonly string[]) {
+function relatedBodySignals(html: string, path?: string) {
+  if (!path) return {};
+
   const hrefs = new Set<string>();
-  for (const source of sources) {
-    for (const match of source.matchAll(/href\s*=\s*["']([^"']+)["']/gi)) {
-      hrefs.add(match[1]);
-    }
-    for (const match of source.matchAll(/\]\(\s*<?([^\s)>]+)>?\s*\)/g)) {
-      hrefs.add(match[1]);
-    }
-  }
+  const parser = new Parser({
+    onopentag(tag, attributes) {
+      if (tag === 'a' && attributes.href) hrefs.add(attributes.href);
+    },
+  });
+  parser.end(html);
 
   const workSlugs = new Set<string>();
   const noteSlugs = new Set<string>();
+  const base = new URL(path, DEFAULT_CANONICAL_ORIGIN);
   for (const href of hrefs) {
     let url: URL;
     try {
-      url = new URL(href, 'https://takumaru.dev');
+      url = new URL(href, base);
     } catch {
       continue;
     }
-    if (url.origin !== 'https://takumaru.dev') continue;
+    if (url.origin !== base.origin) continue;
     const match = /^\/(?:ja\/)?(works|notes)\/([^/]+)\/?$/.exec(url.pathname);
     if (!match) continue;
     let slug: string;
@@ -508,18 +503,19 @@ function extractInternalDetailLinks(sources: readonly string[]) {
     if (!slug || slug === '.' || slug === '..') continue;
     (match[1] === 'works' ? workSlugs : noteSlugs).add(slug);
   }
-  return { relatedWorkSlugs: [...workSlugs], relatedNoteSlugs: [...noteSlugs] };
+  return {
+    relatedText: stripHtmlToText(html),
+    relatedWorkSlugs: [...workSlugs],
+    relatedNoteSlugs: [...noteSlugs],
+  };
 }
 
-async function resolveLocaleDetail(fields: RawLocaleFields): Promise<ResolvedLocaleDetail> {
+async function resolveLocaleDetail(fields: RawLocaleFields, path: string): Promise<ResolvedLocaleDetail> {
   if (!fields.hasTitle) {
     return {
       hasBody: false,
       summaryText: '',
       externalUrls: [],
-      relatedText: '',
-      relatedWorkSlugs: [],
-      relatedNoteSlugs: [],
       html: '',
       sections: [],
       beforeIds: [],
@@ -528,14 +524,12 @@ async function resolveLocaleDetail(fields: RawLocaleFields): Promise<ResolvedLoc
   }
 
   const { source, format, meta, isMetaFresh } = selectCanonicalInput(fields);
-  const relatedLinks = extractInternalDetailLinks([fields.bodyHtml ?? '', fields.bodySource ?? '']);
   if (isMetaFresh && meta && typeof fields.renderedHtml === 'string') {
     return {
       hasBody: meta.hasBody,
       summaryText: meta.summaryText,
       externalUrls: meta.externalUrls,
-      relatedText: meta.summaryText,
-      ...relatedLinks,
+      ...relatedBodySignals(fields.renderedHtml, path),
       html: fields.renderedHtml,
       sections: meta.sections,
       beforeIds: meta.beforeIds,
@@ -548,8 +542,6 @@ async function resolveLocaleDetail(fields: RawLocaleFields): Promise<ResolvedLoc
       hasBody: false,
       summaryText: '',
       externalUrls: [],
-      relatedText: '',
-      ...relatedLinks,
       html: '',
       sections: [],
       beforeIds: [],
@@ -568,8 +560,7 @@ async function resolveLocaleDetail(fields: RawLocaleFields): Promise<ResolvedLoc
     hasBody: rendered.safeHtml.length > 0,
     summaryText: stripHtmlToText(rendered.safeHtml),
     externalUrls: extractExternalUrls(rendered.safeHtml),
-    relatedText: stripHtmlToText(rendered.safeHtml),
-    ...relatedLinks,
+    ...relatedBodySignals(rendered.safeHtml, path),
     html: rendered.html,
     sections: rendered.sections,
     beforeIds: rendered.beforeIds,
@@ -742,113 +733,198 @@ export interface RelatedContentSignals {
   readonly updatedAt?: string | null;
 }
 
-const RELATED_STOP_WORDS = new Set([
-  'about', 'after', 'also', 'and', 'are', 'article', 'because', 'been', 'before', 'between',
-  'build', 'building', 'from', 'have', 'into', 'just', 'more', 'most', 'note', 'notes', 'only',
-  'other', 'project', 'projects', 'some', 'such', 'than', 'that', 'their', 'them', 'then',
-  'there', 'these', 'they', 'this', 'through', 'using', 'very', 'was', 'were', 'what', 'when',
-  'where', 'which', 'while', 'with', 'work', 'works', 'would', 'your',
-]);
+type DetailKind = 'notes' | 'works';
 
-function relatedTerms(text: string): Set<string> {
-  const terms = new Set<string>();
-  for (const match of text.toLocaleLowerCase().matchAll(/[a-z][a-z0-9+#._-]{1,}/g)) {
-    const term = match[0].replace(/[._-]+$/g, '');
-    if (term.length >= 3 && !RELATED_STOP_WORDS.has(term)) terms.add(term);
-  }
-  for (const run of text.matchAll(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]{2,}/gu)) {
-    const chars = [...run[0]];
-    for (let index = 0; index < chars.length - 1; index += 1) {
-      terms.add(chars.slice(index, index + 2).join(''));
-    }
-  }
-  return terms;
+function detailPath(kind: DetailKind, slug: string, locale: Locale) {
+  const bundle = LOCALE_BUNDLES[locale];
+  const base = kind === 'notes' ? bundle.notesBasePath : bundle.worksBasePath;
+  return `${base}/${encodeURIComponent(slug)}`;
 }
 
-function relatedDate(item: RelatedContentSignals): string {
-  return item.dateTime ?? item.updatedAt ?? item.year ?? '';
+function linksTo(item: RelatedContentSignals, kind: DetailKind) {
+  return (kind === 'notes' ? item.relatedNoteSlugs : item.relatedWorkSlugs) ?? [];
+}
+
+const RELATED_STOP_WORDS = new Set([
+  'about', 'after', 'another', 'article', 'before', 'build', 'building', 'code',
+  'design', 'example', 'from', 'guide', 'have', 'implementation', 'into', 'more', 'note', 'other',
+  'project', 'recent', 'release', 'report', 'review', 'simple', 'software', 'system', 'test',
+  'their', 'these', 'this', 'through', 'tool', 'update', 'using', 'what', 'when', 'where', 'which',
+  'with', 'work', 'your',
+]);
+
+function normalizeRelatedText(text: string) {
+  return text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+function relatedTerms(text: string) {
+  return new Set(
+    normalizeRelatedText(text).split(' ')
+      .filter((word) => /^[a-z][a-z0-9]{2,}$/.test(word))
+      .map((word) => word.replace(/ies$/, 'y').replace(/(?<=[a-z]{3})s$/, ''))
+      .filter((word) => !RELATED_STOP_WORDS.has(word))
+  );
+}
+
+function projectNames(work: RelatedContentSignals) {
+  return [...new Set([work.title, work.slug].map(normalizeRelatedText))].filter((name) =>
+    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]{4,}/u.test(name) ||
+    [...relatedTerms(name)].some((term) => term.length >= 5)
+  );
+}
+
+function mentionsProject(text: string, work: RelatedContentSignals) {
+  const normalized = normalizeRelatedText(text);
+  return projectNames(work).some((name) => {
+    const start = /^[a-z0-9]/.test(name) ? '(?<![a-z0-9])' : '';
+    const end = /[a-z0-9]$/.test(name) ? '(?![a-z0-9])' : '';
+    return new RegExp(`${start}${name}${end}`, 'u').test(normalized);
+  });
 }
 
 function scoreRelatedItem(
   current: RelatedContentSignals,
+  currentKind: DetailKind,
   candidate: RelatedContentSignals,
-  kind: 'notes' | 'works'
-): number | null {
-  const currentLinks = kind === 'notes' ? current.relatedNoteSlugs : current.relatedWorkSlugs;
-  const candidateLinks = kind === 'notes' ? candidate.relatedNoteSlugs : candidate.relatedWorkSlugs;
-  const explicitlyLinked = currentLinks?.includes(candidate.slug) || candidateLinks?.includes(current.slug);
-  const currentTopics = new Set((current.topics ?? []).map((topic) => topic.slug));
-  const sharedTopics = (candidate.topics ?? []).filter((topic) => currentTopics.has(topic.slug)).length;
+  candidateKind: DetailKind
+): number {
+  if (currentKind === candidateKind && current.slug === candidate.slug) return 0;
+  if (linksTo(current, candidateKind).includes(candidate.slug) ||
+      linksTo(candidate, currentKind).includes(current.slug)) return 1000;
 
-  const sourceTerms = relatedTerms(`${current.title} ${current.summary} ${current.relatedText ?? ''}`);
-  const titleTerms = relatedTerms(`${candidate.title} ${candidate.slug}`);
-  const bodyTerms = relatedTerms(`${candidate.summary} ${candidate.relatedText ?? ''}`);
-  let titleMatches = 0;
-  for (const term of titleTerms) if (sourceTerms.has(term)) titleMatches += 1;
-  let bodyMatches = 0;
-  for (const term of bodyTerms) if (sourceTerms.has(term) && !titleTerms.has(term)) bodyMatches += 1;
+  if (currentKind === candidateKind) {
+    const topics = new Set(current.topics?.map((topic) => topic.slug));
+    const sharedTopics = candidate.topics?.filter((topic) => topics.has(topic.slug)).length ?? 0;
+    if (sharedTopics) return 100 * sharedTopics;
+    const currentTerms = relatedTerms(current.title);
+    const titleMatches = [...relatedTerms(candidate.title)].filter((term) => currentTerms.has(term)).length;
+    return titleMatches >= 2 ? 1 : 0;
+  }
 
-  if (!explicitlyLinked && !sharedTopics && !titleMatches && bodyMatches < 2) return null;
-  return (explicitlyLinked ? 1000 : 0) + sharedTopics * 100 + Math.min(titleMatches, 5) * 15 + Math.min(bodyMatches, 5) * 4;
+  const [note, work] = currentKind === 'notes' ? [current, candidate] : [candidate, current];
+  if (mentionsProject(`${note.title} ${note.summary} ${note.relatedText ?? ''}`, work)) return 50;
+  // A shared tool name alone is too weak to suggest a project.
+  const workTerms = relatedTerms(`${work.title} ${work.summary} ${work.relatedText ?? ''}`);
+  const titleTerms = relatedTerms(note.title);
+  return titleTerms.size >= 3 && [...titleTerms].every((term) => workTerms.has(term)) ? 1 : 0;
 }
 
 export function rankRelatedItems<T extends RelatedContentSignals>(
   current: RelatedContentSignals,
   candidates: readonly T[],
-  kind: 'notes' | 'works',
-  limit = 3
+  currentKind: DetailKind,
+  candidateKind: DetailKind
+): T[] {
+  return rankRelatedCandidates([current], candidates, currentKind, candidateKind);
+}
+
+function rankRelatedCandidates<T extends RelatedContentSignals>(
+  sources: readonly RelatedContentSignals[],
+  candidates: readonly T[],
+  sourceKind: DetailKind,
+  candidateKind: DetailKind
 ): T[] {
   return candidates
-    .filter((candidate) => candidate.slug !== current.slug)
-    .map((candidate, index) => ({
+    .map((candidate) => ({
       candidate,
-      index,
-      score: scoreRelatedItem(current, candidate, kind),
-      date: relatedDate(candidate),
+      score: sources.reduce((best, source) =>
+        Math.max(best, scoreRelatedItem(source, sourceKind, candidate, candidateKind)), 0),
+      date: candidate.dateTime ?? candidate.updatedAt ?? candidate.year ?? '',
     }))
-    .filter((entry): entry is typeof entry & { score: number } => entry.score !== null)
-    .sort((a, b) => b.score - a.score || b.date.localeCompare(a.date) || a.index - b.index)
-    .slice(0, Math.max(0, limit))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score || b.date.localeCompare(a.date))
+    .slice(0, 3)
     .map(({ candidate }) => candidate);
 }
 
-export async function getRelatedContent(
+export type RelatedNote = Pick<NoteItem, 'slug' | 'title' | 'summary' | 'dateTime' | 'dateLabel'>;
+export type RelatedWork = Pick<WorkItem, 'slug' | 'title' | 'summary'>;
+
+async function queryRelatedRows<T extends NoteRow | WorkRow>(
   db: D1Database,
-  current: WorkItem | NoteItem,
-  locale: Locale = 'en'
-): Promise<{ readonly notes: readonly NoteItem[]; readonly works: readonly WorkItem[] }> {
-  const content = await getPortfolioContent(db, locale);
-  const allWorks = [...content.selectedWorks, ...content.archiveWorks];
-  return {
-    notes: rankRelatedItems(current, content.notes, 'notes'),
-    works: rankRelatedItems(current, allWorks, 'works'),
-  };
+  sources: readonly RelatedContentSignals[],
+  sourceKind: DetailKind,
+  kind: DetailKind,
+  locale: Locale
+): Promise<T[]> {
+  return runWithSchemaTier(db, async (tier) => {
+    const { noteCols, workCols, whereClause } = columnsForTier(tier, true);
+    const suffix = locale === 'ja' ? '_ja' : '';
+    const publication = locale === 'ja' ? 'AND published_ja = 1'
+      : tier === '0011' ? 'AND COALESCE(published_en, 1) = 1' : '';
+    const where = `${whereClause} ${publication} AND trim(title${suffix}) != ''`;
+    const topicCol = kind === 'notes' ? `, ${NOTE_TOPICS_COLUMN}` : '';
+    const headers = await db.prepare(
+      `SELECT slug, title${suffix} AS title, summary${suffix} AS summary${topicCol}
+       FROM ${kind} WHERE ${where}`
+    ).all<{ slug: string; title: string; summary: string | null; topics_json?: string }>();
+
+    const slugs = headers.results.filter((header) => sources.some((source) =>
+      scoreRelatedItem(source, sourceKind, {
+        slug: header.slug,
+        title: header.title,
+        summary: header.summary ?? '',
+        topics: header.topics_json ? JSON.parse(header.topics_json) as TopicLink[] : [],
+      }, kind) > 0
+    )).map(({ slug }) => slug);
+
+    // Look for possible backlinks and project-name mentions in D1. Fetch row
+    // bodies only for matches, then verify them against the canonical render.
+    const needles = new Set(sources.flatMap(({ slug }) => [slug, encodeURIComponent(slug)]));
+    if (sourceKind === 'works' && kind === 'notes') {
+      for (const source of sources) {
+        for (const name of projectNames(source)) {
+          const anchor = name.split(' ').find((word) => word.length >= 3);
+          if (anchor) needles.add(anchor);
+        }
+      }
+    }
+    const bodyCols = tier === 'legacy'
+      ? [`body_html${suffix}`]
+      : [`body_html${suffix}`, `body_source${suffix}`, `body_rendered_html${suffix}`];
+    const activeCols = (kind === 'notes' ? noteCols : workCols).replace(
+      locale === 'en' ? /, body_\w+_ja\b/g : /, body_\w+\b(?<!_ja)/g, ''
+    );
+    const order = kind === 'notes' ? 'published_date DESC, sort_order ASC, id DESC' : 'sort_order ASC, id ASC';
+    const { results } = await db.prepare(
+      `SELECT ${activeCols} FROM ${kind} WHERE ${where} AND (
+        slug IN (SELECT value FROM json_each(?))
+        OR EXISTS (SELECT 1 FROM json_each(?) AS needle
+                   WHERE ${bodyCols.map((col) => `instr(lower(${col}), needle.value) > 0`).join(' OR ')})
+      ) ORDER BY ${order}`
+    ).bind(JSON.stringify(slugs), JSON.stringify([...needles].map((needle) => needle.toLowerCase()))).all<T>();
+    return results;
+  });
+}
+
+export async function getRelatedNotes(
+  db: D1Database,
+  current: NoteItem | WorkItem,
+  locale: Locale
+): Promise<RelatedNote[]> {
+  const currentKind = 'kind' in current ? 'works' : 'notes';
+  const nowMs = Date.now();
+  const rows = await queryRelatedRows<NoteRow>(db, [current], currentKind, 'notes', locale);
+  const candidates = await Promise.all(rows.map(async (row) => {
+    const body = await resolveLocaleSummary(noteLocaleFields(row, locale, true, nowMs), detailPath('notes', row.slug, locale));
+    return buildNoteItem(row, locale, locale === 'en', locale === 'ja', body);
+  }));
+  return rankRelatedItems(current, candidates.filter(({ hasBody }) => hasBody), currentKind, 'notes');
 }
 
 export async function getRelatedWorksForNotes(
   db: D1Database,
   notes: readonly NoteItem[],
-  locale: Locale = 'en',
-  limit = 3
-): Promise<WorkItem[]> {
+  locale: Locale
+): Promise<RelatedWork[]> {
   if (!notes.length) return [];
-  const index = await getWorksIndex(db, locale);
-  const candidates = [...index.selectedWorks, ...index.archiveWorks];
-  const scores = new Map<string, { item: WorkItem; score: number; date: string; index: number }>();
-  for (const note of notes) {
-    candidates.forEach((candidate, index) => {
-      const score = scoreRelatedItem(note, candidate, 'works');
-      if (score === null) return;
-      const previous = scores.get(candidate.slug);
-      if (!previous || score > previous.score) {
-        scores.set(candidate.slug, { item: candidate, score, date: relatedDate(candidate), index });
-      }
-    });
-  }
-  return [...scores.values()]
-    .sort((a, b) => b.score - a.score || b.date.localeCompare(a.date) || a.index - b.index)
-    .slice(0, Math.max(0, limit))
-    .map((entry) => entry.item);
+  const nowMs = Date.now();
+  const rows = await queryRelatedRows<WorkRow>(db, notes, 'notes', 'works', locale);
+  const candidates = await Promise.all(rows.map(async (row) => {
+    const body = await resolveLocaleSummary(workLocaleFields(row, locale, true, nowMs), detailPath('works', row.slug, locale));
+    return buildWorkItem(row, locale, locale === 'en', locale === 'ja', body);
+  }));
+  return rankRelatedCandidates(notes, candidates.filter(({ hasBody }) => hasBody), 'notes', 'works');
 }
 
 function buildNoteItem(
@@ -901,10 +977,16 @@ async function resolveWorkListAvailability(row: WorkRow, nowMs = Date.now()) {
   return { en, ja, hasEnVisible: en.hasBody || hasEnBodylessCard, hasJaVisible: ja.hasBody };
 }
 
-async function resolveNoteListAvailability(row: NoteRow, nowMs = Date.now()) {
+async function resolveNoteListAvailability(row: NoteRow, nowMs = Date.now(), relatedLocale?: Locale) {
   const [en, ja] = await Promise.all([
-    resolveLocaleSummary(noteLocaleFields(row, 'en', false, nowMs)),
-    resolveLocaleSummary(noteLocaleFields(row, 'ja', false, nowMs)),
+    resolveLocaleSummary(
+      noteLocaleFields(row, 'en', relatedLocale === 'en', nowMs),
+      relatedLocale === 'en' ? detailPath('notes', row.slug, 'en') : undefined
+    ),
+    resolveLocaleSummary(
+      noteLocaleFields(row, 'ja', relatedLocale === 'ja', nowMs),
+      relatedLocale === 'ja' ? detailPath('notes', row.slug, 'ja') : undefined
+    ),
   ]);
   return { en, ja };
 }
@@ -1074,7 +1156,7 @@ export async function getWorkDetail(
   const nowMs = Date.now();
   const otherLocale: Locale = locale === 'ja' ? 'en' : 'ja';
   const [active, other] = await Promise.all([
-    resolveLocaleDetail(workLocaleFields(row, locale, true, nowMs)),
+    resolveLocaleDetail(workLocaleFields(row, locale, true, nowMs), detailPath('works', row.slug, locale)),
     resolveLocaleSummary(workLocaleFields(row, otherLocale, false, nowMs)),
   ]);
 
@@ -1110,7 +1192,7 @@ export async function getNoteDetail(
   const nowMs = Date.now();
   const otherLocale: Locale = locale === 'ja' ? 'en' : 'ja';
   const [active, other] = await Promise.all([
-    resolveLocaleDetail(noteLocaleFields(row, locale, true, nowMs)),
+    resolveLocaleDetail(noteLocaleFields(row, locale, true, nowMs), detailPath('notes', row.slug, locale)),
     resolveLocaleSummary(noteLocaleFields(row, otherLocale, false, nowMs)),
   ]);
 
@@ -1261,7 +1343,7 @@ export async function getNotesIndex(
 export async function getTopicPage(db: D1Database, slug: string, locale: Locale) {
   const nowMs = Date.now();
   const [topicResult, notesResult] = await runWithSchemaTier(db, (tier) => {
-    const { noteCols, whereClause } = columnsForTier(tier);
+    const { noteCols, whereClause } = columnsForTier(tier, true);
     return db.batch([
       db
         .prepare('SELECT slug, label, label_ja, description, description_ja FROM topics WHERE slug = ? AND published = 1')
@@ -1280,7 +1362,7 @@ export async function getTopicPage(db: D1Database, slug: string, locale: Locale)
   if (!topic) return null;
   const rows = notesResult.results as unknown as NoteRow[];
   const resolved = await Promise.all(
-    rows.map(async (row) => ({ row, ...(await resolveNoteListAvailability(row, nowMs)) }))
+    rows.map(async (row) => ({ row, ...(await resolveNoteListAvailability(row, nowMs, locale)) }))
   );
 
   const notes = resolved

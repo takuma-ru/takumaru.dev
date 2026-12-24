@@ -3,13 +3,15 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test, { after, before } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createFixtureDatabase } from './helpers/d1-fixtures.mjs';
 
 const require = createRequire(import.meta.url);
 const rootDir = resolve(fileURLToPath(new URL('..', import.meta.url)));
 let tempDir;
-let rankRelatedItems;
+let content;
 
 before(async () => {
   const esbuildPath = require.resolve('esbuild', { paths: [join(rootDir, 'node_modules')] });
@@ -23,7 +25,7 @@ before(async () => {
     target: 'node24',
     outdir: tempDir,
   });
-  ({ rankRelatedItems } = require(join(tempDir, 'content.js')));
+  content = require(join(tempDir, 'content.js'));
 });
 
 after(() => {
@@ -65,7 +67,7 @@ test('related ranking uses explicit links, shared topics, relevant terms, recenc
     },
   ];
 
-  const related = rankRelatedItems(current, candidates, 'notes');
+  const related = content.rankRelatedItems(current, candidates, 'notes', 'notes');
   assert.deepEqual(related.map((item) => item.slug), [
     'fixture-note-linked',
     'fixture-note-topic-new',
@@ -95,9 +97,82 @@ test('related ranking recognizes explicit links in either direction and relevant
     },
   ];
 
-  const related = rankRelatedItems(currentWork, candidates, 'notes');
+  const related = content.rankRelatedItems(currentWork, candidates, 'works', 'notes');
   assert.deepEqual(related.map((item) => item.slug), [
     'fixture-note-explicit',
     'fixture-note-term',
   ]);
+});
+
+test('D1 related sections follow canonical links and project names in the requested locale', async () => {
+  const sqlite = createFixtureDatabase(DatabaseSync);
+  try {
+    const note = sqlite.prepare(`UPDATE notes
+      SET body_html = ?, body_source = ?, body_format = 'markdown', body_html_ja = ?
+      WHERE slug = ?`);
+    note.run(
+      '<a href="/works/fixture-work-alpha">Stale fallback</a>',
+      'Read the [write-up][ref].\n\n[ref]: /ja/works/fixture-work-portfolio "Details"',
+      '<p>こちらは編集用の原稿です。</p>',
+      'fixture-note-alpha'
+    );
+    note.run(
+      '<p>Overlapping project details.</p>',
+      'A case study for Polarity Beacon.',
+      '<p>極性ビーコンの事例です。</p>',
+      'fixture-note-beta'
+    );
+    sqlite.exec(`
+      UPDATE works SET title = 'Polarity Beacon', title_ja = '極性ビーコン',
+        body_html_ja = '<p><a href=../notes/fixture-note-alpha>記事</a></p>'
+        WHERE slug = 'fixture-work-portfolio';
+      UPDATE works SET body_html = '<p><a href="/notes/fixture-note-alpha">Draft</a></p>',
+        published_en = 0 WHERE slug = 'fixture-work-alpha';
+      UPDATE works SET body_html = '<p><a href="/notes/fixture-note-alpha">Scheduled</a></p>',
+        publish_at = '2999-01-01' WHERE slug = 'fixture-archive-alpha';
+      UPDATE works SET body_html = '<p><a href="/notes/fixture-note-alpha">Deleted</a></p>',
+        deleted_at = '2025-01-01' WHERE slug = 'fixture-archive-beta';
+    `);
+
+    const selectedCandidates = [];
+    function statement(sql, args = []) {
+      return {
+        bind: (...values) => statement(sql, values),
+        async first() { return sqlite.prepare(sql).get(...args) ?? null; },
+        async all() {
+          const results = sqlite.prepare(sql).all(...args);
+          if (sql.includes('AS needle')) selectedCandidates.push(...results.map(({ slug }) => slug));
+          return { results };
+        },
+      };
+    }
+    const db = {
+      prepare: statement,
+      batch: (statements) => Promise.all(statements.map((statement) => statement.all())),
+    };
+    const slugs = (items) => items.map(({ slug }) => slug);
+    for (const locale of ['en', 'ja']) {
+      const { item: work } = await content.getWorkDetail(db, 'fixture-work-portfolio', locale);
+      const { item: alpha } = await content.getNoteDetail(db, 'fixture-note-alpha', locale);
+      const { item: beta } = await content.getNoteDetail(db, 'fixture-note-beta', locale);
+      assert.deepEqual(slugs(await content.getRelatedNotes(db, work, locale)),
+        ['fixture-note-alpha', 'fixture-note-beta']);
+      assert.deepEqual(slugs(await content.getRelatedWorksForNotes(db, [alpha], locale)), [work.slug]);
+      assert.deepEqual(slugs(await content.getRelatedWorksForNotes(db, [beta], locale)), [work.slug]);
+      assert.deepEqual(slugs((await content.getTopicPage(db, 'fixture-topic', locale)).relatedWorks), [work.slug]);
+      assert.equal((await content.getRelatedNotes(db, alpha, locale)).length, 3);
+      assert.ok(!selectedCandidates.includes('fixture-work-alpha'));
+    }
+  } finally {
+    sqlite.close();
+  }
+});
+
+test('ranking rejects generic overlap and preserves cross-type links for identical slugs', () => {
+  const work = { slug: 'fixture-shared', title: 'Polar Beacon', summary: 'A software project and design tool.' };
+  const generic = { slug: 'fixture-generic', title: 'Software design tool', summary: 'A new project and tool.' };
+  const substring = { slug: 'fixture-substring', title: 'Circumpolar beacons', summary: '' };
+  const backlink = { slug: work.slug, title: 'Unrelated title', summary: '', relatedWorkSlugs: [work.slug] };
+  const wrongKind = { ...backlink, slug: 'fixture-wrong-kind', relatedWorkSlugs: [], relatedNoteSlugs: [work.slug] };
+  assert.deepEqual(content.rankRelatedItems(work, [generic, substring, backlink, wrongKind], 'works', 'notes'), [backlink]);
 });

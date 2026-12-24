@@ -1,7 +1,7 @@
 import { getLocaleBundle, type Locale } from '../data/portfolio';
-import type { NoteItem, WorkItem } from '../lib/content';
+import type { RelatedNote, RelatedWork } from '../lib/content';
 
-export function RelatedNotesSection({ notes, locale }: { readonly notes: readonly NoteItem[]; readonly locale: Locale }) {
+export function RelatedNotesSection({ notes, locale }: { readonly notes: readonly RelatedNote[]; readonly locale: Locale }) {
   if (!notes.length) return null;
   const bundle = getLocaleBundle(locale);
   return (
@@ -20,7 +20,7 @@ export function RelatedNotesSection({ notes, locale }: { readonly notes: readonl
   );
 }
 
-export function RelatedWorksSection({ works, locale }: { readonly works: readonly WorkItem[]; readonly locale: Locale }) {
+export function RelatedWorksSection({ works, locale }: { readonly works: readonly RelatedWork[]; readonly locale: Locale }) {
   if (!works.length) return null;
   const bundle = getLocaleBundle(locale);
   return (

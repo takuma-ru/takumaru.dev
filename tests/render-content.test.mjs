@@ -526,21 +526,39 @@ test('fallback detail routes avoid double sanitization on unbackfilled rows and 
       'Active EN work body must be sanitized exactly once'
     );
 
+    const noteRow = sqliteDb
+      .prepare("SELECT id, body_html, body_html_ja FROM notes WHERE slug = 'fixture-note-alpha'")
+      .get();
+    sqliteDb.prepare("DELETE FROM note_topics WHERE note_id = ? AND topic_slug = 'fixture-topic'").run(noteRow.id);
+
     globalThis.__sanitizeSpy = [];
     const bilingualNoteRes = await spyApp.fetch(
       new Request('https://takumaru.dev/notes/fixture-note-alpha'),
       { DB: d1 }
     );
     assert.equal(bilingualNoteRes.status, 200);
-    const noteRow = sqliteDb
-      .prepare("SELECT body_html, body_html_ja FROM notes WHERE slug = 'fixture-note-alpha'")
-      .get();
     assert.equal(
       globalThis.__sanitizeSpy.filter((arg) => arg === noteRow.body_html).length,
       1,
       'Active EN note body must be sanitized exactly once'
     );
     assert.equal(globalThis.__sanitizeSpy.length, 2, 'Only active EN and alternate JA check should run once each');
+
+    sqliteDb.prepare("INSERT INTO note_topics (note_id, topic_slug) VALUES (?, 'fixture-topic')").run(noteRow.id);
+    globalThis.__sanitizeSpy = [];
+    const withRelatedNotes = await spyApp.fetch(
+      new Request('https://takumaru.dev/notes/fixture-note-alpha'), { DB: d1 }
+    );
+    assert.equal(withRelatedNotes.status, 200);
+    assert.match(await withRelatedNotes.text(), /id="related-notes-heading"/);
+    const relatedBodies = sqliteDb.prepare(
+      "SELECT body_html FROM notes WHERE slug IN ('fixture-note-beta', 'fixture-note-gamma', 'fixture-note-delta')"
+    ).all().map(({ body_html }) => body_html);
+    assert.deepEqual(
+      globalThis.__sanitizeSpy.sort(),
+      [noteRow.body_html, noteRow.body_html_ja, ...relatedBodies].sort(),
+      'Each eligible related body is checked only once and only in the active locale'
+    );
   } finally {
     delete globalThis.__sanitizeSpy;
   }

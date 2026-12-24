@@ -1,5 +1,5 @@
 import { getLocaleBundle, type Locale } from '../data/portfolio';
-import type { WorkItem } from '../lib/content';
+import type { RelatedNote, WorkItem } from '../lib/content';
 import type { BreadcrumbItem } from './Breadcrumbs';
 import type { DetailHeading } from '../lib/detail-outline';
 import { DetailPageShell } from './DetailPageShell';
@@ -11,7 +11,7 @@ import { RelatedNotesSection } from './RelatedContent';
 export interface WorkDetailPageProps {
   readonly work: WorkItem;
   readonly nextWork?: WorkItem | null;
-  readonly relatedNotes?: readonly import('../lib/content').NoteItem[];
+  readonly relatedNotes?: readonly RelatedNote[];
   readonly sections: readonly DetailHeading[];
   readonly beforeOutlineIds: readonly string[];
   readonly afterOutlineIds: readonly string[];

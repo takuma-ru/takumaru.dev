@@ -1,6 +1,6 @@
 import { TopicLinks } from './NotesSection';
 import { getLocaleBundle, type Locale } from '../data/portfolio';
-import type { NoteItem } from '../lib/content';
+import type { NoteItem, RelatedNote, RelatedWork } from '../lib/content';
 import type { BreadcrumbItem } from './Breadcrumbs';
 import type { DetailHeading } from '../lib/detail-outline';
 import { DetailPageShell } from './DetailPageShell';
@@ -10,8 +10,8 @@ import { RelatedNotesSection, RelatedWorksSection } from './RelatedContent';
 export interface NoteDetailPageProps {
   readonly sections: readonly DetailHeading[];
   readonly note: NoteItem;
-  readonly relatedNotes?: readonly NoteItem[];
-  readonly relatedWorks?: readonly import('../lib/content').WorkItem[];
+  readonly relatedNotes?: readonly RelatedNote[];
+  readonly relatedWorks?: readonly RelatedWork[];
   readonly locale?: Locale;
   readonly breadcrumbs: readonly BreadcrumbItem[];
   readonly alternateHref?: string | null;
@@ -46,7 +46,7 @@ export function NoteDetailPage({
             </time>
             {' · '}
             <a rel="author" href={`${bundle.homePath}#about`}>
-              {locale === 'ja' ? 'takuma-ru（たくまる）' : 'takuma-ru (takumaru)'}
+              {bundle.authorName}{locale === 'ja' ? '（たくまる）' : ' (takumaru)'}
             </a>
           </p>
           <TopicLinks topics={note.topics} locale={locale} />

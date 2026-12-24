@@ -21,7 +21,8 @@ import {
 } from './data/portfolio';
 import {
   getNextWork,
-  getRelatedContent,
+  getRelatedNotes,
+  getRelatedWorksForNotes,
   getNoteDetail,
   getNotesIndex,
   getPortfolioContent,
@@ -181,7 +182,7 @@ async function renderWorkDetail(
   }
 
   const { item: work, sections, beforeIds, afterIds } = detail;
-  const { notes: relatedNotes } = await getRelatedContent(c.env.DB, work, locale);
+  const relatedNotes = await getRelatedNotes(c.env.DB, work, locale);
   const encodedSlug = encodeURIComponent(work.slug);
   const enPath = `/works/${encodedSlug}`;
   const jaPath = `/ja/works/${encodedSlug}`;
@@ -252,7 +253,10 @@ async function renderNoteDetail(
   }
 
   const { item: note, sections } = detail;
-  const related = await getRelatedContent(c.env.DB, note, locale);
+  const [relatedNotes, relatedWorks] = await Promise.all([
+    getRelatedNotes(c.env.DB, note, locale),
+    getRelatedWorksForNotes(c.env.DB, [note], locale),
+  ]);
   const encodedSlug = encodeURIComponent(note.slug);
   const enPath = `/notes/${encodedSlug}`;
   const jaPath = `/ja/notes/${encodedSlug}`;
@@ -265,8 +269,8 @@ async function renderNoteDetail(
   return c.render(
     <NoteDetailPage
       note={note}
-      relatedNotes={related.notes}
-      relatedWorks={related.works}
+      relatedNotes={relatedNotes}
+      relatedWorks={relatedWorks}
       sections={sections}
       locale={locale}
       breadcrumbs={breadcrumbs}
