@@ -1,8 +1,12 @@
 # takumaru.dev
 
-Hono + Cloudflare Workers portfolio backed by Cloudflare D1 (`takumaru-dev-content`, binding `DB`).
+Hono + Cloudflare Workers portfolio backed exclusively by Cloudflare D1 (`takumaru-dev-content`, binding `DB`).
 
-## Development
+Editorial content (Works, Notes, Topics, and uploaded Media) lives in D1 rather than in Git migrations or static source files. Live syntax highlighting runs dynamically through Shiki (`src/lib/highlight.ts`), and interactive Work demos/code examples (`src/demos/`, `src/components/WorkExamples.tsx`) are bundled with the application.
+
+## Development (D1-only setup)
+
+`wrangler d1 migrations apply` applies schema migrations only and leaves a local fresh empty DB with zero editorial rows. The Worker supports an empty DB cleanly (`/` and `/ja` render with empty Work/Notes sections, `/search-index.json` returns `[]`, and `/works`, `/notes`, detail, and topic routes return `404`).
 
 ```sh
 pnpm install
@@ -11,6 +15,24 @@ pnpm exec wrangler d1 migrations apply takumaru-dev-content --local --force
 pnpm run content:backfill
 pnpm run dev
 ```
+
+### Optional explicit local fixture
+
+To populate a local Wrangler D1 database with synthetic test data (explicit local opt-in only; never run against `--remote`):
+
+```sh
+pnpm exec wrangler d1 execute takumaru-dev-content --local --file tests/fixtures/content.sql
+pnpm run content:backfill
+```
+
+## OG card generation (`OG_D1_SOURCE`)
+
+`scripts/build-assets.mjs` generates localized `1200x630` OG card PNGs via `scripts/generate-og-images.mjs`:
+
+- `OG_D1_SOURCE=remote`: Queries remote production D1 only and fails closed if credentials or D1 queries fail. `.github/workflows/deploy.yml` sets `OG_D1_SOURCE=remote` explicitly during production deploys.
+- `OG_D1_SOURCE=local`: Queries the migrated local Wrangler D1 SQLite database (supports an empty DB with `0` cards).
+- `OG_D1_SOURCE=migrations`: Applies `migrations/*.sql` in memory and loads `tests/fixtures/content.sql` if present (for local/test builds only).
+- `OG_D1_SOURCE=auto` (default locally): Uses `remote` when both `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are set (failing closed if only one is set or the remote query fails), otherwise `local` if a migrated Wrangler SQLite database exists, otherwise `migrations`.
 
 ## Save-time content pipeline (`works` and `notes`)
 
@@ -24,26 +46,20 @@ The trusted Node CLI (`scripts/content-cli.mjs`) runs through Wrangler D1, defau
 
 ```sh
 # 1. Inspect / export current canonical source and revision (local by default; add --remote for production)
-pnpm run content:get -- --type note --slug android-chrome-thumbnail-view-transitions --locale en --out /tmp/article.md --json
+pnpm run content:get -- --type note --slug example-note --locale en --out /tmp/article.md --json
 
 # 2. Save Markdown (inline HTML allowed) or HTML back with optimistic revision guard
-pnpm run content:save -- --type note --slug android-chrome-thumbnail-view-transitions --locale en --format markdown --file /tmp/article.md --expected-revision 1
+pnpm run content:save -- --type note --slug example-note --locale en --format markdown --file /tmp/article.md --expected-revision 1
 
 # Japanese Work example against remote D1
-pnpm run content:save -- --remote --type work --slug takumaru-dev --locale ja --format html --file /tmp/work-ja.html --expected-revision 1
+pnpm run content:save -- --remote --type work --slug example-work --locale ja --format html --file /tmp/work-ja.html --expected-revision 1
 ```
 
-### Backfill after migrations
+### Backfill, SEO checks, and deploy
 
-Idempotent backfill reads current D1 rows and fills any missing or stale pre-rendered columns without overwriting custom edits or resetting `updated_at`. In CI (`.github/workflows/deploy.yml`), backfill runs after `wrangler d1 migrations apply --remote` and before `wrangler deploy`.
-
-```sh
-# Local backfill
-pnpm run content:backfill
-
-# Remote backfill
-pnpm run content:backfill -- --remote
-```
+- **Backfill (`pnpm run content:backfill` / `--remote`)**: Reads existing D1 rows and idempotently fills missing or stale pre-rendered columns without overwriting canonical source, overwriting custom edits, resetting `updated_at`, or reseeding rows.
+- **SEO checks (`pnpm run check:seo` / `pnpm run check:seo:prod`)**: Read-only HTTP crawl and canonical/redirect verification; never modifies D1 or source files.
+- **CI deploy (`.github/workflows/deploy.yml`)**: Runs typecheck, validates secrets, applies schema migrations (`wrangler d1 migrations apply --remote --force`), runs `node scripts/content-cli.mjs backfill --remote`, and deploys with `OG_D1_SOURCE=remote` without reseeding editorial content or overwriting source.
 
 ## Production Admin Save API
 

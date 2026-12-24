@@ -1,6 +1,5 @@
 import { createHighlighterCore, type HighlighterCore, type LanguageInput, type ThemeInput } from 'shiki/core';
 import { createJavaScriptRawEngine } from 'shiki/engine/javascript';
-import { PRECOMPUTED_HIGHLIGHTS } from './precomputed-highlights';
 
 export const SHIKI_LIGHT_THEME = 'github-light-high-contrast';
 export const SHIKI_DARK_THEME = 'github-dark-default';
@@ -205,20 +204,13 @@ export function renderPlaintextPre(code: string, langLabel = 'text'): string {
 
 export async function highlightCodeBlock(
   code: string,
-  lang: HighlightLanguage,
-  options?: { readonly bypassPrecomputed?: boolean }
+  lang: HighlightLanguage
 ): Promise<string> {
   if (lang === 'text') {
     return renderPlaintextPre(code, 'text');
   }
 
   const cacheKey = `${lang}\0${code}`;
-  if (!options?.bypassPrecomputed) {
-    const precomputed = PRECOMPUTED_HIGHLIGHTS[cacheKey];
-    if (precomputed !== undefined) {
-      return precomputed;
-    }
-  }
   const cached = highlightCache.get(cacheKey);
   if (cached !== undefined) {
     return cached;

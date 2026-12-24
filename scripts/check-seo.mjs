@@ -653,16 +653,22 @@ async function main() {
   }
 
   // 5. Verify canonical trailing-slash redirects and exclusions
+  const sitemapPathList = Array.from(sitemapPaths);
+  const firstEnWork = sitemapPathList.find((p) => /^\/works\/[^/]+$/.test(p)) ?? '/works/__seo-check-work__';
+  const firstJaWork = sitemapPathList.find((p) => /^\/ja\/works\/[^/]+$/.test(p)) ?? '/ja/works/__seo-check-work__';
+  const firstEnNote = sitemapPathList.find((p) => /^\/notes\/[^/]+$/.test(p)) ?? '/notes/__seo-check-note__';
+  const firstJaNote = sitemapPathList.find((p) => /^\/ja\/notes\/[^/]+$/.test(p)) ?? '/ja/notes/__seo-check-note__';
+
   const redirectCases = [
     { from: '/ja/?seo_check=1', expectedPath: '/ja', expectedSearch: '?seo_check=1' },
     { from: '/works/?seo_check=1', expectedPath: '/works', expectedSearch: '?seo_check=1' },
     { from: '/ja/works/?seo_check=1', expectedPath: '/ja/works', expectedSearch: '?seo_check=1' },
     { from: '/notes/?seo_check=1', expectedPath: '/notes', expectedSearch: '?seo_check=1' },
     { from: '/ja/notes/?seo_check=1', expectedPath: '/ja/notes', expectedSearch: '?seo_check=1' },
-    { from: '/works/takumaru-dev/?seo_check=1', expectedPath: '/works/takumaru-dev', expectedSearch: '?seo_check=1' },
-    { from: '/notes/one-image-two-windows/?seo_check=1', expectedPath: '/notes/one-image-two-windows', expectedSearch: '?seo_check=1' },
-    { from: '/ja/works/takumaru-dev/?seo_check=1', expectedPath: '/ja/works/takumaru-dev', expectedSearch: '?seo_check=1' },
-    { from: '/ja/notes/one-image-two-windows/?seo_check=1', expectedPath: '/ja/notes/one-image-two-windows', expectedSearch: '?seo_check=1' },
+    { from: `${firstEnWork}/?seo_check=1`, expectedPath: firstEnWork, expectedSearch: '?seo_check=1' },
+    { from: `${firstEnNote}/?seo_check=1`, expectedPath: firstEnNote, expectedSearch: '?seo_check=1' },
+    { from: `${firstJaWork}/?seo_check=1`, expectedPath: firstJaWork, expectedSearch: '?seo_check=1' },
+    { from: `${firstJaNote}/?seo_check=1`, expectedPath: firstJaNote, expectedSearch: '?seo_check=1' },
   ];
 
   for (const testCase of redirectCases) {

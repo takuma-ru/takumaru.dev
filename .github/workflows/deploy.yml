@@ -95,6 +95,7 @@ jobs:
           ACCESS_AUD: ${{ secrets.ACCESS_AUD }}
           ACCESS_ALLOWED_EMAIL: ${{ secrets.ACCESS_ALLOWED_EMAIL }}
           ACCESS_AI_CLIENT_ID: ${{ secrets.ACCESS_AI_CLIENT_ID }}
+          OG_D1_SOURCE: remote
         run: |
           set -euo pipefail
           umask 077

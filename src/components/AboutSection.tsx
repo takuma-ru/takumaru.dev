@@ -1,8 +1,21 @@
 import { linkAttributes } from '../lib/links';
-import { getEnglishHeadingLang, getLocaleBundle, type Locale } from '../data/portfolio';
+import { getEnglishHeadingLang, getLocaleBundle, type Locale, type ProjectLink } from '../data/portfolio';
 
 export interface AboutSectionProps {
   readonly locale?: Locale;
+  readonly publishedWorkSlugs?: ReadonlySet<string>;
+}
+
+function renderBioProject(project: ProjectLink, publishedWorkSlugs?: ReadonlySet<string>) {
+  const slug = project.href.slice(project.href.lastIndexOf('/') + 1);
+  if (publishedWorkSlugs && !publishedWorkSlugs.has(slug)) {
+    return project.label;
+  }
+  return (
+    <a class="work-link" {...linkAttributes(project.href)}>
+      {project.label}
+    </a>
+  );
 }
 
 function renderIntroWithHandle(intro: string) {
@@ -20,7 +33,7 @@ function renderIntroWithHandle(intro: string) {
   );
 }
 
-export function AboutSection({ locale = 'en' }: AboutSectionProps) {
+export function AboutSection({ locale = 'en', publishedWorkSlugs }: AboutSectionProps) {
   const about = getLocaleBundle(locale).about;
   const headingLang = getEnglishHeadingLang(locale);
   const [swipeModal, autoStory, rlseTs] = about.bioProjects;
@@ -63,22 +76,16 @@ export function AboutSection({ locale = 'en' }: AboutSectionProps) {
             <h3 id="independent-work-heading" lang={headingLang}>{about.independentHeading}</h3>
             <p>
               {about.interfaceLead}
-              <a class="work-link" {...linkAttributes(swipeModal.href)}>
-                {swipeModal.label}
-              </a>
+              {renderBioProject(swipeModal, publishedWorkSlugs)}
               {about.interfaceDetail}
               <code>v-model</code>
               {about.interfaceEnd}
             </p>
             <p>
               {about.toolingLead}
-              <a class="work-link" {...linkAttributes(autoStory.href)}>
-                {autoStory.label}
-              </a>
+              {renderBioProject(autoStory, publishedWorkSlugs)}
               {about.toolingMiddle}
-              <a class="work-link" {...linkAttributes(rlseTs.href)}>
-                {rlseTs.label}
-              </a>
+              {renderBioProject(rlseTs, publishedWorkSlugs)}
               {about.toolingEnd}
             </p>
             <p>

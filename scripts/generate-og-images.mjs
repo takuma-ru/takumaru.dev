@@ -141,6 +141,16 @@ function querySqliteFile(sqlitePath) {
   }
 }
 
+const VALID_OG_SOURCES = new Set(['auto', 'remote', 'local', 'migrations']);
+
+function normalizeSourceMode(rawMode) {
+  const mode = typeof rawMode === 'string' && rawMode.trim().length > 0 ? rawMode.trim() : 'auto';
+  if (!VALID_OG_SOURCES.has(mode)) {
+    throw new Error(`Invalid OG_D1_SOURCE "${rawMode}". Expected one of: auto, remote, local, migrations.`);
+  }
+  return mode;
+}
+
 async function queryMigrationsInMemory() {
   const migrationsDir = resolve(rootDir, 'migrations');
   const files = (await readdir(migrationsDir)).filter((f) => f.endsWith('.sql')).sort();
@@ -148,6 +158,10 @@ async function queryMigrationsInMemory() {
   try {
     for (const file of files) {
       db.exec(await readFile(join(migrationsDir, file), 'utf8'));
+    }
+    const fixturePath = resolve(rootDir, 'tests/fixtures/content.sql');
+    if (existsSync(fixturePath)) {
+      db.exec(await readFile(fixturePath, 'utf8'));
     }
     const workCols = new Set(db.prepare('PRAGMA table_info(works)').all().map((c) => c.name));
     const hasLifecycle = workCols.has('deleted_at') && workCols.has('published_en');
@@ -171,6 +185,23 @@ async function queryMigrationsInMemory() {
   }
 }
 
+function parseWranglerJson(stdout) {
+  const trimmed = stdout.trim();
+  if (!trimmed) {
+    throw new Error('Wrangler D1 returned empty output when querying remote D1');
+  }
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    const start = trimmed.indexOf('[');
+    const end = trimmed.lastIndexOf(']');
+    if (start >= 0 && end > start) {
+      return JSON.parse(trimmed.slice(start, end + 1));
+    }
+    throw new Error(`Failed to parse Wrangler D1 JSON output: ${trimmed.slice(0, 200)}`);
+  }
+}
+
 function executeRemoteD1Query(command) {
   const wranglerBin = resolve(rootDir, 'node_modules/wrangler/bin/wrangler.js');
   const args = [
@@ -189,9 +220,14 @@ function executeRemoteD1Query(command) {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  const parsed = JSON.parse(stdout);
+  const parsed = parseWranglerJson(stdout);
   if (!Array.isArray(parsed) || parsed.length < 2) {
     throw new Error('Unexpected wrangler d1 execute JSON output when querying remote D1');
+  }
+  for (const statementResult of parsed) {
+    if (statementResult?.success === false) {
+      throw new Error(`Remote D1 query failed: ${JSON.stringify(statementResult)}`);
+    }
   }
   return {
     works: parsed[0]?.results ?? [],
@@ -212,22 +248,35 @@ function queryRemoteD1() {
 }
 
 export async function loadPublishedCardSpecs(sourceMode = process.env.OG_D1_SOURCE || 'auto') {
-  let rows;
-  let resolvedSource = sourceMode;
+  const requestedMode = normalizeSourceMode(sourceMode);
+  const hasToken = Boolean(process.env.CLOUDFLARE_API_TOKEN?.trim());
+  const hasAccountId = Boolean(process.env.CLOUDFLARE_ACCOUNT_ID?.trim());
+  if (hasToken !== hasAccountId) {
+    throw new Error(
+      'Incomplete Cloudflare credentials: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must both be set.'
+    );
+  }
 
-  if (sourceMode === 'remote') {
+  let rows;
+  let resolvedSource = requestedMode;
+
+  if (requestedMode === 'remote') {
+    if ((process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true') && (!hasToken || !hasAccountId)) {
+      throw new Error(
+        'OG_D1_SOURCE=remote in CI requires both CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.'
+      );
+    }
     rows = queryRemoteD1();
-  } else if (sourceMode === 'local') {
+  } else if (requestedMode === 'local') {
     const localSqlite = findLocalD1Sqlite();
     if (!localSqlite) {
       throw new Error('OG_D1_SOURCE=local requested, but no migrated local D1 SQLite database was found');
     }
     rows = querySqliteFile(localSqlite);
-  } else if (sourceMode === 'migrations') {
+  } else if (requestedMode === 'migrations') {
     rows = await queryMigrationsInMemory();
   } else {
-    const hasCloudflareAuth = Boolean(process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID);
-    if (hasCloudflareAuth) {
+    if (hasToken && hasAccountId) {
       resolvedSource = 'remote';
       rows = queryRemoteD1();
     } else {
@@ -740,7 +789,7 @@ async function pruneStaleFiles(dirPath, expectedAbsoluteFiles) {
 export async function generateOgImages(options = {}) {
   const outDir = resolve(options.outDir ?? defaultOutDir);
   const cacheDir = resolve(options.cacheDir ?? defaultCacheDir);
-  const sourceMode = options.source ?? process.env.OG_D1_SOURCE ?? 'auto';
+  const sourceMode = options.source ?? (process.env.OG_D1_SOURCE || 'auto');
   const force = options.force ?? process.env.OG_FORCE_REGENERATE === '1';
 
   const [{ cards, source }, fingerprint] = await Promise.all([
