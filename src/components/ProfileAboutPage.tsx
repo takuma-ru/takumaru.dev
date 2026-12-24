@@ -7,6 +7,7 @@ export interface ProfileAboutPageProps {
   readonly locale: Locale;
   readonly alternateHref: string;
   readonly breadcrumbs: readonly BreadcrumbItem[];
+  readonly heading: string;
 }
 
 const OPEN_SOURCE = [
@@ -24,7 +25,7 @@ const OPEN_SOURCE = [
   },
 ] as const;
 
-export function ProfileAboutPage({ locale, alternateHref, breadcrumbs }: ProfileAboutPageProps) {
+export function ProfileAboutPage({ locale, alternateHref, breadcrumbs, heading }: ProfileAboutPageProps) {
   const bundle = getLocaleBundle(locale);
   const about = bundle.about;
   const isJa = locale === 'ja';
@@ -39,7 +40,7 @@ export function ProfileAboutPage({ locale, alternateHref, breadcrumbs }: Profile
       sections={[]}
       header={
         <div class="work-detail-header profile-page-header">
-          <h1 tabindex={-1}>{isJa ? 'たくまるについて' : 'About takuma-ru'}</h1>
+          <h1 tabindex={-1}>{heading}</h1>
           <p class="work-detail-meta">{about.intro}</p>
         </div>
       }

@@ -165,18 +165,24 @@ async function renderProfileAbout(c: Context<{ Bindings: AdminSaveEnv }>, locale
   const isJa = locale === 'ja';
   const path = isJa ? '/ja/about' : '/about';
   const alternateHref = isJa ? '/about' : '/ja/about';
-  const heading = isJa ? 'たくまるについて' : 'About takuma-ru';
+  const bundle = getLocaleBundle(locale);
+  const heading = isJa ? `${bundle.authorName} について` : `About ${bundle.authorName}`;
+  const title = isJa ? heading : `${heading} — ${bundle.siteTitle}`;
   const breadcrumbs = [
     { name: 'Home', path: '/' },
     ...(isJa ? [{ name: '日本語', path: '/ja' }] : []),
     { name: heading, path },
   ];
-  const bundle = getLocaleBundle(locale);
   return c.render(
-    <ProfileAboutPage locale={locale} alternateHref={alternateHref} breadcrumbs={breadcrumbs} />,
+    <ProfileAboutPage
+      locale={locale}
+      alternateHref={alternateHref}
+      breadcrumbs={breadcrumbs}
+      heading={heading}
+    />,
     {
       lang: locale,
-      title: `${heading} — ${bundle.siteTitle}`,
+      title,
       description: isJa
         ? 'チームラボでのフロントエンド業務、これまでの経験、オープンソース開発と技術記事を紹介します。'
         : 'Frontend work at teamLab, professional experience, open-source projects, and technical writing by takuma-ru.',

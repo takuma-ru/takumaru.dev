@@ -305,6 +305,65 @@ test('localized About and Activity pages emit profile/crawl metadata and only sh
   }
 });
 
+test('About pages use canonical takuma-ru in Japanese heading, breadcrumb, metadata, and JSON-LD without repeating handle in JA title', async () => {
+  const db = createDb();
+  const env = { DB: wrapSqliteAsD1(db) };
+
+  const cases = [
+    {
+      path: '/about',
+      expectedHeading: 'About takuma-ru',
+      expectedTitle: 'About takuma-ru — takuma-ru',
+      expectedBreadcrumbs: [
+        { name: 'Home', item: 'https://takumaru.dev/' },
+        { name: 'About takuma-ru', item: 'https://takumaru.dev/about' },
+      ],
+    },
+    {
+      path: '/ja/about',
+      expectedHeading: 'takuma-ru について',
+      expectedTitle: 'takuma-ru について',
+      expectedBreadcrumbs: [
+        { name: 'Home', item: 'https://takumaru.dev/' },
+        { name: '日本語', item: 'https://takumaru.dev/ja' },
+        { name: 'takuma-ru について', item: 'https://takumaru.dev/ja/about' },
+      ],
+    },
+  ];
+
+  for (const item of cases) {
+    const res = await workerApp.fetch(new Request(`https://takumaru.dev${item.path}`), env);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+
+    assert.match(html, new RegExp(`<h1[^>]*>${item.expectedHeading}<\\/h1>`));
+    assert.match(html, new RegExp(`<nav class="breadcrumb"[\\s\\S]*?<span aria-current="page">${item.expectedHeading}<\\/span>`));
+
+    assert.equal(extractTitle(html), item.expectedTitle);
+    assert.equal(extractMetaContent(html, 'property', 'og:title'), item.expectedTitle);
+    assert.equal(extractMetaContent(html, 'name', 'twitter:title'), item.expectedTitle);
+
+    if (item.path === '/ja/about') {
+      assert.doesNotMatch(html, /たくまるについて/);
+      assert.equal(extractTitle(html).match(/takuma-ru/g)?.length ?? 0, 1);
+    }
+
+    const graph = extractJsonLdGraph(html);
+    const profilePage = graph.find((node) => node['@type'] === 'ProfilePage');
+    assert.ok(profilePage);
+    assert.equal(profilePage.name, item.expectedTitle);
+    assert.equal(profilePage.mainEntity.name, 'takuma-ru');
+    assert.deepEqual(profilePage.mainEntity.alternateName, ['takumaru', 'たくまる']);
+
+    const breadcrumbList = graph.find((node) => node['@type'] === 'BreadcrumbList');
+    assert.ok(breadcrumbList);
+    assert.deepEqual(
+      breadcrumbList.itemListElement.map((entry) => ({ name: entry.name, item: entry.item })),
+      item.expectedBreadcrumbs
+    );
+  }
+});
+
 test('EN and JA homepages restore the full About profile and hide unavailable project links', async () => {
   const db = createDb();
   db.exec(`
