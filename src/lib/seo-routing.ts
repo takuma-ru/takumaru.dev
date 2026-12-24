@@ -20,7 +20,12 @@ export interface CanonicalLinks {
 export const DEFAULT_CANONICAL_ORIGIN = 'https://takumaru.dev';
 export const DEFAULT_PRODUCTION_HOSTS: readonly string[] = ['takumaru.dev', 'www.takumaru.dev'];
 
-const EXCLUDED_EXACT_PATHS = new Set(['/vt-gate.css', '/robots.txt', '/sitemap.xml']);
+const EXCLUDED_EXACT_PATHS = new Set([
+  '/vt-gate.css',
+  '/robots.txt',
+  '/sitemap.xml',
+  '/.well-known/atproto-did',
+]);
 const STATIC_ASSET_PREFIXES = ['/thumbnails/', '/fonts/', '/og/', '/media/'] as const;
 const STATIC_ASSET_EXT_RE =
   /\.(?:css|js|mjs|map|webp|png|jpe?g|gif|svg|ico|woff2?|ttf|otf|txt|xml|json|webmanifest)$/i;
@@ -39,8 +44,8 @@ export function isLocalDevHostname(hostname: string): boolean {
 }
 
 /**
- * Returns true for static assets, /vt-gate.css, /robots.txt, and /sitemap.xml
- * so page path normalization never rewrites non-HTML or crawl-control resources.
+ * Returns true for static assets, /vt-gate.css, /robots.txt, /sitemap.xml, and /.well-known/atproto-did
+ * so page path normalization never rewrites non-HTML, crawl-control, or verification resources.
  */
 export function isExcludedFromPageNormalization(pathname: string): boolean {
   const collapsed = pathname.replace(/\/{2,}/g, '/');

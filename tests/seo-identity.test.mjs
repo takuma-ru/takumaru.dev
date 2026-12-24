@@ -216,6 +216,11 @@ test('EN and JA homepages preserve takuma-ru primary ID, expose readings and Zen
     const footer = html.match(/<footer class="site-footer">([\s\S]*?)<\/footer>/)?.[1] ?? '';
     assert.match(
       footer,
+      /<a class="work-link" href="https:\/\/bsky\.app\/profile\/did:plc:2ytfpmwfmxrkryssvrbpvhzx"[^>]*\brel="me noopener noreferrer"[^>]*>Bluesky<\/a>/
+    );
+    assert.doesNotMatch(footer, /takuma-ru\.bsky\.social/);
+    assert.match(
+      footer,
       /<a class="work-link" href="https:\/\/zenn\.dev\/takumaru"[^>]*\brel="me noopener noreferrer"[^>]*>Zenn \(@takumaru\)<\/a>/
     );
 
@@ -242,7 +247,7 @@ test('EN and JA homepages preserve takuma-ru primary ID, expose readings and Zen
     assert.equal(person.url, item.expectedUrl);
     assert.deepEqual(person.sameAs, [
       'https://github.com/takuma-ru',
-      'https://bsky.app/profile/takuma-ru.bsky.social',
+      'https://bsky.app/profile/did:plc:2ytfpmwfmxrkryssvrbpvhzx',
       'https://twitter.com/takumaru_2222',
       'https://zenn.dev/takumaru',
     ]);
@@ -382,7 +387,7 @@ test('All routes emit natural titles and BlogPosting reuses truthful author, dat
     assert.equal(blogPosting.author.url, noteCase.expectedAuthorUrl);
     assert.deepEqual(blogPosting.author.sameAs, [
       'https://github.com/takuma-ru',
-      'https://bsky.app/profile/takuma-ru.bsky.social',
+      'https://bsky.app/profile/did:plc:2ytfpmwfmxrkryssvrbpvhzx',
       'https://twitter.com/takumaru_2222',
       'https://zenn.dev/takumaru',
     ]);
@@ -549,5 +554,67 @@ test('scripts/check-seo.mjs --require-structured-data passes on real SSR worker 
     );
   } finally {
     await new Promise((resolveClose) => badServer.server.close(resolveClose));
+  }
+});
+
+test('GET /.well-known/atproto-did returns exact plain-text DID with sensible cache and no unintended redirects', async () => {
+  const db = createDb();
+  const env = { DB: wrapSqliteAsD1(db) };
+  const expectedDid = 'did:plc:2ytfpmwfmxrkryssvrbpvhzx';
+
+  const res = await workerApp.fetch(new Request('https://takumaru.dev/.well-known/atproto-did'), env);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('location'), null);
+  assert.equal(res.headers.get('content-type'), 'text/plain; charset=utf-8');
+  assert.equal(res.headers.get('cache-control'), 'public, max-age=300');
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(await res.text(), expectedDid);
+
+  const headRes = await workerApp.fetch(
+    new Request('https://takumaru.dev/.well-known/atproto-did', { method: 'HEAD' }),
+    env
+  );
+  assert.equal(headRes.status, 200);
+  assert.equal(headRes.headers.get('location'), null);
+  assert.equal(headRes.headers.get('content-type'), 'text/plain; charset=utf-8');
+  assert.equal(headRes.headers.get('cache-control'), 'public, max-age=300');
+  assert.equal(await headRes.text(), '');
+
+  const proxiedRes = await workerApp.fetch(
+    new Request('http://takumaru.dev/.well-known/atproto-did', {
+      headers: { 'cf-visitor': '{"scheme":"https"}' },
+    }),
+    env
+  );
+  assert.equal(proxiedRes.status, 200);
+  assert.equal(proxiedRes.headers.get('location'), null);
+  assert.equal(await proxiedRes.text(), expectedDid);
+
+  const trailingSlashRes = await workerApp.fetch(
+    new Request('https://takumaru.dev/.well-known/atproto-did/'),
+    env
+  );
+  assert.equal(trailingSlashRes.status, 404);
+  assert.equal(trailingSlashRes.headers.get('location'), null);
+  assert.equal(trailingSlashRes.headers.get('cache-control'), 'no-store');
+
+  const postRes = await workerApp.fetch(
+    new Request('https://takumaru.dev/.well-known/atproto-did', { method: 'POST' }),
+    env
+  );
+  assert.equal(postRes.status, 404);
+  assert.equal(postRes.headers.get('location'), null);
+
+  const { server, baseUrl } = await startWorkerTestServer(workerApp, db);
+  try {
+    const httpRes = await fetch(`${baseUrl}/.well-known/atproto-did`, { redirect: 'manual' });
+    assert.equal(httpRes.status, 200);
+    assert.equal(httpRes.headers.get('location'), null);
+    assert.equal(httpRes.headers.get('content-type'), 'text/plain; charset=utf-8');
+    assert.equal(httpRes.headers.get('cache-control'), 'public, max-age=300');
+    assert.equal(httpRes.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(await httpRes.text(), expectedDid);
+  } finally {
+    await new Promise((resolveClose) => server.close(resolveClose));
   }
 });
