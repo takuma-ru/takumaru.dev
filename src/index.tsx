@@ -1,5 +1,7 @@
 import { DetailPageShell } from './components/DetailPageShell';
 import { NotesIndexPage } from './components/NotesIndexPage';
+import { ProfileAboutPage } from './components/ProfileAboutPage';
+import { ActivityPage } from './components/ActivityPage';
 import { NotesSection } from './components/NotesSection';
 import { type Context, Hono } from 'hono';
 import type { PropsWithChildren } from 'hono/jsx';
@@ -151,6 +153,75 @@ async function renderPortfolio(c: Context<{ Bindings: AdminSaveEnv }>, locale: L
       authorName: bundle.authorName,
       jobTitle: bundle.jobTitle,
       knowsAbout: KNOWS_ABOUT_TOPICS,
+      sameAs: PROFILE_SAME_AS,
+    }
+  );
+}
+
+async function renderProfileAbout(c: Context<{ Bindings: AdminSaveEnv }>, locale: Locale): Promise<Response> {
+  const isJa = locale === 'ja';
+  const path = isJa ? '/ja/about' : '/about';
+  const alternateHref = isJa ? '/about' : '/ja/about';
+  const heading = isJa ? 'たくまるについて' : 'About takuma-ru';
+  const breadcrumbs = [
+    { name: 'Home', path: '/' },
+    ...(isJa ? [{ name: '日本語', path: '/ja' }] : []),
+    { name: heading, path },
+  ];
+  const bundle = getLocaleBundle(locale);
+  return c.render(
+    <ProfileAboutPage locale={locale} alternateHref={alternateHref} breadcrumbs={breadcrumbs} />,
+    {
+      lang: locale,
+      title: `${heading} — ${bundle.siteTitle}`,
+      description: isJa
+        ? 'チームラボでのフロントエンド業務、これまでの経験、オープンソース開発と技術記事を紹介します。'
+        : 'Frontend work at teamLab, professional experience, open-source projects, and technical writing by takuma-ru.',
+      canonicalPath: path,
+      alternates: { en: '/about', ja: '/ja/about', xDefault: '/about' },
+      pageType: 'about',
+      breadcrumbs,
+      headline: heading,
+      authorName: bundle.authorName,
+      jobTitle: bundle.jobTitle,
+      knowsAbout: KNOWS_ABOUT_TOPICS,
+      sameAs: PROFILE_SAME_AS,
+    }
+  );
+}
+
+async function renderActivity(c: Context<{ Bindings: AdminSaveEnv }>, locale: Locale): Promise<Response> {
+  const isJa = locale === 'ja';
+  const path = isJa ? '/ja/activity' : '/activity';
+  const alternateHref = isJa ? '/activity' : '/ja/activity';
+  const heading = isJa ? '活動' : 'Activity';
+  const bundle = getLocaleBundle(locale);
+  const content = await getPortfolioContent(c.env.DB, locale);
+  const breadcrumbs = [
+    { name: 'Home', path: '/' },
+    ...(isJa ? [{ name: '日本語', path: '/ja' }] : []),
+    { name: heading, path },
+  ];
+  return c.render(
+    <ActivityPage
+      locale={locale}
+      breadcrumbs={breadcrumbs}
+      alternateHref={alternateHref}
+      notes={content.notes}
+      works={[...content.selectedWorks, ...content.archiveWorks]}
+    />,
+    {
+      lang: locale,
+      title: `${heading} — ${bundle.siteTitle}`,
+      description: isJa
+        ? '公開中の制作物、技術記事、登壇資料を紹介します。'
+        : 'Published projects, technical writing, and presentation slides by takuma-ru.',
+      canonicalPath: path,
+      alternates: { en: '/activity', ja: '/ja/activity', xDefault: '/activity' },
+      pageType: 'activity',
+      breadcrumbs,
+      headline: heading,
+      authorName: bundle.authorName,
       sameAs: PROFILE_SAME_AS,
     }
   );
@@ -421,6 +492,10 @@ app.get('/works', (c) => renderWorksIndex(c, 'en'));
 app.get('/ja/works', (c) => renderWorksIndex(c, 'ja'));
 app.get('/notes', (c) => renderNotesIndex(c, 'en'));
 app.get('/ja/notes', (c) => renderNotesIndex(c, 'ja'));
+app.get('/about', (c) => renderProfileAbout(c, 'en'));
+app.get('/ja/about', (c) => renderProfileAbout(c, 'ja'));
+app.get('/activity', (c) => renderActivity(c, 'en'));
+app.get('/ja/activity', (c) => renderActivity(c, 'ja'));
 app.get('/notes/topics/:slug', (c) => renderTopic(c, 'en'));
 app.get('/ja/notes/topics/:slug', (c) => renderTopic(c, 'ja'));
 

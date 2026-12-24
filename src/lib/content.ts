@@ -1473,6 +1473,10 @@ export async function getPublicRouteEntries(db: D1Database): Promise<PublicRoute
   return [
     { path: '/' },
     { path: '/ja' },
+    { path: '/about' },
+    { path: '/ja/about' },
+    { path: '/activity' },
+    { path: '/ja/activity' },
     ...(hasEnWorks ? [{ path: '/works' }] : []),
     ...(hasJaWorks ? [{ path: '/ja/works' }] : []),
     ...workEntries,

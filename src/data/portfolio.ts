@@ -217,7 +217,7 @@ export const KNOWS_ABOUT_TOPICS: readonly string[] = [
 
 export const ABOUT_COPY: AboutCopy = {
   heading: 'About',
-  intro: 'I’m takuma-ru (takumaru / たくまる), a web engineer who likes Vue.',
+  intro: 'I’m takuma-ru (takumaru / たくまる), a frontend specialist at teamLab since 2023. I lead frontend work on client projects from requirements through release.',
   summaryHeading: 'Professional summary',
   summaryParagraphs: [
     'I’ve worked on client projects with teams ranging from about 10 to 200 people, covering everything from early planning and requirements through implementation, integration testing and release.',
@@ -259,7 +259,7 @@ export const ABOUT_COPY: AboutCopy = {
 
 export const ABOUT_COPY_JA: AboutCopy = {
   heading: ABOUT_COPY.heading,
-  intro: 'Vue が好きな Web エンジニア、takuma-ru（takumaru・たくまる）です。',
+  intro: 'takuma-ru（takumaru・たくまる）は、Vue.js と TypeScript を中心に開発するフロントエンドエンジニアです。2023 年からチームラボのフロントエンドスペシャリストとして、クライアント案件の要件定義やフロントエンドリードを担当しています。',
   summaryHeading: ABOUT_COPY.summaryHeading,
   summaryParagraphs: [
     '10 名規模から 200 名規模までのクライアントプロジェクトに携わり、企画・要件定義の初期段階から実装、結合テスト、リリースまでを一貫して担当してきました。',

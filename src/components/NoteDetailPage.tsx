@@ -45,7 +45,7 @@ export function NoteDetailPage({
               {note.dateLabel}
             </time>
             {' · '}
-            <a rel="author" href={`${bundle.homePath}#about`}>
+            <a rel="author" href={locale === 'ja' ? '/ja/about' : '/about'}>
               {bundle.authorName}{locale === 'ja' ? '（たくまる）' : ' (takumaru)'}
             </a>
           </p>

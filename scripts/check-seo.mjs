@@ -615,12 +615,12 @@ async function main() {
       }
 
       const expectedPersonId = `${opts.canonicalOrigin}/#person`;
-      const expectedHomeUrl = `${opts.canonicalOrigin}${locale === 'ja' ? '/ja' : '/'}`;
+      const expectedProfileUrl = `${opts.canonicalOrigin}${locale === 'ja' ? '/ja/about' : '/about'}`;
       const expectedCanonical = `${opts.canonicalOrigin}${pathname}`;
 
-      if (pathname === '/' || pathname === '/ja') {
+      if (pathname === '/' || pathname === '/ja' || pathname === '/about' || pathname === '/ja/about') {
         const website = nodes.find((node) => node['@type'] === 'WebSite');
-        if (!website || website.name !== 'takuma-ru') {
+        if ((pathname === '/' || pathname === '/ja') && (!website || website.name !== 'takuma-ru')) {
           fail(`Homepage ${pathname} JSON-LD missing WebSite with name "takuma-ru"`);
         }
         const profilePage = nodes.find((node) => node['@type'] === 'ProfilePage');
@@ -635,7 +635,7 @@ async function main() {
             fail(`Homepage ${pathname} Person name was "${person.name}", expected "takuma-ru"`);
           }
           if (person.url !== expectedCanonical) {
-            fail(`Homepage ${pathname} Person url was "${person.url}", expected "${expectedCanonical}"`);
+            fail(`Profile page ${pathname} Person url was "${person.url}", expected "${expectedCanonical}"`);
           }
           const altNames = Array.isArray(person.alternateName) ? person.alternateName : [person.alternateName];
           for (const expectedAlt of ['takumaru', 'たくまる']) {
@@ -673,8 +673,8 @@ async function main() {
             fail(`Note page ${pathname} BlogPosting mainEntityOfPage.@id mismatch`);
           }
           const author = blogPosting.author;
-          if (!author || author['@id'] !== expectedPersonId || author.name !== 'takuma-ru' || author.url !== expectedHomeUrl) {
-            fail(`Note page ${pathname} BlogPosting author mismatch (expected @id=${expectedPersonId}, name=takuma-ru, url=${expectedHomeUrl})`);
+          if (!author || author['@id'] !== expectedPersonId || author.name !== 'takuma-ru' || author.url !== expectedProfileUrl) {
+            fail(`Note page ${pathname} BlogPosting author mismatch (expected @id=${expectedPersonId}, name=takuma-ru, url=${expectedProfileUrl})`);
           }
           const altNames = Array.isArray(author?.alternateName) ? author.alternateName : [author?.alternateName];
           if (!altNames.includes('takumaru') || !altNames.includes('たくまる')) {
@@ -708,8 +708,8 @@ async function main() {
           }
         }
         const articleAuthorMeta = metas.find((m) => m.property?.toLowerCase() === 'article:author');
-        if (articleAuthorMeta?.content && articleAuthorMeta.content !== expectedHomeUrl) {
-          fail(`Note page ${pathname} article:author was "${articleAuthorMeta.content}", expected "${expectedHomeUrl}"`);
+        if (articleAuthorMeta?.content && articleAuthorMeta.content !== expectedProfileUrl) {
+          fail(`Note page ${pathname} article:author was "${articleAuthorMeta.content}", expected "${expectedProfileUrl}"`);
         }
       } else if (/^\/(?:ja\/)?works\/[^/]+$/.test(pathname)) {
         const workNode = nodes.find((node) => node['@type'] === 'CreativeWork');
@@ -723,11 +723,11 @@ async function main() {
             fail(`Work page ${pathname} CreativeWork mainEntityOfPage.@id mismatch`);
           }
           const author = workNode.author;
-          if (!author || author['@id'] !== expectedPersonId || author.name !== 'takuma-ru' || author.url !== expectedHomeUrl) {
+          if (!author || author['@id'] !== expectedPersonId || author.name !== 'takuma-ru' || author.url !== expectedProfileUrl) {
             fail(`Work page ${pathname} CreativeWork author mismatch`);
           }
         }
-      } else if (/^\/(?:ja\/)?(?:works|notes|notes\/topics\/[^/]+)$/.test(pathname)) {
+      } else if (/^\/(?:ja\/)?(?:works|notes|activity|notes\/topics\/[^/]+)$/.test(pathname)) {
         const collectionNode = nodes.find((node) => node['@type'] === 'CollectionPage');
         if (!collectionNode || collectionNode.inLanguage !== locale) {
           fail(`Collection page ${pathname} JSON-LD missing CollectionPage for locale "${locale}"`);

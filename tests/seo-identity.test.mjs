@@ -188,7 +188,7 @@ test('EN and JA homepages preserve takuma-ru primary ID, expose readings and Zen
       expectedTitle: 'takuma-ru (takumaru) — Vue &amp; TypeScript Frontend Engineer',
       expectedPlainTitle: 'takuma-ru (takumaru) — Vue & TypeScript Frontend Engineer',
       expectedUrl: 'https://takumaru.dev/',
-      expectedIntroPlain: 'I’m takuma-ru (takumaru / たくまる), a web engineer who likes Vue.',
+      expectedIntroPlain: 'I’m takuma-ru (takumaru / たくまる), a frontend specialist at teamLab since 2023. I lead frontend work on client projects from requirements through release.',
     },
     {
       locale: 'ja',
@@ -196,7 +196,7 @@ test('EN and JA homepages preserve takuma-ru primary ID, expose readings and Zen
       expectedTitle: 'takuma-ru（takumaru・たくまる）— Vue・TypeScript フロントエンドエンジニア',
       expectedPlainTitle: 'takuma-ru（takumaru・たくまる）— Vue・TypeScript フロントエンドエンジニア',
       expectedUrl: 'https://takumaru.dev/ja',
-      expectedIntroPlain: 'Vue が好きな Web エンジニア、takuma-ru（takumaru・たくまる）です。',
+      expectedIntroPlain: 'takuma-ru（takumaru・たくまる）は、Vue.js と TypeScript を中心に開発するフロントエンドエンジニアです。2023 年からチームラボのフロントエンドスペシャリストとして、クライアント案件の要件定義やフロントエンドリードを担当しています。',
     },
   ];
 
@@ -249,6 +249,57 @@ test('EN and JA homepages preserve takuma-ru primary ID, expose readings and Zen
   }
 });
 
+test('localized About and Activity pages emit profile/crawl metadata and only show public D1 summaries', async () => {
+  const db = createDb();
+  db.exec(`
+    UPDATE notes SET published = 0 WHERE slug = 'fixture-note-beta';
+    UPDATE notes SET publish_at = '2099-01-01T00:00:00Z', publish_at_ja = '2099-01-01T00:00:00Z' WHERE slug = 'fixture-note-gamma';
+    UPDATE notes SET deleted_at = '2026-01-05 00:00:00' WHERE slug = 'fixture-note-delta';
+  `);
+  const env = { DB: wrapSqliteAsD1(db) };
+
+  for (const [locale, aboutPath, activityPath, aboutUrl, activityUrl] of [
+    ['en', '/about', '/activity', 'https://takumaru.dev/about', 'https://takumaru.dev/activity'],
+    ['ja', '/ja/about', '/ja/activity', 'https://takumaru.dev/ja/about', 'https://takumaru.dev/ja/activity'],
+  ]) {
+    const aboutResponse = await workerApp.fetch(new Request(`https://takumaru.dev${aboutPath}`), env);
+    assert.equal(aboutResponse.status, 200);
+    const aboutHtml = await aboutResponse.text();
+    assert.equal(extractMetaContent(aboutHtml, 'property', 'og:url'), aboutUrl);
+    assert.match(aboutHtml, new RegExp(`rel="canonical" href="${aboutUrl.replaceAll('/', '\\/')}"`));
+    assert.match(aboutHtml, /hreflang="en"/);
+    assert.match(aboutHtml, /hreflang="ja"/);
+    assert.match(aboutHtml, /speakerdeck\.com|github\.com\/takuma-ru\/auto-story-generator/);
+    const profileGraph = extractJsonLdGraph(aboutHtml);
+    const profile = profileGraph.find((node) => node['@type'] === 'ProfilePage');
+    assert.ok(profile);
+    assert.equal(profile.url, aboutUrl);
+    assert.equal(profile.inLanguage, locale);
+    assert.equal(profile.mainEntity['@id'], 'https://takumaru.dev/#person');
+    assert.equal(profile.mainEntity.url, aboutUrl);
+
+    const activityResponse = await workerApp.fetch(new Request(`https://takumaru.dev${activityPath}`), env);
+    assert.equal(activityResponse.status, 200);
+    const activityHtml = await activityResponse.text();
+    assert.equal(extractMetaContent(activityHtml, 'property', 'og:url'), activityUrl);
+    assert.match(activityHtml, /rel="canonical"/);
+    assert.match(activityHtml, /hreflang="en"/);
+    assert.match(activityHtml, /hreflang="ja"/);
+    assert.match(activityHtml, locale === 'ja' ? /テスト用の制作実績/ : /Fixture portfolio work/);
+    assert.match(activityHtml, locale === 'ja' ? /テスト用ノート A/ : /Fixture note alpha/);
+    assert.match(activityHtml, locale === 'ja' ? /ローカル環境で一覧と詳細の表示を確認するための合成テスト用要約です。/ : /Synthetic note summary for local tests/);
+    assert.doesNotMatch(activityHtml, /fixture-note-(?:beta|gamma|delta)/);
+    assert.match(activityHtml, /enum よ、さようなら/);
+    assert.match(activityHtml, /https:\/\/speakerdeck\.com\/teamlab\/tskaigi-goodbye-enum/);
+    assert.ok(extractJsonLdGraph(activityHtml).some((node) => node['@type'] === 'CollectionPage'));
+  }
+
+  const sitemap = await (await workerApp.fetch(new Request('https://takumaru.dev/sitemap.xml'), env)).text();
+  for (const path of ['/about', '/ja/about', '/activity', '/ja/activity']) {
+    assert.match(sitemap, new RegExp(`https://takumaru\\.dev${path.replaceAll('/', '\\/')}`));
+  }
+});
+
 test('All routes emit natural titles and BlogPosting reuses truthful author, dates, keywords, articleSection, language, image, and mainEntityOfPage', async () => {
   const db = createDb();
   db.exec(
@@ -282,7 +333,7 @@ test('All routes emit natural titles and BlogPosting reuses truthful author, dat
       locale: 'en',
       path: '/notes/fixture-note-alpha',
       expectedUrl: 'https://takumaru.dev/notes/fixture-note-alpha',
-      expectedAuthorUrl: 'https://takumaru.dev/',
+      expectedAuthorUrl: 'https://takumaru.dev/about',
       expectedHeadline: 'Fixture note alpha',
       expectedSection: 'Fixture topic',
       expectedKeywords: ['Fixture topic'],
@@ -292,7 +343,7 @@ test('All routes emit natural titles and BlogPosting reuses truthful author, dat
       locale: 'ja',
       path: '/ja/notes/fixture-note-alpha',
       expectedUrl: 'https://takumaru.dev/ja/notes/fixture-note-alpha',
-      expectedAuthorUrl: 'https://takumaru.dev/ja',
+      expectedAuthorUrl: 'https://takumaru.dev/ja/about',
       expectedHeadline: 'テスト用ノート A',
       expectedSection: 'テスト用トピック',
       expectedKeywords: ['テスト用トピック'],

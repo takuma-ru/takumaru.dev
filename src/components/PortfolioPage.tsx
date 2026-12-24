@@ -17,9 +17,6 @@ export interface PortfolioPageProps {
 export function PortfolioPage({ selectedWorks, archiveWorks, notes, locale = 'en' }: PortfolioPageProps) {
   const bundle = getLocaleBundle(locale);
   const alternateHome = getLocaleBundle(bundle.alternateLocale).homePath;
-  const publishedWorkSlugs = new Set(
-    [...selectedWorks, ...archiveWorks].filter((work) => work.hasBody).map((work) => work.slug)
-  );
 
   return (
     <>
@@ -31,7 +28,7 @@ export function PortfolioPage({ selectedWorks, archiveWorks, notes, locale = 'en
           locale={locale}
         />
         <NotesSection notes={notes.slice(0, 3)} totalCount={notes.length} locale={locale} />
-        <AboutSection locale={locale} publishedWorkSlugs={publishedWorkSlugs} />
+        <AboutSection locale={locale} />
         <SkillsSection locale={locale} />
       </div>
       <SiteFooter locale={locale} alternateHref={alternateHome} />

@@ -87,15 +87,12 @@ test('JA homepage renders EN structural headings with lang=en while preserving J
     '<h2 id="work-title" tabindex="-1" lang="en">Selected work</h2>',
     '<h2 id="notes-heading" lang="en">Notes</h2>',
     '<h2 id="about-heading" lang="en">About</h2>',
-    '<h3 id="professional-summary-heading" lang="en">Professional summary</h3>',
-    '<h3 id="work-experience-heading" lang="en">Work experience</h3>',
-    '<h3 id="independent-work-heading" lang="en">Independent work</h3>',
     '<h2 id="skills-heading" lang="en">Skills</h2>',
     '<h3 id="skills-languages-heading" lang="en">Languages</h3>',
     '<h3 id="skills-frontend-heading" lang="en">Frontend libraries and frameworks</h3>',
     '<h3 id="skills-cloud-heading" lang="en">Cloud platforms and services</h3>',
     '<h3 id="skills-workflows-heading" lang="en">Development workflows</h3>',
-    '<footer class="site-footer"><div><h2 lang="en">Elsewhere</h2>',
+    '<h2 lang="en">Elsewhere</h2>',
   ]) {
     assert.ok(html.includes(snippet), `Expected JA homepage to include ${snippet}`);
   }
@@ -109,8 +106,9 @@ test('JA homepage renders EN structural headings with lang=en while preserving J
     'aria-label="次の制作実績"',
     'aria-label="制作実績"',
     'テスト用ノート A',
-    'Vue が好きな Web エンジニア、<span class="nowrap">takuma-ru</span>（takumaru・たくまる）です。',
-    'チームラボ（teamLab） · フロントエンドスペシャリスト',
+    '<span class="nowrap">takuma-ru</span>（takumaru・たくまる）は、Vue.js と TypeScript を中心に開発するフロントエンドエンジニアです。',
+    '<a class="work-link" href="/ja/about">プロフィールを読む</a>',
+    '<a class="work-link" href="/ja/activity">公開した制作物と記事を見る</a>',
     '3年以上5年未満',
     '<time datetime="2026-04-21">2026年4月21日</time>時点の自己申告による経験年数です。',
     'aria-label="公開プロフィール"',

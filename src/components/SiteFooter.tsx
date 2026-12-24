@@ -14,11 +14,22 @@ export function SiteFooter({ locale = 'en', alternateHref, breadcrumbs = [] }: S
   const bundle = getLocaleBundle(locale);
   const footer = bundle.footer;
   const headingLang = getEnglishHeadingLang(locale);
+  const exploreLabel = locale === 'ja' ? 'サイト内のページ' : 'Explore';
 
   return (
     <>
       <footer class="site-footer">
         <Breadcrumbs items={breadcrumbs} ariaLabel={bundle.breadcrumbAriaLabel} />
+        <nav class="site-navigation" aria-label={exploreLabel}>
+          <h2>{exploreLabel}</h2>
+          <ul>
+            <li><a class="work-link" href={locale === 'ja' ? '/ja' : '/'}>{locale === 'ja' ? 'ホーム' : 'Home'}</a></li>
+            <li><a class="work-link" href={locale === 'ja' ? '/ja/about' : '/about'}>{locale === 'ja' ? 'プロフィール' : 'About'}</a></li>
+            <li><a class="work-link" href={locale === 'ja' ? '/ja/activity' : '/activity'}>{locale === 'ja' ? '活動' : 'Activity'}</a></li>
+            <li><a class="work-link" href={bundle.worksBasePath}>{locale === 'ja' ? '制作実績' : 'Works'}</a></li>
+            <li><a class="work-link" href={bundle.notesBasePath}>{locale === 'ja' ? 'ノート' : 'Notes'}</a></li>
+          </ul>
+        </nav>
         <div>
           <h2 lang={headingLang}>{footer.heading}</h2>
           <ul aria-label={footer.profilesAriaLabel}>

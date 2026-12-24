@@ -4,7 +4,7 @@ import type { BreadcrumbItem } from './breadcrumbs';
 export type { BreadcrumbItem };
 
 export type Locale = 'en' | 'ja';
-export type PageType = 'home' | 'work' | 'works' | 'note' | 'notes' | 'topic' | 'not_found';
+export type PageType = 'home' | 'about' | 'activity' | 'work' | 'works' | 'note' | 'notes' | 'topic' | 'not_found';
 
 export interface AlternatePaths {
   readonly en?: string;
@@ -548,10 +548,10 @@ function buildJsonLdGraph(params: {
   }
 
   const copy = LOCALE_DEFAULTS[lang];
-  const homeUrl = `${SITE_ORIGIN}${copy.homePath}`;
+  const profileUrl = `${SITE_ORIGIN}${lang === 'ja' ? '/ja/about' : '/about'}`;
   const graph: Record<string, unknown>[] = [];
 
-  if (pageType === 'home') {
+  if (pageType === 'home' || pageType === 'about') {
     graph.push({
       '@type': 'WebSite',
       '@id': WEBSITE_ID,
@@ -599,7 +599,7 @@ function buildJsonLdGraph(params: {
       description,
       inLanguage: lang,
       isPartOf: { '@id': WEBSITE_ID },
-      author: buildAuthorPerson({ authorName, url: homeUrl, sameAs }),
+      author: buildAuthorPerson({ authorName, url: profileUrl, sameAs }),
     };
     if (workDatePublished) {
       workNode.datePublished = workDatePublished;
@@ -614,7 +614,7 @@ function buildJsonLdGraph(params: {
       workNode.image = [explicitImageUrl];
     }
     graph.push(workNode);
-  } else if (pageType === 'topic' || pageType === 'notes' || pageType === 'works') {
+  } else if (pageType === 'topic' || pageType === 'notes' || pageType === 'works' || pageType === 'activity') {
     graph.push({
       '@type': 'CollectionPage',
       '@id': canonicalUrl,
@@ -637,12 +637,12 @@ function buildJsonLdGraph(params: {
       description,
       inLanguage: lang,
       isPartOf: { '@id': WEBSITE_ID },
-      author: buildAuthorPerson({ authorName, url: homeUrl, sameAs }),
+      author: buildAuthorPerson({ authorName, url: profileUrl, sameAs }),
       publisher: {
         '@type': 'Person',
         '@id': PERSON_ID,
         name: authorName,
-        url: homeUrl,
+        url: profileUrl,
       },
     };
     if (publishedTime) {
@@ -781,8 +781,7 @@ export function resolveSeoMetadata(props: SeoRenderProps = {}): ResolvedSeoMetad
       ? 'article'
       : 'website';
 
-  const authorUrl =
-    ogType === 'article' ? `${SITE_ORIGIN}${copy.homePath}` : null;
+  const authorUrl = ogType === 'article' ? `${SITE_ORIGIN}${lang === 'ja' ? '/ja/about' : '/about'}` : null;
 
   const authorName = normalizeText(props.authorName) || SITE_NAME;
   const jobTitle = normalizeText(props.jobTitle) || copy.jobTitle;

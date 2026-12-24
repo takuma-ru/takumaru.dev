@@ -64,7 +64,7 @@ export function buildPathBreadcrumbs(
 
     if (isLeaf) {
       if (
-        !(prefix === '' && (segment === 'works' || segment === 'notes')) &&
+        !(prefix === '' && (segment === 'works' || segment === 'notes' || segment === 'about' || segment === 'activity')) &&
         prefix !== 'works' &&
         prefix !== 'notes' &&
         prefix !== 'notes/topics'
