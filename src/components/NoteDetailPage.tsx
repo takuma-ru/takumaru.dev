@@ -27,6 +27,7 @@ export function NoteDetailPage({
   alternateHref,
 }: NoteDetailPageProps) {
   const bundle = getLocaleBundle(locale);
+  const authorHref = locale === 'ja' ? '/ja/about' : '/about';
 
   return (
     <DetailPageShell
@@ -44,10 +45,6 @@ export function NoteDetailPage({
             <time datetime={note.dateTime} data-note-date={note.dateLabel ? note.slug : undefined}>
               {note.dateLabel}
             </time>
-            {' · '}
-            <a rel="author" href={locale === 'ja' ? '/ja/about' : '/about'}>
-              {bundle.authorName}{locale === 'ja' ? '（たくまる）' : ' (takumaru)'}
-            </a>
           </p>
           <TopicLinks topics={note.topics} locale={locale} />
         </div>
@@ -68,21 +65,21 @@ export function NoteDetailPage({
         class="rich-html work-detail-body"
         dangerouslySetInnerHTML={{ __html: note.safeBodyHtml }}
       />
-      <aside class="note-author-bio" aria-label={locale === 'ja' ? '著者について' : 'About the author'}>
-        <p>{bundle.about.intro}</p>
-        <ul>
-          <li><a href="https://github.com/takuma-ru" rel="me">GitHub</a></li>
-          <li><a href="https://zenn.dev/takumaru" rel="me">Zenn</a></li>
-          <li><a href="https://twitter.com/takumaru_2222" rel="me">X</a></li>
-        </ul>
-      </aside>
+      <div class="note-meta-actions">
+        <p class="note-author-byline">
+          {locale === 'ja' ? '著者 ' : 'Written by '}
+          <a rel="author" href={authorHref}>
+            {bundle.authorName}
+          </a>
+        </p>
+        <ShareActions
+          url={`${bundle.notesBasePath}/${encodeURIComponent(note.slug)}`}
+          title={note.title}
+          locale={locale}
+        />
+      </div>
       <RelatedNotesSection notes={relatedNotes} locale={locale} />
       <RelatedWorksSection works={relatedWorks} locale={locale} />
-      <ShareActions
-        url={`${bundle.notesBasePath}/${encodeURIComponent(note.slug)}`}
-        title={note.title}
-        locale={locale}
-      />
     </DetailPageShell>
   );
 }

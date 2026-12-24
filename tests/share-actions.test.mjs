@@ -383,8 +383,12 @@ test('ShareActions renders on EN/JA Note and Work detail pages in exact position
     // Ordering check inside .detail-primary
     const bodyMarker = '<div class="rich-html work-detail-body">';
     const bodyIdx = html.indexOf(bodyMarker);
+    const metaActionsIdx = html.indexOf('<div class="note-meta-actions">');
     const shareIdx = html.indexOf('<section class="share-actions"');
     assert.ok(bodyIdx > 0 && shareIdx > bodyIdx, `${tc.path} places ShareActions after .work-detail-body`);
+    if (tc.path.includes('/notes/')) {
+      assert.ok(metaActionsIdx > bodyIdx && shareIdx > metaActionsIdx, `${tc.path} wraps Note ShareActions inside .note-meta-actions`);
+    }
 
     if (tc.hasExamples) {
       const examplesHeading = tc.locale === 'ja' ? 'リリース設定の実例' : 'A release configuration';
@@ -456,6 +460,9 @@ test('CSS and client script contracts enforce centralized Button styling, no raw
   assert.match(stylesCss, /\.button-accent\s*\{[^}]*background:\s*transparent;[^}]*border:\s*0;/);
   assert.match(stylesCss, /:is\(a\.button,\s*button\.button:enabled\)\.button-accent:hover\s*\{[^}]*background:\s*transparent;[^}]*color:\s*var\(--color-accent\);/);
   assert.match(stylesCss, /\.share-actions\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/);
+  assert.doesNotMatch(stylesCss, /\.note-author-bio\b/);
+  assert.match(stylesCss, /\.note-meta-actions\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;[^}]*justify-content:\s*space-between;/);
+  assert.match(stylesCss, /\.note-meta-actions\s+\.share-actions\s*\{[^}]*margin-block-start:\s*0;[^}]*margin-inline-start:\s*auto;/);
 
   const shareJs = readFileSync(resolve(rootDir, 'src/client/share-actions.js'), 'utf8');
   assert.match(shareJs, /navigator\.clipboard\?\.writeText/);
@@ -464,4 +471,268 @@ test('CSS and client script contracts enforce centralized Button styling, no raw
   assert.match(shareJs, /リンクをコピーしました/);
   assert.match(shareJs, /Link copied/);
   assert.doesNotMatch(shareJs, /createElement\(['"`]button['"`]\)|<button/i);
+});
+
+test('Note and Work detail reading order preserves dates, topics, author JSON-LD, exclusions, and places byline/share/related sections correctly in EN and JA', async () => {
+  const db = createSyntheticDb();
+  db.exec(`
+    INSERT INTO notes (
+      slug, published_date, date_label, date_label_ja, title, summary, body_html,
+      title_ja, summary_ja, body_html_ja, published, published_en, published_ja,
+      publish_at, publish_at_ja, deleted_at
+    ) VALUES
+    (
+      'synthetic-note-primary',
+      '2026-06-10',
+      'June 10, 2026',
+      '2026年6月10日',
+      'Synthetic Primary Note',
+      'Primary note summary.',
+      '<p>Links <a href="/notes/synthetic-note-related">related note</a> and <a href="/works/synthetic-work-related">related work</a> and <a href="/notes/synthetic-note-draft">draft</a>.</p>',
+      '合成プライマリノート',
+      'プライマリノートの要約です。',
+      '<p><a href="/ja/notes/synthetic-note-related">関連ノート</a>と<a href="/ja/works/synthetic-work-related">関連作品</a>へのリンクです。</p>',
+      1, 1, 1, NULL, NULL, NULL
+    ),
+    (
+      'synthetic-note-related',
+      '2026-06-05',
+      'June 5, 2026',
+      '2026年6月5日',
+      'Synthetic Related Note',
+      'Related note summary.',
+      '<p>Connects to <a href="/works/rlse-ts">rlse-ts</a> and <a href="/works/vue-swipe-modal">vue-swipe-modal</a>.</p>',
+      '合成関連ノート',
+      '関連ノートの要約です。',
+      '<p><a href="/ja/works/rlse-ts">rlse-ts</a>と<a href="/ja/works/vue-swipe-modal">vue-swipe-modal</a>に関連します。</p>',
+      1, 1, 1, NULL, NULL, NULL
+    ),
+    (
+      'synthetic-note-draft',
+      '2026-06-08',
+      'June 8, 2026',
+      '2026年6月8日',
+      'Synthetic Draft Note',
+      'Draft summary.',
+      '<p>Draft note referencing <a href="/notes/synthetic-note-primary">primary</a> and <a href="/works/rlse-ts">rlse-ts</a>.</p>',
+      '合成下書きノート',
+      '下書き要約です。',
+      '<p>下書き本文です。</p>',
+      0, 0, 0, NULL, NULL, NULL
+    ),
+    (
+      'synthetic-note-scheduled',
+      '2026-06-09',
+      'June 9, 2026',
+      '2026年6月9日',
+      'Synthetic Scheduled Note',
+      'Scheduled summary.',
+      '<p>Scheduled note referencing <a href="/notes/synthetic-note-primary">primary</a> and <a href="/works/rlse-ts">rlse-ts</a>.</p>',
+      '合成予約ノート',
+      '予約要約です。',
+      '<p>予約本文です。</p>',
+      1, 1, 1, '2099-01-01T00:00:00Z', '2099-01-01T00:00:00Z', NULL
+    ),
+    (
+      'synthetic-note-deleted',
+      '2026-06-07',
+      'June 7, 2026',
+      '2026年6月7日',
+      'Synthetic Deleted Note',
+      'Deleted summary.',
+      '<p>Deleted note referencing <a href="/notes/synthetic-note-primary">primary</a> and <a href="/works/rlse-ts">rlse-ts</a>.</p>',
+      '合成削除済みノート',
+      '削除済み要約です。',
+      '<p>削除済み本文です。</p>',
+      1, 1, 1, NULL, NULL, '2026-06-08 00:00:00'
+    );
+
+    INSERT INTO works (
+      slug, kind, title, discipline, year, summary, body_html,
+      title_ja, discipline_ja, summary_ja, body_html_ja,
+      sort_order, published, published_en, published_ja, publish_at, publish_at_ja, deleted_at
+    ) VALUES
+    (
+      'vue-swipe-modal',
+      'selected',
+      'Synthetic Swipe Modal',
+      'UI component',
+      '2026',
+      'Synthetic demo work summary.',
+      '<p>Synthetic demo work body.</p>',
+      '合成スワイプモーダル',
+      'UI コンポーネント',
+      'デモ作品の要約です。',
+      '<p>デモ作品の本文です。</p>',
+      0, 1, 1, 1, NULL, NULL, NULL
+    ),
+    (
+      'synthetic-work-related',
+      'selected',
+      'Synthetic Related Work',
+      'Web app',
+      '2026',
+      'Related work summary.',
+      '<p>Work linked from <a href="/notes/synthetic-note-primary">primary note</a>.</p>',
+      '合成関連作品',
+      'Web アプリ',
+      '関連作品の要約です。',
+      '<p><a href="/ja/notes/synthetic-note-primary">プライマリノート</a>からリンクされた作品です。</p>',
+      3, 1, 1, 1, NULL, NULL, NULL
+    ),
+    (
+      'synthetic-work-draft',
+      'selected',
+      'Synthetic Draft Work',
+      'Web app',
+      '2026',
+      'Draft work summary.',
+      '<p>Links <a href="/notes/synthetic-note-primary">primary note</a>.</p>',
+      '合成下書き作品',
+      'Web アプリ',
+      '下書き作品要約です。',
+      '<p>下書き作品です。</p>',
+      4, 0, 0, 0, NULL, NULL, NULL
+    );
+  `);
+
+  const primaryNoteId = db.prepare("SELECT id FROM notes WHERE slug = 'synthetic-note-primary'").get().id;
+  const relatedNoteId = db.prepare("SELECT id FROM notes WHERE slug = 'synthetic-note-related'").get().id;
+  db.prepare("INSERT INTO note_topics (note_id, topic_slug) VALUES (?, 'synthetic-topic')").run(primaryNoteId);
+  db.prepare("INSERT INTO note_topics (note_id, topic_slug) VALUES (?, 'synthetic-topic')").run(relatedNoteId);
+
+  const env = { DB: wrapSqliteAsD1(db) };
+
+  try {
+    for (const tc of [
+      {
+        locale: 'en',
+        path: '/notes/synthetic-note-primary',
+        expectedDate: 'June 10, 2026',
+        expectedByline: 'Written by takuma-ru',
+        expectedAuthorHref: '/about',
+        expectedAuthorUrl: 'https://takumaru.dev/about',
+        expectedTopic: '#Synthetic Topic',
+      },
+      {
+        locale: 'ja',
+        path: '/ja/notes/synthetic-note-primary',
+        expectedDate: '2026年6月10日',
+        expectedByline: '著者 takuma-ru',
+        expectedAuthorHref: '/ja/about',
+        expectedAuthorUrl: 'https://takumaru.dev/ja/about',
+        expectedTopic: '#合成トピック',
+      },
+    ]) {
+      const res = await workerApp.fetch(new Request(`https://takumaru.dev${tc.path}`), env);
+      assert.equal(res.status, 200, tc.path);
+      const html = await res.text();
+      const doc = parseDocument(html);
+
+      // Header preserves date and topics, removes separator + byline.
+      const headerEl = collectElements(doc, (el) => el.name === 'div' && el.attribs?.class === 'work-detail-header')[0];
+      assert.ok(headerEl);
+      const headerMeta = collectElements(headerEl, (el) => el.name === 'p' && el.attribs?.class === 'work-detail-meta')[0];
+      assert.ok(headerMeta);
+      const headerMetaAuthors = collectElements(headerMeta, (el) => el.name === 'a' && el.attribs?.rel === 'author');
+      assert.equal(headerMetaAuthors.length, 0, `${tc.path} header must not contain rel=author link`);
+      assert.match(html, new RegExp(`<time datetime="2026-06-10"[^>]*>${tc.expectedDate}</time>`));
+      assert.ok(html.includes(tc.expectedTopic), `${tc.path} header preserves topics`);
+      const headerMetaStart = html.indexOf('<p class="work-detail-meta">');
+      const headerMetaEnd = html.indexOf('</p>', headerMetaStart);
+      assert.doesNotMatch(html.slice(headerMetaStart, headerMetaEnd), /·/, `${tc.path} header removes date separator`);
+
+      // Entire bio/social block is removed.
+      assert.doesNotMatch(html, /note-author-bio/, `${tc.path} removes note-author-bio block`);
+      assert.doesNotMatch(html, /About the author|著者について/, `${tc.path} removes author bio aside`);
+
+      // Compact localized byline + ShareActions row directly below note body, then Related notes, then Related work.
+      const bodyEndIdx = html.indexOf('<div class="note-meta-actions">');
+      const bodyIdx = html.indexOf('<div class="rich-html work-detail-body">');
+      assert.ok(bodyIdx > 0 && bodyEndIdx > bodyIdx, `${tc.path} places .note-meta-actions after .work-detail-body`);
+      const betweenBodyAndRow = html.slice(bodyIdx, bodyEndIdx);
+      assert.ok(betweenBodyAndRow.endsWith('</div>'), `${tc.path} places .note-meta-actions directly below note body`);
+
+      const rowEl = collectElements(doc, (el) => el.name === 'div' && el.attribs?.class === 'note-meta-actions')[0];
+      assert.ok(rowEl);
+      const bylineP = collectElements(rowEl, (el) => el.name === 'p' && el.attribs?.class === 'note-author-byline')[0];
+      assert.ok(bylineP);
+      const bylineText = collectElements(bylineP, () => true)
+        .flatMap((n) => n.children ?? [])
+        .filter((c) => c.type === 'text')
+        .map((c) => c.data)
+        .join('')
+        .replace(/\s+/g, ' ')
+        .trim();
+      assert.equal(bylineText, tc.expectedByline);
+
+      const authorLink = collectElements(bylineP, (el) => el.name === 'a' && el.attribs?.rel === 'author')[0];
+      assert.ok(authorLink);
+      assert.equal(authorLink.attribs.href, tc.expectedAuthorHref);
+      assert.equal(authorLink.children?.[0]?.data?.trim(), 'takuma-ru');
+
+      const rowShare = collectElements(rowEl, (el) => el.name === 'section' && el.attribs?.class === 'share-actions')[0];
+      assert.ok(rowShare, `${tc.path} includes ShareActions inside .note-meta-actions`);
+
+      const rowShareIdx = html.indexOf('<section class="share-actions"', bodyEndIdx);
+      const relatedNotesIdx = html.indexOf('id="related-notes-heading"');
+      const relatedWorksIdx = html.indexOf('id="related-works-heading"');
+      assert.ok(bodyEndIdx < rowShareIdx && rowShareIdx < relatedNotesIdx && relatedNotesIdx < relatedWorksIdx,
+        `${tc.path} reading order: body -> byline + ShareActions -> Related notes -> Related work`);
+
+      // Exclusions: draft, scheduled, deleted never appear in related sections.
+      assert.doesNotMatch(html, /Synthetic (?:Draft|Scheduled|Deleted)|合成(?:下書き|予約|削除済み)/);
+
+      // Author JSON-LD and meta preserved.
+      assert.ok(html.includes(`property="article:author" content="${tc.expectedAuthorUrl}"`));
+      const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+      assert.ok(ldMatch);
+      const graph = JSON.parse(ldMatch[1])['@graph'];
+      const post = graph.find((n) => n['@type'] === 'BlogPosting');
+      assert.ok(post);
+      assert.equal(post.author.name, 'takuma-ru');
+      assert.equal(post.author.url, tc.expectedAuthorUrl);
+    }
+
+    // Work detail order: content/demos -> ShareActions -> Related notes -> Next work
+    for (const tc of [
+      { path: '/works/vue-swipe-modal', locale: 'en', hasDemo: true, hasExamples: false },
+      { path: '/ja/works/vue-swipe-modal', locale: 'ja', hasDemo: true, hasExamples: false },
+      { path: '/works/rlse-ts', locale: 'en', hasDemo: false, hasExamples: true },
+      { path: '/ja/works/rlse-ts', locale: 'ja', hasDemo: false, hasExamples: true },
+    ]) {
+      const res = await workerApp.fetch(new Request(`https://takumaru.dev${tc.path}`), env);
+      assert.equal(res.status, 200, tc.path);
+      const html = await res.text();
+
+      const bodyIdx = html.indexOf('<div class="rich-html work-detail-body">');
+      const shareIdx = html.indexOf('<section class="share-actions"');
+      const relatedNotesIdx = html.indexOf('id="related-notes-heading"');
+      const nextWorkIdx = html.indexOf('<a class="next-work"');
+
+      assert.ok(bodyIdx > 0 && shareIdx > bodyIdx, `${tc.path} places ShareActions after body`);
+      if (tc.hasDemo) {
+        const demoIdx = html.indexOf('<section class="work-demo"');
+        assert.ok(demoIdx > 0 && demoIdx < bodyIdx && bodyIdx < shareIdx, `${tc.path} places ShareActions after demo and body`);
+      }
+      if (tc.hasExamples) {
+        const examplesHeading = tc.locale === 'ja' ? 'リリース設定の実例' : 'A release configuration';
+        const examplesIdx = html.indexOf(examplesHeading, bodyIdx);
+        assert.ok(examplesIdx > bodyIdx && shareIdx > examplesIdx, `${tc.path} places ShareActions after WorkExamples`);
+      }
+      assert.ok(relatedNotesIdx > shareIdx, `${tc.path} places Related notes after ShareActions`);
+      const betweenShareAndRelated = html.slice(shareIdx, relatedNotesIdx);
+      assert.match(betweenShareAndRelated, /<\/section><section class="related-content" aria-labelledby="related-notes-heading">/);
+      assert.ok(nextWorkIdx > relatedNotesIdx, `${tc.path} places Next work after Related notes`);
+      assert.doesNotMatch(html, /Synthetic (?:Draft|Scheduled|Deleted)|合成(?:下書き|予約|削除済み)/);
+    }
+
+    // Excluded items return 404 directly
+    for (const hidden of ['/notes/synthetic-note-draft', '/notes/synthetic-note-scheduled', '/notes/synthetic-note-deleted', '/works/synthetic-work-draft']) {
+      const res = await workerApp.fetch(new Request(`https://takumaru.dev${hidden}`), env);
+      assert.equal(res.status, 404, `${hidden} must remain 404`);
+    }
+  } finally {
+    db.close();
+  }
 });

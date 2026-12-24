@@ -81,12 +81,12 @@ export function WorkDetailPage({
         dangerouslySetInnerHTML={{ __html: work.safeBodyHtml }}
       />
       <WorkExamples slug={work.slug} locale={locale} outlineIds={afterOutlineIds} />
-      <RelatedNotesSection notes={relatedNotes} locale={locale} />
       <ShareActions
         url={`${bundle.worksBasePath}/${encodeURIComponent(work.slug)}`}
         title={work.title}
         locale={locale}
       />
+      <RelatedNotesSection notes={relatedNotes} locale={locale} />
       {nextWork && (
         <a class="next-work" href={`${bundle.worksBasePath}/${encodeURIComponent(nextWork.slug)}`}>
           <span>{locale === 'ja' ? '次の作品' : 'Next work'} →</span>
