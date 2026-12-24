@@ -529,7 +529,6 @@ test('fallback detail routes avoid double sanitization on unbackfilled rows and 
     const noteRow = sqliteDb
       .prepare("SELECT id, body_html, body_html_ja FROM notes WHERE slug = 'fixture-note-alpha'")
       .get();
-    sqliteDb.prepare("DELETE FROM note_topics WHERE note_id = ? AND topic_slug = 'fixture-topic'").run(noteRow.id);
 
     globalThis.__sanitizeSpy = [];
     const bilingualNoteRes = await spyApp.fetch(
@@ -544,7 +543,7 @@ test('fallback detail routes avoid double sanitization on unbackfilled rows and 
     );
     assert.equal(globalThis.__sanitizeSpy.length, 2, 'Only active EN and alternate JA check should run once each');
 
-    sqliteDb.prepare("INSERT INTO note_topics (note_id, topic_slug) VALUES (?, 'fixture-topic')").run(noteRow.id);
+    sqliteDb.exec("UPDATE notes SET title = 'Chromium compositor ' || title WHERE slug IN ('fixture-note-alpha', 'fixture-note-beta', 'fixture-note-gamma', 'fixture-note-delta')");
     globalThis.__sanitizeSpy = [];
     const withRelatedNotes = await spyApp.fetch(
       new Request('https://takumaru.dev/notes/fixture-note-alpha'), { DB: d1 }
