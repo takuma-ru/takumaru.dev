@@ -28,6 +28,7 @@ import {
   topicPath,
 } from './lib/content';
 import { createAdminSaveApp, type AdminSaveEnv } from './lib/admin-save';
+import { handlePublicMedia } from './lib/admin-media';
 import { buildPathBreadcrumbs } from './lib/breadcrumbs';
 import { registerCrawlRoutes } from './lib/crawl';
 import { highlightCodeBlock } from './lib/highlight';
@@ -76,6 +77,45 @@ function buildAlternates(
     return { ja: jaPath };
   }
   return undefined;
+}
+
+async function resolvePageOgImage(
+  c: Context<{ Bindings: AdminSaveEnv }>,
+  locale: Locale,
+  kind: 'works' | 'notes',
+  item: { slug: string; title: string; thumbnailPath: string | null; thumbnailAlt: string }
+): Promise<Pick<SeoRenderProps, 'imagePath' | 'imageAlt' | 'imageWidth' | 'imageHeight'>> {
+  const ogPath = getOgImagePath(locale, kind, item.slug);
+  if (typeof c.env.ASSETS?.fetch === 'function') {
+    try {
+      const assetReq = new Request(new URL(ogPath, c.req.url).toString(), { method: 'GET' });
+      const assetRes = await c.env.ASSETS.fetch(assetReq);
+      await assetRes.body?.cancel().catch(() => {});
+      if (!assetRes.ok) {
+        if (item.thumbnailPath) {
+          return {
+            imagePath: item.thumbnailPath,
+            imageAlt: item.thumbnailAlt,
+          };
+        }
+        return {};
+      }
+    } catch {
+      if (item.thumbnailPath) {
+        return {
+          imagePath: item.thumbnailPath,
+          imageAlt: item.thumbnailAlt,
+        };
+      }
+      return {};
+    }
+  }
+  return {
+    imagePath: ogPath,
+    imageAlt: getOgImageAlt(locale, kind, item.title),
+    imageWidth: OG_IMAGE_WIDTH,
+    imageHeight: OG_IMAGE_HEIGHT,
+  };
 }
 
 async function renderPortfolio(c: Context<{ Bindings: AdminSaveEnv }>, locale: Locale): Promise<Response> {
@@ -146,6 +186,7 @@ async function renderWorkDetail(
   const alternateHref =
     locale === 'en' ? (work.hasJa ? jaPath : null) : work.hasEn ? enPath : null;
   const breadcrumbs = buildPathBreadcrumbs(currentPath, work.title);
+  const ogImage = await resolvePageOgImage(c, locale, 'works', work);
 
   return c.render(
     <WorkDetailPage
@@ -168,10 +209,7 @@ async function renderWorkDetail(
       alternates: buildAlternates(work.hasEn, work.hasJa, enPath, jaPath),
       pageType: 'work',
       breadcrumbs,
-      imagePath: getOgImagePath(locale, 'works', work.slug),
-      imageAlt: getOgImageAlt(locale, 'works', work.title),
-      imageWidth: OG_IMAGE_WIDTH,
-      imageHeight: OG_IMAGE_HEIGHT,
+      ...ogImage,
       modifiedTime: work.updatedAt,
       headline: work.title,
       discipline: work.discipline,
@@ -217,6 +255,7 @@ async function renderNoteDetail(
   const alternateHref =
     locale === 'en' ? (note.hasJa ? jaPath : null) : note.hasEn ? enPath : null;
   const breadcrumbs = buildPathBreadcrumbs(currentPath, note.title);
+  const ogImage = await resolvePageOgImage(c, locale, 'notes', note);
 
   return c.render(
     <NoteDetailPage
@@ -230,16 +269,14 @@ async function renderNoteDetail(
       lang: locale,
       title: `${note.title} — ${bundle.siteTitle}`,
       description: note.summary,
+      preloadImage: note.thumbnailPath,
       canonicalPath: currentPath,
       alternates: buildAlternates(note.hasEn, note.hasJa, enPath, jaPath),
       pageType: 'note',
       extraStyles: sections.length ? ['/detail-outline.css'] : undefined,
       extraScripts: sections.length ? ['/detail-outline.js'] : undefined,
       breadcrumbs,
-      imagePath: getOgImagePath(locale, 'notes', note.slug),
-      imageAlt: getOgImageAlt(locale, 'notes', note.title),
-      imageWidth: OG_IMAGE_WIDTH,
-      imageHeight: OG_IMAGE_HEIGHT,
+      ...ogImage,
       publishedTime: note.dateTime,
       modifiedTime: note.updatedAt,
       headline: note.title,
@@ -387,6 +424,7 @@ app.get('/ja/works/:slug', (c) => renderWorkDetail(c, c.req.param('slug'), 'ja')
 
 app.get('/notes/:slug', (c) => renderNoteDetail(c, c.req.param('slug'), 'en'));
 app.get('/ja/notes/:slug', (c) => renderNoteDetail(c, c.req.param('slug'), 'ja'));
+app.get('/media/:id', (c) => handlePublicMedia(c.req.raw, c.env.DB));
 
 app.notFound((c) => {
   const locale: Locale = c.req.path === '/ja' || c.req.path.startsWith('/ja/') ? 'ja' : 'en';

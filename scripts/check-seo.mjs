@@ -229,7 +229,7 @@ function isHtmlCandidatePath(pathname) {
   if (pathname === '/vt-gate.css' || pathname === '/robots.txt' || pathname === '/sitemap.xml') {
     return false;
   }
-  if (pathname.startsWith('/thumbnails/') || pathname.startsWith('/fonts/') || pathname.startsWith('/og/')) {
+  if (pathname.startsWith('/thumbnails/') || pathname.startsWith('/fonts/') || pathname.startsWith('/og/') || pathname.startsWith('/media/')) {
     return false;
   }
   const isContentDetail = /^\/(?:ja\/)?(?:works|notes)\/[^/]+$/.test(pathname);
@@ -565,7 +565,11 @@ async function main() {
     }
 
     const isDetailSocialRoute = /^\/(?:ja\/)?(?:works|notes)\/[^/]+$/.test(pathname);
-    if (!opts.allowMissingHeadMeta && isDetailSocialRoute && (ogImageMeta || twitterImageMeta)) {
+    if (
+      !opts.allowMissingHeadMeta &&
+      isDetailSocialRoute &&
+      ogImageMeta?.content?.includes('/og/')
+    ) {
       if (ogImageWidthMeta?.content !== '1200' || ogImageHeightMeta?.content !== '630') {
         fail(
           `Detail page ${pathname} expected og:image:width=1200 and og:image:height=630 (got ${ogImageWidthMeta?.content || ''}x${ogImageHeightMeta?.content || ''})`

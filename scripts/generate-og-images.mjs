@@ -90,9 +90,14 @@ function isSafeSlug(slug) {
   );
 }
 
-const CONTENT_QUERY = [
-  'SELECT slug, title, title_ja, body_html, body_html_ja, published_ja FROM works WHERE published = 1 ORDER BY sort_order ASC, id ASC;',
-  'SELECT slug, title, title_ja, body_html, body_html_ja, published_ja FROM notes WHERE published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC;',
+const LEGACY_CONTENT_QUERY = [
+  'SELECT slug, title, title_ja, body_html, body_html_ja, published, published_ja FROM works WHERE published = 1 ORDER BY sort_order ASC, id ASC;',
+  'SELECT slug, title, title_ja, body_html, body_html_ja, published, published_ja FROM notes WHERE published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC;',
+].join(' ');
+
+const LIFECYCLE_CONTENT_QUERY = [
+  "SELECT slug, title, title_ja, body_html, body_html_ja, published, published_en, published_ja, publish_at, publish_at_ja, deleted_at, (publish_at IS NULL OR datetime(publish_at) <= datetime('now')) AS en_schedule_live, (publish_at_ja IS NULL OR datetime(publish_at_ja) <= datetime('now')) AS ja_schedule_live FROM works WHERE deleted_at IS NULL AND published = 1 ORDER BY sort_order ASC, id ASC;",
+  "SELECT slug, title, title_ja, body_html, body_html_ja, published, published_en, published_ja, publish_at, publish_at_ja, deleted_at, (publish_at IS NULL OR datetime(publish_at) <= datetime('now')) AS en_schedule_live, (publish_at_ja IS NULL OR datetime(publish_at_ja) <= datetime('now')) AS ja_schedule_live FROM notes WHERE deleted_at IS NULL AND published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC;",
 ].join(' ');
 
 function findLocalD1Sqlite() {
@@ -120,16 +125,16 @@ function findLocalD1Sqlite() {
 function querySqliteFile(sqlitePath) {
   const db = new DatabaseSync(sqlitePath, { readOnly: true });
   try {
-    const works = db
-      .prepare(
-        'SELECT slug, title, title_ja, body_html, body_html_ja, published_ja FROM works WHERE published = 1 ORDER BY sort_order ASC, id ASC'
-      )
-      .all();
-    const notes = db
-      .prepare(
-        'SELECT slug, title, title_ja, body_html, body_html_ja, published_ja FROM notes WHERE published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC'
-      )
-      .all();
+    const workCols = new Set(db.prepare('PRAGMA table_info(works)').all().map((c) => c.name));
+    const hasLifecycle = workCols.has('deleted_at') && workCols.has('published_en');
+    const worksSql = hasLifecycle
+      ? "SELECT slug, title, title_ja, body_html, body_html_ja, published, published_en, published_ja, publish_at, publish_at_ja, deleted_at, (publish_at IS NULL OR datetime(publish_at) <= datetime('now')) AS en_schedule_live, (publish_at_ja IS NULL OR datetime(publish_at_ja) <= datetime('now')) AS ja_schedule_live FROM works WHERE deleted_at IS NULL AND published = 1 ORDER BY sort_order ASC, id ASC"
+      : 'SELECT slug, title, title_ja, body_html, body_html_ja, published, published_ja FROM works WHERE published = 1 ORDER BY sort_order ASC, id ASC';
+    const notesSql = hasLifecycle
+      ? "SELECT slug, title, title_ja, body_html, body_html_ja, published, published_en, published_ja, publish_at, publish_at_ja, deleted_at, (publish_at IS NULL OR datetime(publish_at) <= datetime('now')) AS en_schedule_live, (publish_at_ja IS NULL OR datetime(publish_at_ja) <= datetime('now')) AS ja_schedule_live FROM notes WHERE deleted_at IS NULL AND published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC"
+      : 'SELECT slug, title, title_ja, body_html, body_html_ja, published, published_ja FROM notes WHERE published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC';
+    const works = db.prepare(worksSql).all();
+    const notes = db.prepare(notesSql).all();
     return { works, notes };
   } finally {
     db.close();
@@ -144,14 +149,20 @@ async function queryMigrationsInMemory() {
     for (const file of files) {
       db.exec(await readFile(join(migrationsDir, file), 'utf8'));
     }
+    const workCols = new Set(db.prepare('PRAGMA table_info(works)').all().map((c) => c.name));
+    const hasLifecycle = workCols.has('deleted_at') && workCols.has('published_en');
     const works = db
       .prepare(
-        'SELECT slug, title, title_ja, body_html, body_html_ja, published_ja FROM works WHERE published = 1 ORDER BY sort_order ASC, id ASC'
+        hasLifecycle
+          ? "SELECT slug, title, title_ja, body_html, body_html_ja, published, published_en, published_ja, publish_at, publish_at_ja, deleted_at, (publish_at IS NULL OR datetime(publish_at) <= datetime('now')) AS en_schedule_live, (publish_at_ja IS NULL OR datetime(publish_at_ja) <= datetime('now')) AS ja_schedule_live FROM works WHERE deleted_at IS NULL AND published = 1 ORDER BY sort_order ASC, id ASC"
+          : 'SELECT slug, title, title_ja, body_html, body_html_ja, published, published_ja FROM works WHERE published = 1 ORDER BY sort_order ASC, id ASC'
       )
       .all();
     const notes = db
       .prepare(
-        'SELECT slug, title, title_ja, body_html, body_html_ja, published_ja FROM notes WHERE published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC'
+        hasLifecycle
+          ? "SELECT slug, title, title_ja, body_html, body_html_ja, published, published_en, published_ja, publish_at, publish_at_ja, deleted_at, (publish_at IS NULL OR datetime(publish_at) <= datetime('now')) AS en_schedule_live, (publish_at_ja IS NULL OR datetime(publish_at_ja) <= datetime('now')) AS ja_schedule_live FROM notes WHERE deleted_at IS NULL AND published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC"
+          : 'SELECT slug, title, title_ja, body_html, body_html_ja, published, published_ja FROM notes WHERE published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC'
       )
       .all();
     return { works, notes };
@@ -160,7 +171,7 @@ async function queryMigrationsInMemory() {
   }
 }
 
-function queryRemoteD1() {
+function executeRemoteD1Query(command) {
   const wranglerBin = resolve(rootDir, 'node_modules/wrangler/bin/wrangler.js');
   const args = [
     wranglerBin,
@@ -171,7 +182,7 @@ function queryRemoteD1() {
     '--yes',
     '--json',
     '--command',
-    CONTENT_QUERY,
+    command,
   ];
   const stdout = execFileSync(process.execPath, args, {
     cwd: rootDir,
@@ -186,6 +197,18 @@ function queryRemoteD1() {
     works: parsed[0]?.results ?? [],
     notes: parsed[1]?.results ?? [],
   };
+}
+
+function queryRemoteD1() {
+  try {
+    return executeRemoteD1Query(LIFECYCLE_CONTENT_QUERY);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (/no such column:/i.test(msg)) {
+      return executeRemoteD1Query(LEGACY_CONTENT_QUERY);
+    }
+    throw error;
+  }
 }
 
 export async function loadPublishedCardSpecs(sourceMode = process.env.OG_D1_SOURCE || 'auto') {
@@ -219,10 +242,30 @@ export async function loadPublishedCardSpecs(sourceMode = process.env.OG_D1_SOUR
     }
   }
 
+  const isRowEnLive = (row) => {
+    if (row.deleted_at) return false;
+    if (row.published !== undefined && row.published !== 1) return false;
+    if (row.published_en !== undefined && row.published_en !== 1) return false;
+    if (row.en_schedule_live !== undefined && row.en_schedule_live !== 1) return false;
+    return true;
+  };
+  const isRowJaLive = (row) => {
+    if (row.deleted_at) return false;
+    if (row.published !== undefined && row.published !== 1) return false;
+    if (row.published_ja !== 1) return false;
+    if (row.ja_schedule_live !== undefined && row.ja_schedule_live !== 1) return false;
+    return true;
+  };
+
   const cards = [];
   for (const row of rows.works) {
     if (!isSafeSlug(row.slug)) continue;
-    if (typeof row.title === 'string' && row.title.trim().length > 0 && hasSanitizedBody(row.body_html)) {
+    if (
+      isRowEnLive(row) &&
+      typeof row.title === 'string' &&
+      row.title.trim().length > 0 &&
+      hasSanitizedBody(row.body_html)
+    ) {
       cards.push({
         locale: 'en',
         kind: 'Work',
@@ -232,7 +275,7 @@ export async function loadPublishedCardSpecs(sourceMode = process.env.OG_D1_SOUR
       });
     }
     if (
-      row.published_ja === 1 &&
+      isRowJaLive(row) &&
       typeof row.title_ja === 'string' &&
       row.title_ja.trim().length > 0 &&
       hasSanitizedBody(row.body_html_ja)
@@ -249,7 +292,12 @@ export async function loadPublishedCardSpecs(sourceMode = process.env.OG_D1_SOUR
 
   for (const row of rows.notes) {
     if (!isSafeSlug(row.slug)) continue;
-    if (typeof row.title === 'string' && row.title.trim().length > 0 && hasSanitizedBody(row.body_html)) {
+    if (
+      isRowEnLive(row) &&
+      typeof row.title === 'string' &&
+      row.title.trim().length > 0 &&
+      hasSanitizedBody(row.body_html)
+    ) {
       cards.push({
         locale: 'en',
         kind: 'Notes',
@@ -259,7 +307,7 @@ export async function loadPublishedCardSpecs(sourceMode = process.env.OG_D1_SOUR
       });
     }
     if (
-      row.published_ja === 1 &&
+      isRowJaLive(row) &&
       typeof row.title_ja === 'string' &&
       row.title_ja.trim().length > 0 &&
       hasSanitizedBody(row.body_html_ja)

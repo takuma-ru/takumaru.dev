@@ -46,6 +46,8 @@ export interface NoteItem {
   readonly dateTime: string;
   readonly dateLabel: string;
   readonly title: string;
+  readonly thumbnailPath: string | null;
+  readonly thumbnailAlt: string;
   readonly summary: string;
   readonly hasBody: boolean;
   readonly safeBodyHtml: string;
@@ -96,7 +98,12 @@ interface WorkRow {
   body_format_ja?: string | null;
   body_rendered_html_ja?: string | null;
   body_rendered_meta_ja?: string | null;
+  published?: number | null;
+  published_en?: number | null;
   published_ja?: number | null;
+  publish_at?: string | null;
+  publish_at_ja?: string | null;
+  deleted_at?: string | null;
   updated_at?: string | null;
 }
 
@@ -115,6 +122,8 @@ interface NoteRow {
   published_date: string;
   date_label: string | null;
   title: string;
+  thumbnail_path?: string | null;
+  thumbnail_alt?: string | null;
   summary?: string | null;
   body_html: string;
   body_source?: string | null;
@@ -123,13 +132,19 @@ interface NoteRow {
   body_rendered_meta?: string | null;
   date_label_ja?: string | null;
   title_ja?: string | null;
+  thumbnail_alt_ja?: string | null;
   summary_ja?: string | null;
   body_html_ja?: string | null;
   body_source_ja?: string | null;
   body_format_ja?: string | null;
   body_rendered_html_ja?: string | null;
   body_rendered_meta_ja?: string | null;
+  published?: number | null;
+  published_en?: number | null;
   published_ja?: number | null;
+  publish_at?: string | null;
+  publish_at_ja?: string | null;
+  deleted_at?: string | null;
   updated_at?: string | null;
 }
 
@@ -151,9 +166,13 @@ const NOTE_DATE_FORMATTERS: Record<Locale, Intl.DateTimeFormat> = {
 const WORK_LEGACY_COLUMNS =
   'slug, kind, title, discipline, year, thumbnail_path, thumbnail_alt, summary, body_html, title_ja, discipline_ja, thumbnail_alt_ja, summary_ja, body_html_ja, published_ja, updated_at';
 
-const WORK_LIST_COLUMNS = `${WORK_LEGACY_COLUMNS}, body_source, body_format, body_rendered_meta, body_source_ja, body_format_ja, body_rendered_meta_ja`;
+const WORK_0010_LIST_COLUMNS = `${WORK_LEGACY_COLUMNS}, body_source, body_format, body_rendered_meta, body_source_ja, body_format_ja, body_rendered_meta_ja`;
 
-const WORK_DETAIL_COLUMNS = `${WORK_LIST_COLUMNS}, body_rendered_html, body_rendered_html_ja`;
+const WORK_0010_DETAIL_COLUMNS = `${WORK_0010_LIST_COLUMNS}, body_rendered_html, body_rendered_html_ja`;
+
+const WORK_LIST_COLUMNS = `${WORK_0010_LIST_COLUMNS}, published, published_en, publish_at, publish_at_ja, deleted_at`;
+
+const WORK_DETAIL_COLUMNS = `${WORK_0010_DETAIL_COLUMNS}, published, published_en, publish_at, publish_at_ja, deleted_at`;
 
 const NOTE_LEGACY_COLUMNS =
   `slug, published_date, date_label, title, summary, body_html, date_label_ja, title_ja, summary_ja, body_html_ja, published_ja, updated_at,
@@ -161,31 +180,42 @@ const NOTE_LEGACY_COLUMNS =
     FROM note_topics nt JOIN topics t ON nt.topic_slug = t.slug
     WHERE nt.note_id = notes.id AND t.published = 1) AS topics_json`;
 
-const NOTE_LIST_COLUMNS = `${NOTE_LEGACY_COLUMNS}, body_source, body_format, body_rendered_meta, body_source_ja, body_format_ja, body_rendered_meta_ja`;
+const NOTE_0010_LIST_COLUMNS = `${NOTE_LEGACY_COLUMNS}, body_source, body_format, body_rendered_meta, body_source_ja, body_format_ja, body_rendered_meta_ja`;
 
-const NOTE_DETAIL_COLUMNS = `${NOTE_LIST_COLUMNS}, body_rendered_html, body_rendered_html_ja`;
+const NOTE_0010_DETAIL_COLUMNS = `${NOTE_0010_LIST_COLUMNS}, body_rendered_html, body_rendered_html_ja`;
 
-const legacySchemaDbs = new WeakSet<D1Database>();
-const MISSING_BODY_COLUMN_RE = /no such column:\s*body_/i;
+const NOTE_LIST_COLUMNS = `${NOTE_0010_LIST_COLUMNS}, published, published_en, publish_at, publish_at_ja, deleted_at, thumbnail_path, thumbnail_alt, thumbnail_alt_ja`;
 
-async function runWithSchemaFallback<T>(
+const NOTE_DETAIL_COLUMNS = `${NOTE_0010_DETAIL_COLUMNS}, published, published_en, publish_at, publish_at_ja, deleted_at, thumbnail_path, thumbnail_alt, thumbnail_alt_ja`;
+
+type SchemaTier = '0011' | '0010' | 'legacy';
+
+const schemaTierCache = new WeakMap<D1Database, SchemaTier>();
+const MISSING_SCHEMA_COLUMN_RE =
+  /no such column:\s*(?:body_|published_en|publish_at|deleted_at|thumbnail_)/i;
+
+async function runWithSchemaTier<T>(
   db: D1Database,
-  modernQuery: () => Promise<T>,
-  legacyQuery: () => Promise<T>
+  runTier: (tier: SchemaTier) => Promise<T>
 ): Promise<T> {
-  if (legacySchemaDbs.has(db)) {
-    return legacyQuery();
+  const cached = schemaTierCache.get(db);
+  if (cached) {
+    return runTier(cached);
   }
-  try {
-    return await modernQuery();
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (MISSING_BODY_COLUMN_RE.test(message)) {
-      legacySchemaDbs.add(db);
-      return legacyQuery();
+  for (const tier of ['0011', '0010', 'legacy'] as const) {
+    try {
+      const result = await runTier(tier);
+      schemaTierCache.set(db, tier);
+      return result;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (tier !== 'legacy' && MISSING_SCHEMA_COLUMN_RE.test(message)) {
+        continue;
+      }
+      throw error;
     }
-    throw error;
   }
+  throw new Error('Unreachable schema fallback state.');
 }
 
 export function formatNoteDateLabel(
@@ -213,11 +243,33 @@ export function normalizeThumbnailPath(raw: string | null | undefined): string |
   if (!raw) {
     return null;
   }
-  const trimmed = raw.trim();
-  if (trimmed.length === 0 || trimmed.startsWith('//') || /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed)) {
+  const trimmed = raw.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  if (
+    trimmed.length === 0 ||
+    trimmed.startsWith('//') ||
+    trimmed.includes('\\') ||
+    /[?#]/.test(trimmed) ||
+    /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed)
+  ) {
     return null;
   }
-  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  const withSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  if (
+    withSlash.split('/').some((seg) => {
+      try {
+        const decoded = decodeURIComponent(seg);
+        return decoded === '.' || decoded === '..';
+      } catch {
+        return true;
+      }
+    })
+  ) {
+    return null;
+  }
+  if (withSlash.startsWith('/media/')) {
+    return /^\/media\/[0-9a-f]{64}$/.test(withSlash) ? withSlash : null;
+  }
+  return withSlash;
 }
 
 function buildSummaryFromBodyText(
@@ -450,15 +502,59 @@ async function resolveLocaleDetail(fields: RawLocaleFields): Promise<ResolvedLoc
   };
 }
 
+function isPublishTimestampLive(raw: string | null | undefined, nowMs: number): boolean {
+  if (!raw || raw.trim().length === 0) {
+    return true;
+  }
+  const iso = formatTimestampIso(raw);
+  if (!iso) {
+    return false;
+  }
+  const parsed = Date.parse(iso);
+  return !Number.isNaN(parsed) && parsed <= nowMs;
+}
+
+function isRowLocaleLive(
+  row: {
+    published?: number | null;
+    published_en?: number | null;
+    published_ja?: number | null;
+    publish_at?: string | null;
+    publish_at_ja?: string | null;
+    deleted_at?: string | null;
+  },
+  locale: Locale,
+  nowMs: number
+): boolean {
+  if (row.deleted_at !== null && row.deleted_at !== undefined && row.deleted_at.trim().length > 0) {
+    return false;
+  }
+  if (row.published !== undefined && row.published !== null && row.published !== 1) {
+    return false;
+  }
+  if (locale === 'ja') {
+    if (row.published_ja !== 1) {
+      return false;
+    }
+    return isPublishTimestampLive(row.publish_at_ja, nowMs);
+  }
+  if (row.published_en !== undefined && row.published_en !== null && row.published_en !== 1) {
+    return false;
+  }
+  return isPublishTimestampLive(row.publish_at, nowMs);
+}
+
 function workLocaleFields(
   row: WorkRow,
   locale: Locale,
-  includeRenderedHtml = false
+  includeRenderedHtml = false,
+  nowMs = Date.now()
 ): RawLocaleFields {
   const { beforeLabels, afterLabels } = getWorkOutlineLabels(row.slug, locale);
+  const isLive = isRowLocaleLive(row, locale, nowMs);
   if (locale === 'ja') {
     return {
-      hasTitle: row.published_ja === 1 && Boolean(row.title_ja && row.title_ja.trim().length > 0),
+      hasTitle: isLive && Boolean(row.title_ja && row.title_ja.trim().length > 0),
       bodyHtml: row.body_html_ja ?? null,
       bodySource: row.body_source_ja,
       bodyFormat: row.body_format_ja,
@@ -469,7 +565,7 @@ function workLocaleFields(
     };
   }
   return {
-    hasTitle: row.title.trim().length > 0,
+    hasTitle: isLive && row.title.trim().length > 0,
     bodyHtml: row.body_html,
     bodySource: row.body_source,
     bodyFormat: row.body_format,
@@ -483,11 +579,13 @@ function workLocaleFields(
 function noteLocaleFields(
   row: NoteRow,
   locale: Locale,
-  includeRenderedHtml = false
+  includeRenderedHtml = false,
+  nowMs = Date.now()
 ): RawLocaleFields {
+  const isLive = isRowLocaleLive(row, locale, nowMs);
   if (locale === 'ja') {
     return {
-      hasTitle: row.published_ja === 1 && Boolean(row.title_ja && row.title_ja.trim().length > 0),
+      hasTitle: isLive && Boolean(row.title_ja && row.title_ja.trim().length > 0),
       bodyHtml: row.body_html_ja ?? null,
       bodySource: row.body_source_ja,
       bodyFormat: row.body_format_ja,
@@ -498,7 +596,7 @@ function noteLocaleFields(
     };
   }
   return {
-    hasTitle: row.title.trim().length > 0,
+    hasTitle: isLive && row.title.trim().length > 0,
     bodyHtml: row.body_html,
     bodySource: row.body_source,
     bodyFormat: row.body_format,
@@ -520,10 +618,10 @@ function buildWorkItem(
   const title = useJa && row.title_ja ? row.title_ja.trim() : row.title.trim();
   const rawDiscipline = useJa ? row.discipline_ja ?? row.discipline : row.discipline;
   const discipline = rawDiscipline && rawDiscipline.trim().length > 0 ? rawDiscipline.trim() : null;
-  const rawAlt = locale === 'ja' ? row.thumbnail_alt_ja : row.thumbnail_alt;
+  const rawAlt = useJa ? row.thumbnail_alt_ja : row.thumbnail_alt;
   const fallbackAlt = `${title} ${LOCALE_BUNDLES[locale].work.fallbackAltSuffix}`;
   const thumbnailAlt = rawAlt && rawAlt.trim().length > 0 ? rawAlt.trim() : fallbackAlt;
-  const rawSummary = locale === 'ja' ? row.summary_ja : row.summary;
+  const rawSummary = useJa ? row.summary_ja : row.summary;
   const summary = buildSummaryFromBodyText(
     rawSummary,
     body.summaryText,
@@ -563,7 +661,10 @@ function buildNoteItem(
   const useJa = locale === 'ja' && hasJa;
   const title = useJa && row.title_ja ? row.title_ja.trim() : row.title.trim();
   const rawDateLabel = useJa ? row.date_label_ja ?? null : row.date_label;
-  const rawSummary = locale === 'ja' ? row.summary_ja : row.summary;
+  const rawAlt = useJa ? row.thumbnail_alt_ja : row.thumbnail_alt;
+  const fallbackAlt = `${title} ${LOCALE_BUNDLES[locale].work.fallbackAltSuffix}`;
+  const thumbnailAlt = rawAlt && rawAlt.trim().length > 0 ? rawAlt.trim() : fallbackAlt;
+  const rawSummary = useJa ? row.summary_ja : row.summary;
   const summary = buildSummaryFromBodyText(rawSummary, body.summaryText, title);
 
   return {
@@ -572,6 +673,8 @@ function buildNoteItem(
     dateTime: row.published_date,
     dateLabel: formatNoteDateLabel(row.published_date, rawDateLabel, locale),
     title,
+    thumbnailPath: normalizeThumbnailPath(row.thumbnail_path),
+    thumbnailAlt,
     summary,
     hasBody: body.hasBody,
     safeBodyHtml: body.renderedBodyHtml ?? '',
@@ -582,50 +685,72 @@ function buildNoteItem(
   };
 }
 
-async function resolveWorkListAvailability(row: WorkRow) {
+async function resolveWorkListAvailability(row: WorkRow, nowMs = Date.now()) {
   const [en, ja] = await Promise.all([
-    resolveLocaleSummary(workLocaleFields(row, 'en')),
-    resolveLocaleSummary(workLocaleFields(row, 'ja')),
+    resolveLocaleSummary(workLocaleFields(row, 'en', false, nowMs)),
+    resolveLocaleSummary(workLocaleFields(row, 'ja', false, nowMs)),
   ]);
   const hasEnBodylessCard =
-    row.title.trim().length > 0 && row.body_html === null && (row.body_source ?? null) === null;
+    isRowLocaleLive(row, 'en', nowMs) &&
+    row.title.trim().length > 0 &&
+    row.body_html === null &&
+    (row.body_source ?? null) === null;
   return { en, ja, hasEnVisible: en.hasBody || hasEnBodylessCard, hasJaVisible: ja.hasBody };
 }
 
-async function resolveNoteListAvailability(row: NoteRow) {
+async function resolveNoteListAvailability(row: NoteRow, nowMs = Date.now()) {
   const [en, ja] = await Promise.all([
-    resolveLocaleSummary(noteLocaleFields(row, 'en')),
-    resolveLocaleSummary(noteLocaleFields(row, 'ja')),
+    resolveLocaleSummary(noteLocaleFields(row, 'en', false, nowMs)),
+    resolveLocaleSummary(noteLocaleFields(row, 'ja', false, nowMs)),
   ]);
   return { en, ja };
+}
+
+function columnsForTier(tier: SchemaTier, includeDetail = false) {
+  if (tier === '0011') {
+    return {
+      workCols: includeDetail ? WORK_DETAIL_COLUMNS : WORK_LIST_COLUMNS,
+      noteCols: includeDetail ? NOTE_DETAIL_COLUMNS : NOTE_LIST_COLUMNS,
+      whereClause: 'deleted_at IS NULL AND published = 1',
+    };
+  }
+  if (tier === '0010') {
+    return {
+      workCols: includeDetail ? WORK_0010_DETAIL_COLUMNS : WORK_0010_LIST_COLUMNS,
+      noteCols: includeDetail ? NOTE_0010_DETAIL_COLUMNS : NOTE_0010_LIST_COLUMNS,
+      whereClause: 'published = 1',
+    };
+  }
+  return {
+    workCols: WORK_LEGACY_COLUMNS,
+    noteCols: NOTE_LEGACY_COLUMNS,
+    whereClause: 'published = 1',
+  };
 }
 
 export async function getPortfolioContent(
   db: D1Database,
   locale: Locale = 'en'
 ): Promise<PortfolioContent> {
-  const runBatch = (workCols: string, noteCols: string) =>
-    db.batch([
+  const nowMs = Date.now();
+  const [selectedResult, archiveResult, notesResult] = await runWithSchemaTier(db, (tier) => {
+    const { workCols, noteCols, whereClause } = columnsForTier(tier);
+    return db.batch([
       db.prepare(
-        `SELECT ${workCols} FROM works WHERE published = 1 AND kind = 'selected' ORDER BY sort_order ASC, id ASC`
+        `SELECT ${workCols} FROM works WHERE ${whereClause} AND kind = 'selected' ORDER BY sort_order ASC, id ASC`
       ),
       db.prepare(
-        `SELECT ${workCols} FROM works WHERE published = 1 AND kind = 'archive' ORDER BY sort_order ASC, id ASC`
+        `SELECT ${workCols} FROM works WHERE ${whereClause} AND kind = 'archive' ORDER BY sort_order ASC, id ASC`
       ),
       db.prepare(
-        `SELECT ${noteCols} FROM notes WHERE published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC`
+        `SELECT ${noteCols} FROM notes WHERE ${whereClause} ORDER BY published_date DESC, sort_order ASC, id DESC`
       ),
     ]);
-
-  const [selectedResult, archiveResult, notesResult] = await runWithSchemaFallback(
-    db,
-    () => runBatch(WORK_LIST_COLUMNS, NOTE_LIST_COLUMNS),
-    () => runBatch(WORK_LEGACY_COLUMNS, NOTE_LEGACY_COLUMNS)
-  );
+  });
 
   const mapWorkList = async (rows: WorkRow[]) => {
     const resolved = await Promise.all(
-      rows.map(async (row) => ({ row, ...(await resolveWorkListAvailability(row)) }))
+      rows.map(async (row) => ({ row, ...(await resolveWorkListAvailability(row, nowMs)) }))
     );
     return resolved
       .filter((entry) => (locale === 'ja' ? entry.hasJaVisible : entry.hasEnVisible))
@@ -642,7 +767,7 @@ export async function getPortfolioContent(
 
   const mapNoteList = async (rows: NoteRow[]) => {
     const resolved = await Promise.all(
-      rows.map(async (row) => ({ row, ...(await resolveNoteListAvailability(row)) }))
+      rows.map(async (row) => ({ row, ...(await resolveNoteListAvailability(row, nowMs)) }))
     );
     return resolved
       .filter((entry) => (locale === 'ja' ? entry.ja.hasBody : entry.en.hasBody))
@@ -671,28 +796,29 @@ export async function getPortfolioContent(
 }
 
 export async function getNextWork(db: D1Database, slug: string, locale: Locale) {
+  const nowMs = Date.now();
   // Rank only IDs, then load one candidate body for the publication check.
-  const prepareRanked = (cols: string) =>
-    db.prepare(`
-      WITH ordered AS (
-        SELECT id, slug, row_number() OVER (
-          ORDER BY CASE kind WHEN 'selected' THEN 0 ELSE 1 END, sort_order, id
-        ) AS position FROM works WHERE published = 1
-      )
-      SELECT ${cols} FROM works WHERE id = (
-        SELECT candidate.id FROM ordered candidate JOIN ordered current ON current.slug = ?1
-        WHERE candidate.id != current.id
-        ORDER BY (candidate.position <= current.position), candidate.position LIMIT 1 OFFSET ?2
-      )`);
-
   for (let offset = 0; ; offset++) {
-    const row = await runWithSchemaFallback(
-      db,
-      () => prepareRanked(WORK_LIST_COLUMNS).bind(slug, offset).first<WorkRow>(),
-      () => prepareRanked(WORK_LEGACY_COLUMNS).bind(slug, offset).first<WorkRow>()
-    );
+    const row = await runWithSchemaTier(db, (tier) => {
+      const { workCols, whereClause } = columnsForTier(tier);
+      return db
+        .prepare(
+          `WITH ordered AS (
+            SELECT id, slug, row_number() OVER (
+              ORDER BY CASE kind WHEN 'selected' THEN 0 ELSE 1 END, sort_order, id
+            ) AS position FROM works WHERE ${whereClause}
+          )
+          SELECT ${workCols} FROM works WHERE id = (
+            SELECT candidate.id FROM ordered candidate JOIN ordered current ON current.slug = ?1
+            WHERE candidate.id != current.id
+            ORDER BY (candidate.position <= current.position), candidate.position LIMIT 1 OFFSET ?2
+          )`
+        )
+        .bind(slug, offset)
+        .first<WorkRow>();
+    });
     if (!row) return null;
-    const availability = await resolveWorkListAvailability(row);
+    const availability = await resolveWorkListAvailability(row, nowMs);
     const active = locale === 'ja' ? availability.ja : availability.en;
     if (active.hasBody) {
       return buildWorkItem(row, locale, availability.en.hasBody, availability.ja.hasBody, active);
@@ -705,20 +831,15 @@ async function queryPublishedWorkRow(
   slug: string,
   includeRenderedHtml: boolean
 ): Promise<WorkRow | null> {
-  const modernCols = includeRenderedHtml ? WORK_DETAIL_COLUMNS : WORK_LIST_COLUMNS;
-  return runWithSchemaFallback(
-    db,
-    async () =>
+  return runWithSchemaTier(db, async (tier) => {
+    const { workCols, whereClause } = columnsForTier(tier, includeRenderedHtml);
+    return (
       (await db
-        .prepare(`SELECT ${modernCols} FROM works WHERE slug = ?1 AND published = 1 LIMIT 1`)
-        .bind(slug)
-        .first<WorkRow>()) ?? null,
-    async () =>
-      (await db
-        .prepare(`SELECT ${WORK_LEGACY_COLUMNS} FROM works WHERE slug = ?1 AND published = 1 LIMIT 1`)
+        .prepare(`SELECT ${workCols} FROM works WHERE slug = ?1 AND ${whereClause} LIMIT 1`)
         .bind(slug)
         .first<WorkRow>()) ?? null
-  );
+    );
+  });
 }
 
 async function queryPublishedNoteRow(
@@ -726,20 +847,15 @@ async function queryPublishedNoteRow(
   slug: string,
   includeRenderedHtml: boolean
 ): Promise<NoteRow | null> {
-  const modernCols = includeRenderedHtml ? NOTE_DETAIL_COLUMNS : NOTE_LIST_COLUMNS;
-  return runWithSchemaFallback(
-    db,
-    async () =>
+  return runWithSchemaTier(db, async (tier) => {
+    const { noteCols, whereClause } = columnsForTier(tier, includeRenderedHtml);
+    return (
       (await db
-        .prepare(`SELECT ${modernCols} FROM notes WHERE slug = ?1 AND published = 1 LIMIT 1`)
-        .bind(slug)
-        .first<NoteRow>()) ?? null,
-    async () =>
-      (await db
-        .prepare(`SELECT ${NOTE_LEGACY_COLUMNS} FROM notes WHERE slug = ?1 AND published = 1 LIMIT 1`)
+        .prepare(`SELECT ${noteCols} FROM notes WHERE slug = ?1 AND ${whereClause} LIMIT 1`)
         .bind(slug)
         .first<NoteRow>()) ?? null
-  );
+    );
+  });
 }
 
 export async function getWorkDetail(
@@ -752,10 +868,11 @@ export async function getWorkDetail(
     return null;
   }
 
+  const nowMs = Date.now();
   const otherLocale: Locale = locale === 'ja' ? 'en' : 'ja';
   const [active, other] = await Promise.all([
-    resolveLocaleDetail(workLocaleFields(row, locale, true)),
-    resolveLocaleSummary(workLocaleFields(row, otherLocale)),
+    resolveLocaleDetail(workLocaleFields(row, locale, true, nowMs)),
+    resolveLocaleSummary(workLocaleFields(row, otherLocale, false, nowMs)),
   ]);
 
   if (!active.hasBody) {
@@ -787,10 +904,11 @@ export async function getNoteDetail(
     return null;
   }
 
+  const nowMs = Date.now();
   const otherLocale: Locale = locale === 'ja' ? 'en' : 'ja';
   const [active, other] = await Promise.all([
-    resolveLocaleDetail(noteLocaleFields(row, locale, true)),
-    resolveLocaleSummary(noteLocaleFields(row, otherLocale)),
+    resolveLocaleDetail(noteLocaleFields(row, locale, true, nowMs)),
+    resolveLocaleSummary(noteLocaleFields(row, otherLocale, false, nowMs)),
   ]);
 
   if (!active.hasBody) {
@@ -841,25 +959,19 @@ export async function getWorksIndex(
   db: D1Database,
   locale: Locale = 'en'
 ): Promise<WorksIndexContent> {
-  const result = await runWithSchemaFallback(
-    db,
-    () =>
-      db
-        .prepare(
-          `SELECT ${WORK_LIST_COLUMNS} FROM works WHERE published = 1 ORDER BY CASE kind WHEN 'selected' THEN 0 ELSE 1 END, sort_order ASC, id ASC`
-        )
-        .all<WorkRow>(),
-    () =>
-      db
-        .prepare(
-          `SELECT ${WORK_LEGACY_COLUMNS} FROM works WHERE published = 1 ORDER BY CASE kind WHEN 'selected' THEN 0 ELSE 1 END, sort_order ASC, id ASC`
-        )
-        .all<WorkRow>()
-  );
+  const nowMs = Date.now();
+  const result = await runWithSchemaTier(db, (tier) => {
+    const { workCols, whereClause } = columnsForTier(tier);
+    return db
+      .prepare(
+        `SELECT ${workCols} FROM works WHERE ${whereClause} ORDER BY CASE kind WHEN 'selected' THEN 0 ELSE 1 END, sort_order ASC, id ASC`
+      )
+      .all<WorkRow>();
+  });
 
   const rows = (result.results ?? []) as WorkRow[];
   const resolved = await Promise.all(
-    rows.map(async (row) => ({ row, ...(await resolveWorkListAvailability(row)) }))
+    rows.map(async (row) => ({ row, ...(await resolveWorkListAvailability(row, nowMs)) }))
   );
 
   const hasEn = resolved.some((entry) => entry.hasEnVisible);
@@ -896,25 +1008,19 @@ export async function getNotesIndex(
   db: D1Database,
   locale: Locale = 'en'
 ): Promise<NotesIndexContent> {
-  const result = await runWithSchemaFallback(
-    db,
-    () =>
-      db
-        .prepare(
-          `SELECT ${NOTE_LIST_COLUMNS} FROM notes WHERE published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC`
-        )
-        .all<NoteRow>(),
-    () =>
-      db
-        .prepare(
-          `SELECT ${NOTE_LEGACY_COLUMNS} FROM notes WHERE published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC`
-        )
-        .all<NoteRow>()
-  );
+  const nowMs = Date.now();
+  const result = await runWithSchemaTier(db, (tier) => {
+    const { noteCols, whereClause } = columnsForTier(tier);
+    return db
+      .prepare(
+        `SELECT ${noteCols} FROM notes WHERE ${whereClause} ORDER BY published_date DESC, sort_order ASC, id DESC`
+      )
+      .all<NoteRow>();
+  });
 
   const rows = (result.results ?? []) as NoteRow[];
   const resolved = await Promise.all(
-    rows.map(async (row) => ({ row, ...(await resolveNoteListAvailability(row)) }))
+    rows.map(async (row) => ({ row, ...(await resolveNoteListAvailability(row, nowMs)) }))
   );
 
   const hasEn = resolved.some((entry) => entry.en.hasBody);
@@ -950,25 +1056,28 @@ export async function getNotesIndex(
 }
 
 export async function getTopicPage(db: D1Database, slug: string, locale: Locale) {
-  const runBatch = (noteCols: string) =>
-    db.batch([
-      db.prepare('SELECT slug, label, label_ja, description, description_ja FROM topics WHERE slug = ? AND published = 1').bind(slug),
-      db.prepare(`SELECT ${noteCols} FROM notes
-        WHERE published = 1 AND id IN (SELECT note_id FROM note_topics WHERE topic_slug = ?)
-        ORDER BY published_date DESC, sort_order ASC, id DESC`).bind(slug),
+  const nowMs = Date.now();
+  const [topicResult, notesResult] = await runWithSchemaTier(db, (tier) => {
+    const { noteCols, whereClause } = columnsForTier(tier);
+    return db.batch([
+      db
+        .prepare('SELECT slug, label, label_ja, description, description_ja FROM topics WHERE slug = ? AND published = 1')
+        .bind(slug),
+      db
+        .prepare(
+          `SELECT ${noteCols} FROM notes
+           WHERE ${whereClause} AND id IN (SELECT note_id FROM note_topics WHERE topic_slug = ?)
+           ORDER BY published_date DESC, sort_order ASC, id DESC`
+        )
+        .bind(slug),
     ]);
-
-  const [topicResult, notesResult] = await runWithSchemaFallback(
-    db,
-    () => runBatch(NOTE_LIST_COLUMNS),
-    () => runBatch(NOTE_LEGACY_COLUMNS)
-  );
+  });
 
   const topic = topicResult.results[0] as unknown as TopicRow | undefined;
   if (!topic) return null;
   const rows = notesResult.results as unknown as NoteRow[];
   const resolved = await Promise.all(
-    rows.map(async (row) => ({ row, ...(await resolveNoteListAvailability(row)) }))
+    rows.map(async (row) => ({ row, ...(await resolveNoteListAvailability(row, nowMs)) }))
   );
 
   const notes = resolved
@@ -1004,28 +1113,23 @@ function maxIsoDate(dates: readonly (string | undefined)[]): string | undefined 
 }
 
 export async function getPublicRouteEntries(db: D1Database): Promise<PublicRouteEntry[]> {
-  const runBatch = (workCols: string, noteCols: string) =>
-    db.batch([
+  const nowMs = Date.now();
+  const [worksResult, notesResult] = await runWithSchemaTier(db, (tier) => {
+    const { workCols, noteCols, whereClause } = columnsForTier(tier);
+    return db.batch([
+      db.prepare(`SELECT ${workCols} FROM works WHERE ${whereClause} ORDER BY sort_order ASC, id ASC`),
       db.prepare(
-        `SELECT ${workCols} FROM works WHERE published = 1 ORDER BY sort_order ASC, id ASC`
-      ),
-      db.prepare(
-        `SELECT ${noteCols} FROM notes WHERE published = 1 ORDER BY published_date DESC, sort_order ASC, id DESC`
+        `SELECT ${noteCols} FROM notes WHERE ${whereClause} ORDER BY published_date DESC, sort_order ASC, id DESC`
       ),
     ]);
-
-  const [worksResult, notesResult] = await runWithSchemaFallback(
-    db,
-    () => runBatch(WORK_LIST_COLUMNS, NOTE_LIST_COLUMNS),
-    () => runBatch(WORK_LEGACY_COLUMNS, NOTE_LEGACY_COLUMNS)
-  );
+  });
 
   const workRows = (worksResult.results ?? []) as WorkRow[];
   const noteRows = (notesResult.results ?? []) as NoteRow[];
 
   const [resolvedWorks, resolvedNotes] = await Promise.all([
-    Promise.all(workRows.map(async (row) => ({ row, ...(await resolveWorkListAvailability(row)) }))),
-    Promise.all(noteRows.map(async (row) => ({ row, ...(await resolveNoteListAvailability(row)) }))),
+    Promise.all(workRows.map(async (row) => ({ row, ...(await resolveWorkListAvailability(row, nowMs)) }))),
+    Promise.all(noteRows.map(async (row) => ({ row, ...(await resolveNoteListAvailability(row, nowMs)) }))),
   ]);
 
   const workEntries: PublicRouteEntry[] = [];

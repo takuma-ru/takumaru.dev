@@ -43,6 +43,17 @@ export function NoteDetailPage({
         </div>
       }
     >
+      {note.thumbnailPath && (
+        <div class="preview-box has-thumb" style={{ marginTop: '24px' }}>
+          <img
+            src={note.thumbnailPath}
+            alt={note.thumbnailAlt}
+            decoding="sync"
+            fetchpriority="high"
+          />
+          <i aria-hidden="true" />
+        </div>
+      )}
       <div
         class="rich-html work-detail-body"
         dangerouslySetInnerHTML={{ __html: note.safeBodyHtml }}
