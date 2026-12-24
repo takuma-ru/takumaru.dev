@@ -4,6 +4,7 @@ import type { NoteItem } from '../lib/content';
 import type { BreadcrumbItem } from './Breadcrumbs';
 import type { DetailHeading } from '../lib/detail-outline';
 import { DetailPageShell } from './DetailPageShell';
+import { ShareActions } from './ShareActions';
 
 export interface NoteDetailPageProps {
   readonly sections: readonly DetailHeading[];
@@ -57,6 +58,11 @@ export function NoteDetailPage({
       <div
         class="rich-html work-detail-body"
         dangerouslySetInnerHTML={{ __html: note.safeBodyHtml }}
+      />
+      <ShareActions
+        url={`${bundle.notesBasePath}/${encodeURIComponent(note.slug)}`}
+        title={note.title}
+        locale={locale}
       />
     </DetailPageShell>
   );

@@ -415,6 +415,7 @@ export function Layout(props: LayoutProps) {
           <>
             <link rel="stylesheet" href="/code-copy.css" />
             <script type="module" src="/code-copy.js" />
+            <script type="module" src="/share-actions.js" />
           </>
         )}
         {meta.lang === 'ja' ? (

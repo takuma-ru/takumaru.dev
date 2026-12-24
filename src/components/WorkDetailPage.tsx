@@ -3,6 +3,7 @@ import type { WorkItem } from '../lib/content';
 import type { BreadcrumbItem } from './Breadcrumbs';
 import type { DetailHeading } from '../lib/detail-outline';
 import { DetailPageShell } from './DetailPageShell';
+import { ShareActions } from './ShareActions';
 import { SwipeModalDemoSection } from './SwipeModalDemoSection';
 import { WorkExamples } from './WorkExamples';
 
@@ -77,6 +78,11 @@ export function WorkDetailPage({
         dangerouslySetInnerHTML={{ __html: work.safeBodyHtml }}
       />
       <WorkExamples slug={work.slug} locale={locale} outlineIds={afterOutlineIds} />
+      <ShareActions
+        url={`${bundle.worksBasePath}/${encodeURIComponent(work.slug)}`}
+        title={work.title}
+        locale={locale}
+      />
       {nextWork && (
         <a class="next-work" href={`${bundle.worksBasePath}/${encodeURIComponent(nextWork.slug)}`}>
           <span>{locale === 'ja' ? '次の作品' : 'Next work'} →</span>
