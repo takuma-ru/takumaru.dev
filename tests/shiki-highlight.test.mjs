@@ -12,7 +12,6 @@ const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 let tempDir;
 let highlightMod;
 let htmlMod;
-let precomputedMod;
 let demoMod;
 
 function extractPlaintextFromPre(preHtml) {
@@ -38,7 +37,6 @@ before(async () => {
     entryPoints: [
       resolve(rootDir, 'src/lib/highlight.ts'),
       resolve(rootDir, 'src/lib/html.ts'),
-      resolve(rootDir, 'src/lib/precomputed-highlights.ts'),
       resolve(rootDir, 'src/components/SwipeModalDemoSection.tsx'),
     ],
     bundle: true,
@@ -52,7 +50,6 @@ before(async () => {
 
   highlightMod = require(join(tempDir, 'lib/highlight.js'));
   htmlMod = require(join(tempDir, 'lib/html.js'));
-  precomputedMod = require(join(tempDir, 'lib/precomputed-highlights.js'));
   demoMod = require(join(tempDir, 'components/SwipeModalDemoSection.js'));
 });
 
@@ -78,22 +75,18 @@ test('rich links derive their target from the destination and retain safe rel to
   assert.equal(htmlMod.sanitizeRichHtml('<a href="javascript:alert(1)" target="_blank">Link</a>'), '<a>Link</a>');
 });
 
-test('precomputed Shiki outputs stay synchronized with live Shiki JS engine rendering', async () => {
-  const entries = Object.entries(precomputedMod.PRECOMPUTED_HIGHLIGHTS);
-  assert.equal(entries.length, 12);
-  for (const [key, cachedHtml] of entries) {
-    const splitAt = key.indexOf('\0');
-    const lang = key.slice(0, splitAt);
-    const code = key.slice(splitAt + 1);
-    const liveHtml = await highlightMod.highlightCodeBlock(code, lang, { bypassPrecomputed: true });
-    assert.equal(cachedHtml, liveHtml, `Precomputed entry for ${lang} should match live output`);
-    assert.equal(extractPlaintextFromPre(cachedHtml), code, 'Copied text and whitespace must match input');
-  }
-
+test('runtime Shiki renders code blocks with language labels and exact source text', async () => {
   for (const locale of ['en', 'ja']) {
     const vueCode = demoMod.getSwipeModalExampleCode(locale);
-    assert.ok(`vue\0${vueCode}` in precomputedMod.PRECOMPUTED_HIGHLIGHTS);
+    const html = await highlightMod.highlightCodeBlock(vueCode, 'vue');
+    assert.match(html, /data-lang="vue"/);
+    assert.equal(extractPlaintextFromPre(html), vueCode, 'Copied text and whitespace must match input');
   }
+
+  const typescriptCode = 'const answer: number = 42;';
+  const typescriptHtml = await highlightMod.highlightCodeBlock(typescriptCode, 'typescript');
+  assert.match(typescriptHtml, /data-lang="typescript"/);
+  assert.equal(extractPlaintextFromPre(typescriptHtml), typescriptCode);
 });
 
 test('sanitizeRichHtml preserves safe language-* classes while blocking XSS, and highlights D1 blocks safely', async () => {

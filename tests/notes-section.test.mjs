@@ -6,26 +6,13 @@ import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { after, before } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createFixtureDatabase } from './helpers/d1-fixtures.mjs';
 
 const require = createRequire(import.meta.url);
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function createDb() {
-  const db = new DatabaseSync(':memory:');
-  for (const name of [
-    '0001_create_content_tables.sql',
-    '0002_seed_initial_content.sql',
-    '0003_add_work_thumbnails.sql',
-    '0004_add_takumaru_dev_work.sql',
-    '0005_seo_enrichment_and_ja_localization.sql',
-    '0006_fix_work_note_links.sql',
-    '0007_add_android_view_transition_note.sql',
-    '0008_note_topics.sql',
-    '0009_add_six_engineering_notes.sql',
-  ]) {
-    db.exec(readFileSync(resolve(rootDir, 'migrations', name), 'utf8'));
-  }
-  return db;
+  return createFixtureDatabase(DatabaseSync);
 }
 
 function wrapSqliteAsD1(sqliteDb) {
@@ -120,23 +107,15 @@ test('EN and JA homepages show latest 3 notes + count link while /notes and /ja/
   const env = { DB: wrapSqliteAsD1(db) };
 
   const expectedSlugs = [
-    'webkit-view-transition-startup',
-    'prefetch-first-transition-frame',
-    'font-transfer-unicode-range',
-    'allo-japanese-optical-baseline',
-    'hover-between-glyphs',
-    'banner-reload-flash',
-    'android-chrome-thumbnail-view-transitions',
-    'where-the-server-hands-off-to-the-client',
-    'running-release-checks-in-parallel',
-    'keeping-a-vue-modal-in-sync-with-escape',
-    'finding-storybook-components-on-windows',
-    'four-ways-to-animate-a-react-accordion',
+    'fixture-note-alpha',
+    'fixture-note-beta',
+    'fixture-note-gamma',
+    'fixture-note-delta',
   ];
 
   for (const [homePath, indexPath, expectedPrefix, expectedLang, expectedSummaryMark, expectedCountText] of [
-    ['/', '/notes', '/notes/', 'en', 'Work', 'View all 12 notes'],
-    ['/ja', '/ja/notes', '/ja/notes/', 'ja', '。', 'すべてのノートを見る（12件）'],
+    ['/', '/notes', '/notes/', 'en', 'Work', 'View all 4 notes'],
+    ['/ja', '/ja/notes', '/ja/notes/', 'ja', '。', 'すべてのノートを見る（4件）'],
   ]) {
     const homeRes = await workerApp.fetch(new Request(`https://takumaru.dev${homePath}`), env);
     assert.equal(homeRes.status, 200);
@@ -225,7 +204,7 @@ test('EN and JA homepages show latest 3 notes + count link while /notes and /ja/
 
     assert.deepEqual(renderedSlugs, expectedSlugs);
 
-    // Search index keeps all 12 notes and all topics
+    // Search index keeps every synthetic note and topic.
     const searchRes = await workerApp.fetch(new Request(`https://takumaru.dev${expectedLang === 'ja' ? '/ja' : ''}/search-index.json`), env);
     assert.equal(searchRes.status, 200);
     const searchItems = await searchRes.json();
@@ -243,7 +222,7 @@ test('topic visibility follows editorial status and published translations', asy
   const db = createDb();
   const env = { DB: wrapSqliteAsD1(db) };
   const load = (path) => workerApp.fetch(new Request('https://takumaru.dev' + path), env);
-  for (const slug of ['client-side-development', 'ui-animation', 'developer-tools', 'typography']) {
+  for (const slug of ['fixture-topic']) {
     for (const prefix of ['', '/ja']) {
       const topicPath = `${prefix}/notes/topics/${slug}`;
       const res = await load(topicPath);
@@ -257,8 +236,8 @@ test('topic visibility follows editorial status and published translations', asy
       assert.doesNotMatch(html, /<h1\b[^>]*data-note-title=/, `${topicPath} h1 must not carry data-note-title`);
     }
   }
-  const path = '/notes/topics/developer-tools';
-  db.exec("UPDATE notes SET published_ja = 0 WHERE id IN (SELECT note_id FROM note_topics WHERE topic_slug = 'developer-tools')");
+  const path = '/notes/topics/fixture-topic';
+  db.exec("UPDATE notes SET published_ja = 0 WHERE id IN (SELECT note_id FROM note_topics WHERE topic_slug = 'fixture-topic')");
   assert.equal((await load('/ja' + path)).status, 404);
   const page = await load(path);
   assert.equal(page.status, 200);
@@ -266,7 +245,7 @@ test('topic visibility follows editorial status and published translations', asy
   let sitemap = await (await load('/sitemap.xml')).text();
   assert.ok(sitemap.includes('takumaru.dev' + path));
   assert.ok(!sitemap.includes('/ja' + path));
-  db.exec("UPDATE topics SET published = 0 WHERE slug = 'developer-tools'");
+  db.exec("UPDATE topics SET published = 0 WHERE slug = 'fixture-topic'");
   for (const hidden of [path, '/notes/topics/unknown']) {
     const response = await load(hidden);
     assert.equal(response.status, 404);
@@ -290,7 +269,7 @@ test('topic visibility follows editorial status and published translations', asy
 test('the outline uses actual body headings and gives duplicate labels distinct stable fragments', async () => {
   const db = createDb();
   const env = { DB: wrapSqliteAsD1(db) };
-  const slug = 'android-chrome-thumbnail-view-transitions';
+  const slug = 'fixture-note-alpha';
   const update = db.prepare('UPDATE notes SET body_html = ? WHERE slug = ?');
   const load = async () => (await workerApp.fetch(new Request('https://takumaru.dev/notes/' + slug), env)).text();
   const body = '<h2>API &amp; <em>設定</em></h2><pre><code>&lt;h2&gt;Example&lt;/h2&gt;</code></pre>';

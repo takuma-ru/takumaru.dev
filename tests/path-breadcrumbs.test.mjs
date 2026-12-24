@@ -8,6 +8,7 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { after, before } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createFixtureDatabase } from './helpers/d1-fixtures.mjs';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -15,20 +16,7 @@ const require = createRequire(import.meta.url);
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function createDb() {
-  const db = new DatabaseSync(':memory:');
-  for (const name of [
-    '0001_create_content_tables.sql',
-    '0002_seed_initial_content.sql',
-    '0003_add_work_thumbnails.sql',
-    '0004_add_takumaru_dev_work.sql',
-    '0005_seo_enrichment_and_ja_localization.sql',
-    '0006_fix_work_note_links.sql',
-    '0007_add_android_view_transition_note.sql',
-    '0008_note_topics.sql',
-  ]) {
-    db.exec(readFileSync(resolve(rootDir, 'migrations', name), 'utf8'));
-  }
-  return db;
+  return createFixtureDatabase(DatabaseSync);
 }
 
 function wrapSqliteAsD1(sqliteDb) {
@@ -235,10 +223,10 @@ test('buildPathBreadcrumbs derives aligned items from canonical paths and reject
     { name: '制作実績', path: '/ja/works' },
   ]);
 
-  assert.deepEqual(buildPathBreadcrumbs('/works/takumaru-dev/', 'takumaru.dev'), [
+  assert.deepEqual(buildPathBreadcrumbs('/works/fixture-work-portfolio/', 'Fixture portfolio work'), [
     { name: 'Home', path: '/' },
     { name: 'Works', path: '/works' },
-    { name: 'takumaru.dev', path: '/works/takumaru-dev' },
+    { name: 'Fixture portfolio work', path: '/works/fixture-work-portfolio' },
   ]);
 
   assert.deepEqual(buildPathBreadcrumbs('/notes/', 'Notes'), [
@@ -252,12 +240,12 @@ test('buildPathBreadcrumbs derives aligned items from canonical paths and reject
     { name: 'ノート', path: '/ja/notes' },
   ]);
 
-  assert.deepEqual(buildPathBreadcrumbs('/ja/notes/topics/developer-tools?ref=1', '開発ツール'), [
+  assert.deepEqual(buildPathBreadcrumbs('/ja/notes/topics/fixture-topic?ref=1', 'テスト用トピック'), [
     { name: 'Home', path: '/', lang: 'en' },
     { name: '日本語', path: '/ja' },
     { name: 'ノート', path: '/ja/notes' },
     { name: 'トピック', path: null },
-    { name: '開発ツール', path: '/ja/notes/topics/developer-tools' },
+    { name: 'テスト用トピック', path: '/ja/notes/topics/fixture-topic' },
   ]);
 
   assert.throws(() => buildPathBreadcrumbs('/notes/topics/sub/extra', 'Extra'));
@@ -301,12 +289,12 @@ test('All EN and JA work, note, and topic pages render path-matched breadcrumbs 
       expectedRows: [
         { indent: '0rem', href: '/', lang: null, text: 'Home', isCurrent: false, isLink: true },
         { indent: '1rem', href: '/works', lang: null, text: 'Works', isCurrent: false, isLink: true },
-        { indent: '2rem', href: null, lang: null, text: 'vue-swipe-modal', isCurrent: true, isLink: false },
+        { indent: '2rem', href: null, lang: null, text: 'Fixture demo work', isCurrent: true, isLink: false },
       ],
       expectedSchema: [
         { position: 1, name: 'Home', item: 'https://takumaru.dev/' },
         { position: 2, name: 'Works', item: 'https://takumaru.dev/works' },
-        { position: 3, name: 'vue-swipe-modal', item: 'https://takumaru.dev/works/vue-swipe-modal' },
+        { position: 3, name: 'Fixture demo work', item: 'https://takumaru.dev/works/vue-swipe-modal' },
       ],
     },
     {
@@ -316,13 +304,13 @@ test('All EN and JA work, note, and topic pages render path-matched breadcrumbs 
         { indent: '0rem', href: '/', lang: 'en', text: 'Home', isCurrent: false, isLink: true },
         { indent: '1rem', href: '/ja', lang: null, text: '日本語', isCurrent: false, isLink: true },
         { indent: '2rem', href: '/ja/works', lang: null, text: '制作実績', isCurrent: false, isLink: true },
-        { indent: '3rem', href: null, lang: null, text: 'vue-swipe-modal', isCurrent: true, isLink: false },
+        { indent: '3rem', href: null, lang: null, text: 'テスト用デモ実績', isCurrent: true, isLink: false },
       ],
       expectedSchema: [
         { position: 1, name: 'Home', item: 'https://takumaru.dev/' },
         { position: 2, name: '日本語', item: 'https://takumaru.dev/ja' },
         { position: 3, name: '制作実績', item: 'https://takumaru.dev/ja/works' },
-        { position: 4, name: 'vue-swipe-modal', item: 'https://takumaru.dev/ja/works/vue-swipe-modal' },
+        { position: 4, name: 'テスト用デモ実績', item: 'https://takumaru.dev/ja/works/vue-swipe-modal' },
       ],
     },
     {
@@ -352,7 +340,7 @@ test('All EN and JA work, note, and topic pages render path-matched breadcrumbs 
       ],
     },
     {
-      path: '/notes/android-chrome-thumbnail-view-transitions',
+      path: '/notes/fixture-note-alpha',
       ariaLabel: 'Breadcrumb',
       expectedRows: [
         { indent: '0rem', href: '/', lang: null, text: 'Home', isCurrent: false, isLink: true },
@@ -361,7 +349,7 @@ test('All EN and JA work, note, and topic pages render path-matched breadcrumbs 
           indent: '2rem',
           href: null,
           lang: null,
-          text: 'Android Chrome thumbnail View Transitions',
+          text: 'Fixture note alpha',
           isCurrent: true,
           isLink: false,
         },
@@ -371,13 +359,13 @@ test('All EN and JA work, note, and topic pages render path-matched breadcrumbs 
         { position: 2, name: 'Notes', item: 'https://takumaru.dev/notes' },
         {
           position: 3,
-          name: 'Android Chrome thumbnail View Transitions',
-          item: 'https://takumaru.dev/notes/android-chrome-thumbnail-view-transitions',
+          name: 'Fixture note alpha',
+          item: 'https://takumaru.dev/notes/fixture-note-alpha',
         },
       ],
     },
     {
-      path: '/ja/notes/android-chrome-thumbnail-view-transitions',
+      path: '/ja/notes/fixture-note-alpha',
       ariaLabel: 'パンくずリスト',
       expectedRows: [
         { indent: '0rem', href: '/', lang: 'en', text: 'Home', isCurrent: false, isLink: true },
@@ -387,7 +375,7 @@ test('All EN and JA work, note, and topic pages render path-matched breadcrumbs 
           indent: '3rem',
           href: null,
           lang: null,
-          text: 'Android Chrome のページ遷移でサムネイルが切れる原因と修正',
+          text: 'テスト用ノート A',
           isCurrent: true,
           isLink: false,
         },
@@ -398,41 +386,41 @@ test('All EN and JA work, note, and topic pages render path-matched breadcrumbs 
         { position: 3, name: 'ノート', item: 'https://takumaru.dev/ja/notes' },
         {
           position: 4,
-          name: 'Android Chrome のページ遷移でサムネイルが切れる原因と修正',
-          item: 'https://takumaru.dev/ja/notes/android-chrome-thumbnail-view-transitions',
+          name: 'テスト用ノート A',
+          item: 'https://takumaru.dev/ja/notes/fixture-note-alpha',
         },
       ],
     },
     {
-      path: '/notes/topics/developer-tools',
+      path: '/notes/topics/fixture-topic',
       ariaLabel: 'Breadcrumb',
       expectedRows: [
         { indent: '0rem', href: '/', lang: null, text: 'Home', isCurrent: false, isLink: true },
         { indent: '1rem', href: '/notes', lang: null, text: 'Notes', isCurrent: false, isLink: true },
         { indent: '2rem', href: null, lang: null, text: 'Topics', isCurrent: false, isLink: false },
-        { indent: '3rem', href: null, lang: null, text: 'Developer tools', isCurrent: true, isLink: false },
+        { indent: '3rem', href: null, lang: null, text: 'Fixture topic', isCurrent: true, isLink: false },
       ],
       expectedSchema: [
         { position: 1, name: 'Home', item: 'https://takumaru.dev/' },
         { position: 2, name: 'Notes', item: 'https://takumaru.dev/notes' },
-        { position: 3, name: 'Developer tools', item: 'https://takumaru.dev/notes/topics/developer-tools' },
+        { position: 3, name: 'Fixture topic', item: 'https://takumaru.dev/notes/topics/fixture-topic' },
       ],
     },
     {
-      path: '/ja/notes/topics/developer-tools',
+      path: '/ja/notes/topics/fixture-topic',
       ariaLabel: 'パンくずリスト',
       expectedRows: [
         { indent: '0rem', href: '/', lang: 'en', text: 'Home', isCurrent: false, isLink: true },
         { indent: '1rem', href: '/ja', lang: null, text: '日本語', isCurrent: false, isLink: true },
         { indent: '2rem', href: '/ja/notes', lang: null, text: 'ノート', isCurrent: false, isLink: true },
         { indent: '3rem', href: null, lang: null, text: 'トピック', isCurrent: false, isLink: false },
-        { indent: '4rem', href: null, lang: null, text: '開発ツール', isCurrent: true, isLink: false },
+        { indent: '4rem', href: null, lang: null, text: 'テスト用トピック', isCurrent: true, isLink: false },
       ],
       expectedSchema: [
         { position: 1, name: 'Home', item: 'https://takumaru.dev/' },
         { position: 2, name: '日本語', item: 'https://takumaru.dev/ja' },
         { position: 3, name: 'ノート', item: 'https://takumaru.dev/ja/notes' },
-        { position: 4, name: '開発ツール', item: 'https://takumaru.dev/ja/notes/topics/developer-tools' },
+        { position: 4, name: 'テスト用トピック', item: 'https://takumaru.dev/ja/notes/topics/fixture-topic' },
       ],
     },
   ];
@@ -508,8 +496,8 @@ test('check-seo.mjs passes with updated path-matched breadcrumbs across EN and J
     assert.ok(report.info.checkedPages.includes('/ja/works'));
     assert.ok(report.info.checkedPages.includes('/notes'));
     assert.ok(report.info.checkedPages.includes('/ja/notes'));
-    assert.ok(report.info.checkedPages.includes('/notes/topics/developer-tools'));
-    assert.ok(report.info.checkedPages.includes('/ja/notes/topics/developer-tools'));
+    assert.ok(report.info.checkedPages.includes('/notes/topics/fixture-topic'));
+    assert.ok(report.info.checkedPages.includes('/ja/notes/topics/fixture-topic'));
   } finally {
     await new Promise((resolveClose) => server.close(resolveClose));
   }

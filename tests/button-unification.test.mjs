@@ -7,6 +7,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { after, before } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createFixtureDatabase } from './helpers/d1-fixtures.mjs';
 import { promisify } from 'node:util';
 import { parseDocument } from 'htmlparser2';
 
@@ -17,7 +18,6 @@ const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CANONICAL_JSX_BUTTON_FILE = 'src/components/Button.tsx';
 const CANONICAL_VUE_BUTTON_FILE = 'src/demos/vue-swipe-modal/Button.ts';
 const CANONICAL_BUTTON_CORE_FILE = 'src/components/button-core.ts';
-const PRECOMPUTED_HIGHLIGHTS_FILE = 'src/lib/precomputed-highlights.ts';
 
 function stripComments(source) {
   return source
@@ -50,10 +50,6 @@ function detectButtonViolationsInFile(relPath, rawSource) {
     if (/\.search-entry\s+kbd\b|\.work-actions\s+\.search-entry\s*\{|\.work-actions\s+\.search-entry\s+span\b|\.vsm-open-btn\b/.test(cleanCss)) {
       violations.push(`${relPath}: button visual styling must use canonical Button rules`);
     }
-    return violations;
-  }
-
-  if (relPath === PRECOMPUTED_HIGHLIGHTS_FILE) {
     return violations;
   }
 
@@ -151,20 +147,7 @@ let buttonCore;
 let sqliteDb;
 
 before(async () => {
-  sqliteDb = new DatabaseSync(':memory:');
-  for (const name of [
-    '0001_create_content_tables.sql',
-    '0002_seed_initial_content.sql',
-    '0003_add_work_thumbnails.sql',
-    '0004_add_takumaru_dev_work.sql',
-    '0005_seo_enrichment_and_ja_localization.sql',
-    '0006_fix_work_note_links.sql',
-    '0007_add_android_view_transition_note.sql',
-    '0008_note_topics.sql',
-  ]) {
-    const sql = await readFile(resolve(rootDir, 'migrations', name), 'utf8');
-    sqliteDb.exec(sql);
-  }
+  sqliteDb = createFixtureDatabase(DatabaseSync);
 
   const esbuildPath = require.resolve('esbuild', { paths: [rootDir] });
   const esbuild = await import(pathToFileURL(esbuildPath).href);
@@ -279,7 +262,7 @@ test('all SSR pages render every real button and SSR template button through can
     { path: '/ja/notes', expectCopyTemplate: false, locale: 'ja' },
     { path: '/works/vue-swipe-modal', expectCopyTemplate: true, locale: 'en' },
     { path: '/ja/works/vue-swipe-modal', expectCopyTemplate: true, locale: 'ja' },
-    { path: '/notes/keeping-a-vue-modal-in-sync-with-escape', expectCopyTemplate: true, locale: 'en' },
+    { path: '/notes/fixture-note-alpha', expectCopyTemplate: true, locale: 'en' },
     { path: '/does-not-exist', expectCopyTemplate: false, locale: 'en' },
   ];
 

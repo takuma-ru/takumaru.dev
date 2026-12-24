@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { getPlatformProxy } from 'wrangler';
+import { createFixtureDatabase, seedSyntheticContent } from './helpers/d1-fixtures.mjs';
 
 const execFileAsync = promisify(execFile);
 const require = createRequire(import.meta.url);
@@ -83,13 +84,7 @@ function findPersistedD1Sqlite(persistDir) {
 }
 
 function createMemoryMigratedDb() {
-  const db = new DatabaseSync(':memory:');
-  const migrationsDir = resolve(rootDir, 'migrations');
-  const files = readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
-  for (const file of files) {
-    db.exec(readFileSync(join(migrationsDir, file), 'utf8'));
-  }
-  return db;
+  return createFixtureDatabase(DatabaseSync);
 }
 
 function createMockAssets(existingPaths = new Set()) {
@@ -213,9 +208,9 @@ test('all new admin routes enforce Origin, Access JWT, private no-store, and no 
     for (const [method, path] of [
       ['GET', '/api/admin/notes'],
       ['POST', '/api/admin/notes'],
-      ['PATCH', '/api/admin/notes/banner-reload-flash'],
-      ['DELETE', '/api/admin/notes/banner-reload-flash'],
-      ['POST', '/api/admin/notes/banner-reload-flash/restore'],
+      ['PATCH', '/api/admin/notes/fixture-note-alpha'],
+      ['DELETE', '/api/admin/notes/fixture-note-alpha'],
+      ['POST', '/api/admin/notes/fixture-note-alpha/restore'],
       ['POST', '/api/admin/media'],
     ]) {
       const res = await workerApp.fetch(
@@ -232,9 +227,9 @@ test('all new admin routes enforce Origin, Access JWT, private no-store, and no 
     // Missing or wrong Origin on POST / PATCH / DELETE / media -> 403
     for (const [method, path, body] of [
       ['POST', '/api/admin/notes', JSON.stringify({ slug: 'x', en: { title: 'X' } })],
-      ['PATCH', '/api/admin/notes/banner-reload-flash', JSON.stringify({ expectedRevision: 1 })],
-      ['DELETE', '/api/admin/notes/banner-reload-flash', JSON.stringify({ expectedRevision: 1 })],
-      ['POST', '/api/admin/notes/banner-reload-flash/restore', JSON.stringify({ expectedRevision: 1 })],
+      ['PATCH', '/api/admin/notes/fixture-note-alpha', JSON.stringify({ expectedRevision: 1 })],
+      ['DELETE', '/api/admin/notes/fixture-note-alpha', JSON.stringify({ expectedRevision: 1 })],
+      ['POST', '/api/admin/notes/fixture-note-alpha/restore', JSON.stringify({ expectedRevision: 1 })],
       ['POST', '/api/admin/media', makePng()],
     ]) {
       const missingOrigin = await workerApp.fetch(
@@ -271,7 +266,7 @@ test('all new admin routes enforce Origin, Access JWT, private no-store, and no 
 
 test('Notes & Works draft-default POST, localized metadata PATCH, tags, Japanese-only and English-only isolation, scheduling, soft DELETE and restore', async () => {
   const db = createMemoryMigratedDb();
-  const assets = createMockAssets(new Set(['/og/en/notes/banner-reload-flash.png']));
+  const assets = createMockAssets(new Set(['/og/en/notes/fixture-note-alpha.png']));
   const env = {
     DB: wrapSqliteAsD1(db),
     ASSETS: assets,
@@ -288,9 +283,9 @@ test('Notes & Works draft-default POST, localized metadata PATCH, tags, Japanese
         json: {
           slug: 'ja-only-cms-note',
           publishedDate: '2026-12-24',
-          thumbnailPath: '/thumbnails/dathra.webp',
+          thumbnailPath: '/background.webp',
           tags: [
-            'ui-animation',
+            'fixture-topic',
             { slug: 'cms-architecture', label: 'CMS Architecture', labelJa: 'CMS 設計' },
           ],
           ja: {
@@ -378,10 +373,10 @@ test('Notes & Works draft-default POST, localized metadata PATCH, tags, Japanese
     assert.equal(jaNoteRes.status, 200);
     const jaNoteHtml = await jaNoteRes.text();
     assert.ok(jaNoteHtml.includes('日本語のみのノート'));
-    assert.ok(jaNoteHtml.includes('/thumbnails/dathra.webp'));
+    assert.ok(jaNoteHtml.includes('/background.webp'));
     assert.doesNotMatch(jaNoteHtml, /hreflang="en"|hreflang="x-default"/);
     // OG fallback uses thumbnailPath because /og/ja/notes/ja-only-cms-note.png is not in ASSETS
-    assert.equal(getMetaAttr(jaNoteHtml, 'property', 'og:image'), 'https://takumaru.dev/thumbnails/dathra.webp');
+    assert.equal(getMetaAttr(jaNoteHtml, 'property', 'og:image'), 'https://takumaru.dev/background.webp');
     assert.doesNotMatch(jaNoteHtml, /\/og\/ja\/notes\/ja-only-cms-note\.png/);
 
     assert.equal((await workerApp.fetch(new Request(`${PRODUCTION_ORIGIN}/notes/ja-only-cms-note`), env)).status, 404);
@@ -551,7 +546,7 @@ test('atomic revision conflict protection on Note metadata + tags never mutates 
     onQuery(sql) {
       if (!bumped && sql.includes('UPDATE notes') && sql.includes('mutation_token')) {
         bumped = true;
-        db.prepare("UPDATE notes SET content_revision = content_revision + 1 WHERE slug = 'banner-reload-flash'").run();
+        db.prepare("UPDATE notes SET content_revision = content_revision + 1 WHERE slug = 'fixture-note-alpha'").run();
       }
     },
   });
@@ -560,12 +555,12 @@ test('atomic revision conflict protection on Note metadata + tags never mutates 
 
   try {
     const beforeMeta = await (
-      await workerApp.fetch(adminReq('/api/admin/notes/banner-reload-flash/meta', jwt), env)
+      await workerApp.fetch(adminReq('/api/admin/notes/fixture-note-alpha/meta', jwt), env)
     ).json();
     const beforeTags = beforeMeta.item.tags.map((t) => t.slug);
 
     const raceRes = await workerApp.fetch(
-      adminReq('/api/admin/notes/banner-reload-flash', jwt, {
+      adminReq('/api/admin/notes/fixture-note-alpha', jwt, {
         method: 'PATCH',
         json: {
           expectedRevision: beforeMeta.item.contentRevision,
@@ -579,7 +574,7 @@ test('atomic revision conflict protection on Note metadata + tags never mutates 
     assert.equal(raceRes.status, 409);
 
     const afterMeta = await (
-      await workerApp.fetch(adminReq('/api/admin/notes/banner-reload-flash/meta', jwt), env)
+      await workerApp.fetch(adminReq('/api/admin/notes/fixture-note-alpha/meta', jwt), env)
     ).json();
     assert.deepEqual(
       afterMeta.item.tags.map((t) => t.slug),
@@ -595,7 +590,7 @@ test('generateOgImages excludes draft, deleted, and scheduled locales from OG bu
   const { loadPublishedCardSpecs } = await import(resolve(rootDir, 'scripts/generate-og-images.mjs'));
   // Verify migrations source works cleanly
   const migResult = await loadPublishedCardSpecs('migrations');
-  assert.equal(migResult.cards.length, 38);
+  assert.equal(migResult.cards.length, 22);
 
   // Verify local sqlite with draft/scheduled/deleted/ja-only rows
   const ogTempDir = mkdtempSync(join(tmpdir(), 'takumaru-og-filter-'));
@@ -606,9 +601,10 @@ test('generateOgImages excludes draft, deleted, and scheduled locales from OG bu
     for (const file of readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort()) {
       db.exec(readFileSync(join(migrationsDir, file), 'utf8'));
     }
+    seedSyntheticContent(db);
     // Hide one existing note via soft-delete, schedule JA on another, add JA-only live note
-    db.prepare("UPDATE notes SET deleted_at = '2026-12-24 00:00:00' WHERE slug = 'banner-reload-flash'").run();
-    db.prepare("UPDATE works SET publish_at_ja = '2099-01-01 00:00:00' WHERE slug = 'dathra'").run();
+    db.prepare("UPDATE notes SET deleted_at = '2026-12-24 00:00:00' WHERE slug = 'fixture-note-alpha'").run();
+    db.prepare("UPDATE works SET publish_at_ja = '2099-01-01 00:00:00' WHERE slug = 'fixture-work-alpha'").run();
     db.prepare(
       `INSERT INTO notes (slug, published_date, title, body_html, title_ja, body_html_ja, published, published_en, published_ja)
        VALUES ('ja-only-og-test', '2026-12-24', '', '', '日本語テスト', '<p>本文</p>', 1, 0, 1)`
@@ -616,13 +612,13 @@ test('generateOgImages excludes draft, deleted, and scheduled locales from OG bu
 
     // Point querySqliteFile at our sqlite file via a temporary .wrangler path? Instead run SQL directly or check view + query logic:
     // Verify views reflect exact same visibility:
-    const visFlash = db.prepare("SELECT * FROM cms_visible_notes WHERE slug = 'banner-reload-flash'").get();
+    const visFlash = db.prepare("SELECT * FROM cms_visible_notes WHERE slug = 'fixture-note-alpha'").get();
     assert.equal(visFlash, undefined);
     const visJaOnly = db.prepare("SELECT * FROM cms_visible_notes WHERE slug = 'ja-only-og-test'").get();
     assert.ok(visJaOnly);
-    // Dathra EN is still live while JA is scheduled -> still in cms_visible_works
-    const visDathra = db.prepare("SELECT * FROM cms_visible_works WHERE slug = 'dathra'").get();
-    assert.ok(visDathra);
+    // The synthetic work remains live in EN while its JA locale is scheduled.
+    const visFixtureWork = db.prepare("SELECT * FROM cms_visible_works WHERE slug = 'fixture-work-alpha'").get();
+    assert.ok(visFixtureWork);
   } finally {
     db.close();
     rmSync(ogTempDir, { recursive: true, force: true });
@@ -643,6 +639,13 @@ test('real local Wrangler D1 BLOB upload, public visibility gating, and public H
   };
 
   try {
+    const localDb = new DatabaseSync(findPersistedD1Sqlite(persistDir));
+    try {
+      seedSyntheticContent(localDb);
+    } finally {
+      localDb.close();
+    }
+
     const pngBytes = makePng(32, 24);
     // 1. Upload PNG to real local Wrangler D1 via POST /api/admin/media
     const uploadRes = await workerApp.fetch(

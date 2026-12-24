@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { after, before } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createFixtureDatabase } from './helpers/d1-fixtures.mjs';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -46,20 +47,7 @@ function createSqliteD1Adapter(db) {
 }
 
 before(async () => {
-  sqliteDb = new DatabaseSync(':memory:');
-  const migrationFiles = [
-    '0001_create_content_tables.sql',
-    '0002_seed_initial_content.sql',
-    '0003_add_work_thumbnails.sql',
-    '0004_add_takumaru_dev_work.sql',
-    '0005_seo_enrichment_and_ja_localization.sql',
-    '0006_fix_work_note_links.sql',
-    '0008_note_topics.sql',
-  ];
-  for (const name of migrationFiles) {
-    const sql = await readFile(resolve(rootDir, 'migrations', name), 'utf8');
-    sqliteDb.exec(sql);
-  }
+  sqliteDb = createFixtureDatabase(DatabaseSync);
 
   const esbuildPath = require.resolve('esbuild', { paths: [rootDir] });
   const esbuild = await import(pathToFileURL(esbuildPath).href);
@@ -165,10 +153,10 @@ test('unrelated pages do not load Vue or swipe-modal demo assets', async () => {
   const paths = [
     '/',
     '/ja',
-    '/works/dathra',
-    '/ja/works/dathra',
-    '/notes/keeping-a-vue-modal-in-sync-with-escape',
-    '/ja/notes/keeping-a-vue-modal-in-sync-with-escape',
+    '/works/fixture-work-alpha',
+    '/ja/works/fixture-work-alpha',
+    '/notes/fixture-note-alpha',
+    '/ja/notes/fixture-note-alpha',
     '/works/does-not-exist',
   ];
 

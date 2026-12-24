@@ -114,8 +114,8 @@ test('resolveCanonicalRedirectUrl handles production host/scheme, trailing slash
     null
   );
   assert.equal(
-    resolveCanonicalRedirectUrl(new Request('http://takumaru.dev/works/takumaru-dev/?ref=top')),
-    'https://takumaru.dev/works/takumaru-dev?ref=top'
+    resolveCanonicalRedirectUrl(new Request('http://takumaru.dev/works/fixture-work-portfolio/?ref=top')),
+    'https://takumaru.dev/works/fixture-work-portfolio?ref=top'
   );
   assert.equal(
     resolveCanonicalRedirectUrl(new Request('https://www.takumaru.dev/ja/?utm=1')),
@@ -175,23 +175,23 @@ test('buildCanonicalAndAlternateLinks emits self canonical and reciprocal en/ja 
   ]);
 
   const bilingualJa = buildCanonicalAndAlternateLinks({
-    currentPath: '/ja/works/takumaru-dev/',
+    currentPath: '/ja/works/fixture-work-portfolio/',
     locale: 'ja',
-    equivalentPaths: { en: '/works/takumaru-dev', ja: '/ja/works/takumaru-dev' },
+    equivalentPaths: { en: '/works/fixture-work-portfolio', ja: '/ja/works/fixture-work-portfolio' },
   });
-  assert.equal(bilingualJa.canonical, 'https://takumaru.dev/ja/works/takumaru-dev');
+  assert.equal(bilingualJa.canonical, 'https://takumaru.dev/ja/works/fixture-work-portfolio');
   assert.deepEqual(bilingualJa.alternates, [
-    { hreflang: 'en', href: 'https://takumaru.dev/works/takumaru-dev' },
-    { hreflang: 'ja', href: 'https://takumaru.dev/ja/works/takumaru-dev' },
-    { hreflang: 'x-default', href: 'https://takumaru.dev/works/takumaru-dev' },
+    { hreflang: 'en', href: 'https://takumaru.dev/works/fixture-work-portfolio' },
+    { hreflang: 'ja', href: 'https://takumaru.dev/ja/works/fixture-work-portfolio' },
+    { hreflang: 'x-default', href: 'https://takumaru.dev/works/fixture-work-portfolio' },
   ]);
 
   const englishOnly = buildCanonicalAndAlternateLinks({
-    currentPath: '/notes/one-image-two-windows',
+    currentPath: '/notes/fixture-note-alpha',
     locale: 'en',
-    equivalentPaths: { en: '/notes/one-image-two-windows' },
+    equivalentPaths: { en: '/notes/fixture-note-alpha' },
   });
-  assert.equal(englishOnly.canonical, 'https://takumaru.dev/notes/one-image-two-windows');
+  assert.equal(englishOnly.canonical, 'https://takumaru.dev/notes/fixture-note-alpha');
   assert.deepEqual(englishOnly.alternates, []);
 });
 
@@ -214,25 +214,25 @@ test('D1 fallback discovery and sitemap rendering exclude bodyless/unpublished i
     works: [
       { slug: 'project-1', body_html: null, updated_at: '2026-12-01 00:00:00' },
       { slug: 'unsafe-only', body_html: '<script>alert(1)</script>', updated_at: '2026-12-01 00:00:00' },
-      { slug: 'takumaru-dev', body_html: '<p>Built with Hono</p>', updated_at: '2026-12-10 12:00:00' },
+      { slug: 'fixture-work-portfolio', body_html: '<p>Synthetic fixture body.</p>', updated_at: '2026-12-10 12:00:00' },
     ],
     notes: [
-      { slug: 'one-image-two-windows', body_html: '<p>Note body</p>', updated_at: '2026-12-08 08:00:00' },
+      { slug: 'fixture-note-alpha', body_html: '<p>Note body</p>', updated_at: '2026-12-08 08:00:00' },
     ],
   });
 
   const entries = await discoverFallbackRouteEntries(db);
   assert.deepEqual(entries, [
     { path: '/' },
-    { path: '/works/takumaru-dev', lastmod: '2026-12-10T12:00:00Z' },
-    { path: '/notes/one-image-two-windows', lastmod: '2026-12-08T08:00:00Z' },
+    { path: '/works/fixture-work-portfolio', lastmod: '2026-12-10T12:00:00Z' },
+    { path: '/notes/fixture-note-alpha', lastmod: '2026-12-08T08:00:00Z' },
   ]);
 
   const xml = renderSitemapXml(entries);
   assert.match(xml, /<loc>https:\/\/takumaru\.dev\/<\/loc>/);
   assert.doesNotMatch(xml, /<url>\s*<loc>https:\/\/takumaru\.dev\/<\/loc>\s*<lastmod>/);
-  assert.match(xml, /<loc>https:\/\/takumaru\.dev\/works\/takumaru-dev<\/loc>\s*<lastmod>2026-12-10T12:00:00Z<\/lastmod>/);
-  assert.match(xml, /<loc>https:\/\/takumaru\.dev\/notes\/one-image-two-windows<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/takumaru\.dev\/works\/fixture-work-portfolio<\/loc>\s*<lastmod>2026-12-10T12:00:00Z<\/lastmod>/);
+  assert.match(xml, /<loc>https:\/\/takumaru\.dev\/notes\/fixture-note-alpha<\/loc>/);
   assert.doesNotMatch(xml, /project-1/);
   assert.doesNotMatch(xml, /unsafe-only/);
 });
@@ -244,11 +244,11 @@ test('registerCrawlRoutes integrates cleanly with Hono and passes scripts/check-
   const routeEntries = [
     { path: '/' },
     { path: '/ja' },
-    { path: '/works/takumaru-dev', lastmod: '2026-12-10T12:00:00Z' },
-    { path: '/ja/works/takumaru-dev', lastmod: '2026-12-10T12:30:00Z' },
+    { path: '/works/fixture-work-portfolio', lastmod: '2026-12-10T12:00:00Z' },
+    { path: '/ja/works/fixture-work-portfolio', lastmod: '2026-12-10T12:30:00Z' },
     { path: '/works/en-only-work', lastmod: '2026-12-09T10:00:00Z' },
-    { path: '/notes/one-image-two-windows', lastmod: '2026-12-08T08:00:00Z' },
-    { path: '/ja/notes/one-image-two-windows', lastmod: '2026-12-08T09:00:00Z' },
+    { path: '/notes/fixture-note-alpha', lastmod: '2026-12-08T08:00:00Z' },
+    { path: '/ja/notes/fixture-note-alpha', lastmod: '2026-12-08T09:00:00Z' },
   ];
 
   registerCrawlRoutes(app, {
@@ -287,7 +287,7 @@ test('registerCrawlRoutes integrates cleanly with Hono and passes scripts/check-
           { hreflang: 'ja', href: 'https://takumaru.dev/ja' },
           { hreflang: 'x-default', href: 'https://takumaru.dev/' },
         ],
-        body: '<a href="/ja">JA</a><a href="/works/takumaru-dev">Work</a><a href="/works/en-only-work">EN Only</a><a href="/notes/one-image-two-windows">Note</a><img src="/thumbnails/takumaru-dev.webp" alt="">',
+        body: '<a href="/ja">JA</a><a href="/works/fixture-work-portfolio">Work</a><a href="/works/en-only-work">EN Only</a><a href="/notes/fixture-note-alpha">Note</a><img src="/thumbnails/takumaru-dev.webp" alt="">',
       })
     )
   );
@@ -304,24 +304,24 @@ test('registerCrawlRoutes integrates cleanly with Hono and passes scripts/check-
           { hreflang: 'ja', href: 'https://takumaru.dev/ja' },
           { hreflang: 'x-default', href: 'https://takumaru.dev/' },
         ],
-        body: '<a href="/">EN</a><a href="/ja/works/takumaru-dev">作品</a><a href="/ja/notes/one-image-two-windows">ノート</a>',
+        body: '<a href="/">EN</a><a href="/ja/works/fixture-work-portfolio">作品</a><a href="/ja/notes/fixture-note-alpha">ノート</a>',
       })
     )
   );
 
   app.get('/works/:slug', (c) => {
     const slug = c.req.param('slug');
-    if (slug === 'takumaru-dev') {
+    if (slug === 'fixture-work-portfolio') {
       return c.html(
         htmlPage({
           lang: 'en',
           title: 'takumaru.dev',
           description: 'Work detail.',
-          canonical: 'https://takumaru.dev/works/takumaru-dev',
+          canonical: 'https://takumaru.dev/works/fixture-work-portfolio',
           alternates: [
-            { hreflang: 'en', href: 'https://takumaru.dev/works/takumaru-dev' },
-            { hreflang: 'ja', href: 'https://takumaru.dev/ja/works/takumaru-dev' },
-            { hreflang: 'x-default', href: 'https://takumaru.dev/works/takumaru-dev' },
+            { hreflang: 'en', href: 'https://takumaru.dev/works/fixture-work-portfolio' },
+            { hreflang: 'ja', href: 'https://takumaru.dev/ja/works/fixture-work-portfolio' },
+            { hreflang: 'x-default', href: 'https://takumaru.dev/works/fixture-work-portfolio' },
           ],
           body: '<a href="/">Back</a>',
         })
@@ -343,7 +343,7 @@ test('registerCrawlRoutes integrates cleanly with Hono and passes scripts/check-
 
   app.get('/ja/works/:slug', (c) => {
     const slug = c.req.param('slug');
-    if (slug !== 'takumaru-dev') {
+    if (slug !== 'fixture-work-portfolio') {
       return c.html('<h1>Not found</h1>', 404);
     }
     return c.html(
@@ -351,11 +351,11 @@ test('registerCrawlRoutes integrates cleanly with Hono and passes scripts/check-
         lang: 'ja',
         title: 'takumaru.dev (JA)',
         description: '作品詳細。',
-        canonical: 'https://takumaru.dev/ja/works/takumaru-dev',
+        canonical: 'https://takumaru.dev/ja/works/fixture-work-portfolio',
         alternates: [
-          { hreflang: 'en', href: 'https://takumaru.dev/works/takumaru-dev' },
-          { hreflang: 'ja', href: 'https://takumaru.dev/ja/works/takumaru-dev' },
-          { hreflang: 'x-default', href: 'https://takumaru.dev/works/takumaru-dev' },
+          { hreflang: 'en', href: 'https://takumaru.dev/works/fixture-work-portfolio' },
+          { hreflang: 'ja', href: 'https://takumaru.dev/ja/works/fixture-work-portfolio' },
+          { hreflang: 'x-default', href: 'https://takumaru.dev/works/fixture-work-portfolio' },
         ],
         body: '<a href="/ja">戻る</a>',
       })
@@ -364,19 +364,19 @@ test('registerCrawlRoutes integrates cleanly with Hono and passes scripts/check-
 
   app.get('/notes/:slug', (c) => {
     const slug = c.req.param('slug');
-    if (slug !== 'one-image-two-windows') {
+    if (slug !== 'fixture-note-alpha') {
       return c.html('<h1>Not found</h1>', 404);
     }
     return c.html(
       htmlPage({
         lang: 'en',
-        title: 'One image, two windows',
+        title: 'Fixture note alpha',
         description: 'Note detail.',
-        canonical: 'https://takumaru.dev/notes/one-image-two-windows',
+        canonical: 'https://takumaru.dev/notes/fixture-note-alpha',
         alternates: [
-          { hreflang: 'en', href: 'https://takumaru.dev/notes/one-image-two-windows' },
-          { hreflang: 'ja', href: 'https://takumaru.dev/ja/notes/one-image-two-windows' },
-          { hreflang: 'x-default', href: 'https://takumaru.dev/notes/one-image-two-windows' },
+          { hreflang: 'en', href: 'https://takumaru.dev/notes/fixture-note-alpha' },
+          { hreflang: 'ja', href: 'https://takumaru.dev/ja/notes/fixture-note-alpha' },
+          { hreflang: 'x-default', href: 'https://takumaru.dev/notes/fixture-note-alpha' },
         ],
         body: '<a href="/">Back</a>',
       })
@@ -385,7 +385,7 @@ test('registerCrawlRoutes integrates cleanly with Hono and passes scripts/check-
 
   app.get('/ja/notes/:slug', (c) => {
     const slug = c.req.param('slug');
-    if (slug !== 'one-image-two-windows') {
+    if (slug !== 'fixture-note-alpha') {
       return c.html('<h1>Not found</h1>', 404);
     }
     return c.html(
@@ -393,11 +393,11 @@ test('registerCrawlRoutes integrates cleanly with Hono and passes scripts/check-
         lang: 'ja',
         title: '1つの画像、2つの窓',
         description: 'ノート詳細。',
-        canonical: 'https://takumaru.dev/ja/notes/one-image-two-windows',
+        canonical: 'https://takumaru.dev/ja/notes/fixture-note-alpha',
         alternates: [
-          { hreflang: 'en', href: 'https://takumaru.dev/notes/one-image-two-windows' },
-          { hreflang: 'ja', href: 'https://takumaru.dev/ja/notes/one-image-two-windows' },
-          { hreflang: 'x-default', href: 'https://takumaru.dev/notes/one-image-two-windows' },
+          { hreflang: 'en', href: 'https://takumaru.dev/notes/fixture-note-alpha' },
+          { hreflang: 'ja', href: 'https://takumaru.dev/ja/notes/fixture-note-alpha' },
+          { hreflang: 'x-default', href: 'https://takumaru.dev/notes/fixture-note-alpha' },
         ],
         body: '<a href="/ja">戻る</a>',
       })
@@ -514,7 +514,7 @@ test('scripts/check-seo.mjs fails on blocking robots.txt, broken assets, trailin
   );
   app.get('/', (c) =>
     c.html(
-      '<!DOCTYPE html><html lang="en"><head><title>Home</title><link rel="stylesheet" href="/missing.css"></head><body><a href="/works/takumaru-dev/">Trailing</a></body></html>'
+      '<!DOCTYPE html><html lang="en"><head><title>Home</title><link rel="stylesheet" href="/missing.css"></head><body><a href="/works/fixture-work-portfolio/">Trailing</a></body></html>'
     )
   );
   app.notFound((c) => c.html('<h1>Soft 404</h1>', 200));

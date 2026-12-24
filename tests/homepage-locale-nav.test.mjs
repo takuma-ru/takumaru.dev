@@ -6,25 +6,13 @@ import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { after, before } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createFixtureDatabase } from './helpers/d1-fixtures.mjs';
 
 const require = createRequire(import.meta.url);
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function createDb() {
-  const db = new DatabaseSync(':memory:');
-  for (const name of [
-    '0001_create_content_tables.sql',
-    '0002_seed_initial_content.sql',
-    '0003_add_work_thumbnails.sql',
-    '0004_add_takumaru_dev_work.sql',
-    '0005_seo_enrichment_and_ja_localization.sql',
-    '0006_fix_work_note_links.sql',
-    '0007_add_android_view_transition_note.sql',
-    '0008_note_topics.sql',
-  ]) {
-    db.exec(readFileSync(resolve(rootDir, 'migrations', name), 'utf8'));
-  }
-  return db;
+  return createFixtureDatabase(DatabaseSync);
 }
 
 function wrapSqliteAsD1(sqliteDb) {
@@ -148,21 +136,21 @@ test('Detail pages omit topbar locale-nav and orphan CSS while keeping back link
   ] of [
     ['/works', '/ja/works', 'ja', '/#work', 'Breadcrumb', ['0rem', '1rem']],
     ['/ja/works', '/works', 'en', '/ja#work', 'パンくずリスト', ['0rem', '1rem', '2rem']],
-    ['/works/takumaru-dev', '/ja/works/takumaru-dev', 'ja', '/works', 'Breadcrumb', ['0rem', '1rem', '2rem']],
-    ['/ja/works/takumaru-dev', '/works/takumaru-dev', 'en', '/ja/works', 'パンくずリスト', ['0rem', '1rem', '2rem', '3rem']],
+    ['/works/fixture-work-portfolio', '/ja/works/fixture-work-portfolio', 'ja', '/works', 'Breadcrumb', ['0rem', '1rem', '2rem']],
+    ['/ja/works/fixture-work-portfolio', '/works/fixture-work-portfolio', 'en', '/ja/works', 'パンくずリスト', ['0rem', '1rem', '2rem', '3rem']],
     ['/notes', '/ja/notes', 'ja', '/#notes', 'Breadcrumb', ['0rem', '1rem']],
     ['/ja/notes', '/notes', 'en', '/ja#notes', 'パンくずリスト', ['0rem', '1rem', '2rem']],
     [
-      '/notes/android-chrome-thumbnail-view-transitions',
-      '/ja/notes/android-chrome-thumbnail-view-transitions',
+      '/notes/fixture-note-alpha',
+      '/ja/notes/fixture-note-alpha',
       'ja',
       '/notes',
       'Breadcrumb',
       ['0rem', '1rem', '2rem'],
     ],
     [
-      '/ja/notes/android-chrome-thumbnail-view-transitions',
-      '/notes/android-chrome-thumbnail-view-transitions',
+      '/ja/notes/fixture-note-alpha',
+      '/notes/fixture-note-alpha',
       'en',
       '/ja/notes',
       'パンくずリスト',
@@ -206,10 +194,10 @@ test('Detail pages omit topbar locale-nav and orphan CSS while keeping back link
     );
   }
 
-  db.exec("UPDATE works SET published_ja = 0 WHERE slug = 'takumaru-dev';");
-  db.exec("UPDATE notes SET published_ja = 0 WHERE slug = 'android-chrome-thumbnail-view-transitions';");
+  db.exec("UPDATE works SET published_ja = 0 WHERE slug = 'fixture-work-portfolio';");
+  db.exec("UPDATE notes SET published_ja = 0 WHERE slug = 'fixture-note-alpha';");
 
-  for (const path of ['/works/takumaru-dev', '/notes/android-chrome-thumbnail-view-transitions']) {
+  for (const path of ['/works/fixture-work-portfolio', '/notes/fixture-note-alpha']) {
     const res = await workerApp.fetch(new Request(`https://takumaru.dev${path}`), env);
     assert.equal(res.status, 200);
     const html = await res.text();

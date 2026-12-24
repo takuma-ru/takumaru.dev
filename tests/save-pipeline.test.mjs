@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { after, before } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { seedSyntheticContent } from './helpers/d1-fixtures.mjs';
 
 const execFileAsync = promisify(execFile);
 const require = createRequire(import.meta.url);
@@ -94,6 +95,12 @@ before(async () => {
     '--persist-to',
     persistDir,
   ]);
+  const localDb = new DatabaseSync(findPersistedD1Sqlite(persistDir));
+  try {
+    seedSyntheticContent(localDb);
+  } finally {
+    localDb.close();
+  }
 
   const esbuildPath = require.resolve('esbuild', {
     paths: [
@@ -179,7 +186,7 @@ test('local backfill is idempotent, preserves custom edits and timestamps, and n
   {
     const db = new DatabaseSync(sqlitePath);
     db.prepare(
-      "UPDATE works SET body_html = ?, updated_at = ? WHERE slug = 'dathra'"
+      "UPDATE works SET body_html = ?, updated_at = ? WHERE slug = 'fixture-work-alpha'"
     ).run(customBody, customTimestamp);
     db.close();
   }
@@ -196,17 +203,17 @@ test('local backfill is idempotent, preserves custom edits and timestamps, and n
       '/ja/works',
       '/notes',
       '/ja/notes',
-      '/notes/topics/ui-animation',
+      '/notes/topics/fixture-topic',
       '/search-index.json',
       '/sitemap.xml',
-      '/works/dathra',
+      '/works/fixture-work-alpha',
       '/works/vue-swipe-modal',
       '/ja/works/vue-swipe-modal',
       '/works/rlse-ts',
       '/ja/works/auto-story-generator',
-      '/notes/android-chrome-thumbnail-view-transitions',
-      '/ja/notes/android-chrome-thumbnail-view-transitions',
-      '/notes/webkit-view-transition-startup',
+      '/notes/fixture-note-alpha',
+      '/ja/notes/fixture-note-alpha',
+      '/notes/fixture-note-alpha',
     ]) {
       const res = await plainWorkerApp.fetch(new Request(`https://takumaru.dev${path}`), { DB: d1 });
       assert.equal(res.status, 200);
@@ -225,21 +232,21 @@ test('local backfill is idempotent, preserves custom edits and timestamps, and n
   ]);
   const firstSummary = JSON.parse(firstRun.stdout);
   assert.equal(firstSummary.ok, true);
-  assert.equal(firstSummary.updated, 40);
+  assert.equal(firstSummary.updated, 22);
   assert.equal(firstSummary.skipped, 0);
 
   // Verify custom edit and updated_at were preserved, and Work outline IDs were stored.
   {
     const db = new DatabaseSync(sqlitePath);
-    const dathra = db
+    const fixtureWorkAlpha = db
       .prepare('SELECT body_html, body_source, body_format, body_rendered_meta, updated_at FROM works WHERE slug = ?')
-      .get('dathra');
-    assert.equal(dathra.body_html, customBody);
-    assert.equal(dathra.body_source, customBody);
-    assert.equal(dathra.body_format, 'html');
-    assert.equal(dathra.updated_at, customTimestamp);
-    const dathraMeta = JSON.parse(dathra.body_rendered_meta);
-    assert.equal(dathraMeta.hasBody, true);
+      .get('fixture-work-alpha');
+    assert.equal(fixtureWorkAlpha.body_html, customBody);
+    assert.equal(fixtureWorkAlpha.body_source, customBody);
+    assert.equal(fixtureWorkAlpha.body_format, 'html');
+    assert.equal(fixtureWorkAlpha.updated_at, customTimestamp);
+    const fixtureWorkAlphaMeta = JSON.parse(fixtureWorkAlpha.body_rendered_meta);
+    assert.equal(fixtureWorkAlphaMeta.hasBody, true);
 
     const swipeWork = db
       .prepare('SELECT body_rendered_meta, body_rendered_meta_ja FROM works WHERE slug = ?')
@@ -262,7 +269,7 @@ test('local backfill is idempotent, preserves custom edits and timestamps, and n
   const secondSummary = JSON.parse(secondRun.stdout);
   assert.equal(secondSummary.ok, true);
   assert.equal(secondSummary.updated, 0);
-  assert.equal(secondSummary.skipped, 40);
+  assert.equal(secondSummary.skipped, 22);
 
   // Normal migrated reads across all routes must skip renderContent, highlightRichHtmlCodeBlocks, and sanitizeRichHtml,
   // while matching pre-backfill SSR output byte-for-byte.
@@ -297,7 +304,7 @@ test('save CLI supports editing existing Work/Note EN/JA in Markdown and HTML wi
     '--type',
     'note',
     '--slug',
-    'banner-reload-flash',
+    'fixture-note-alpha',
     '--locale',
     'en',
     '--out',
@@ -310,7 +317,7 @@ test('save CLI supports editing existing Work/Note EN/JA in Markdown and HTML wi
   const exportedInfo = JSON.parse(getRes.stdout);
   assert.equal(exportedInfo.ok, true);
   assert.equal(exportedInfo.format, 'html');
-  assert.ok(readFileSync(exportedPath, 'utf8').includes('563 px'));
+  assert.ok(readFileSync(exportedPath, 'utf8').includes('Synthetic note body for local tests.'));
 
   // 2. Save Markdown with embedded HTML, headings, Shiki code block, and XSS payloads.
   const mdPath = join(tempDir, 'edited-note.md');
@@ -337,7 +344,7 @@ test('save CLI supports editing existing Work/Note EN/JA in Markdown and HTML wi
     '--type',
     'note',
     '--slug',
-    'banner-reload-flash',
+    'fixture-note-alpha',
     '--locale',
     'en',
     '--format',
@@ -365,7 +372,7 @@ test('save CLI supports editing existing Work/Note EN/JA in Markdown and HTML wi
         '--type',
         'note',
         '--slug',
-        'banner-reload-flash',
+        'fixture-note-alpha',
         '--locale',
         'en',
         '--format',
@@ -392,7 +399,7 @@ test('save CLI supports editing existing Work/Note EN/JA in Markdown and HTML wi
         '--type',
         'note',
         '--slug',
-        'banner-reload-flash',
+        'fixture-note-alpha',
         '--locale',
         'en',
         '--format',
@@ -466,7 +473,7 @@ test('save CLI supports editing existing Work/Note EN/JA in Markdown and HTML wi
     globalThis.__pipelineSpy = { sanitize: [], highlightRich: [], renderContent: [] };
     try {
       const noteRes = await spyWorkerApp.fetch(
-        new Request('https://takumaru.dev/notes/banner-reload-flash'),
+        new Request('https://takumaru.dev/notes/fixture-note-alpha'),
         { DB: d1 }
       );
       assert.equal(noteRes.status, 200);
@@ -494,7 +501,7 @@ test('save CLI supports editing existing Work/Note EN/JA in Markdown and HTML wi
 
       // Verify no public write endpoints exist.
       const postRes = await spyWorkerApp.fetch(
-        new Request('https://takumaru.dev/notes/banner-reload-flash', { method: 'POST' }),
+        new Request('https://takumaru.dev/notes/fixture-note-alpha', { method: 'POST' }),
         { DB: d1 }
       );
       assert.equal(postRes.status, 404);
@@ -515,7 +522,7 @@ test('save CLI supports editing existing Work/Note EN/JA in Markdown and HTML wi
     '--type',
     'note',
     '--slug',
-    'font-transfer-unicode-range',
+    'fixture-note-beta',
     '--locale',
     'en',
     '--format',
@@ -537,7 +544,7 @@ test('save CLI supports editing existing Work/Note EN/JA in Markdown and HTML wi
     globalThis.__pipelineSpy = { sanitize: [], highlightRich: [], renderContent: [] };
     try {
       const hugeRes = await spyWorkerApp.fetch(
-        new Request('https://takumaru.dev/notes/font-transfer-unicode-range'),
+        new Request('https://takumaru.dev/notes/fixture-note-beta'),
         { DB: d1 }
       );
       assert.equal(hugeRes.status, 200);
@@ -567,12 +574,12 @@ test('stale or missing stored render safely falls back to renderContent on Worke
 
     // Case 1: missing render (NULL body_rendered_html) on Markdown note.
     db.prepare(
-      "UPDATE notes SET body_rendered_html = NULL WHERE slug = 'banner-reload-flash'"
+      "UPDATE notes SET body_rendered_html = NULL WHERE slug = 'fixture-note-alpha'"
     ).run();
 
     globalThis.__pipelineSpy = { sanitize: [], highlightRich: [], renderContent: [] };
     const missingRes = await spyWorkerApp.fetch(
-      new Request('https://takumaru.dev/notes/banner-reload-flash'),
+      new Request('https://takumaru.dev/notes/fixture-note-alpha'),
       { DB: d1 }
     );
     assert.equal(missingRes.status, 200);
@@ -583,12 +590,12 @@ test('stale or missing stored render safely falls back to renderContent on Worke
 
     // Case 2: out-of-band SQL edit to body_html on HTML-backed work triggers stale detection.
     db.prepare(
-      "UPDATE works SET body_html = '<p>Out-of-band SQL fix.</p><h2>Updated section</h2><p>Body.</p>' WHERE slug = 'dathra'"
+      "UPDATE works SET body_html = '<p>Out-of-band SQL fix.</p><h2>Updated section</h2><p>Body.</p>' WHERE slug = 'fixture-work-alpha'"
     ).run();
 
     globalThis.__pipelineSpy = { sanitize: [], highlightRich: [], renderContent: [] };
     const staleRes = await spyWorkerApp.fetch(
-      new Request('https://takumaru.dev/works/dathra'),
+      new Request('https://takumaru.dev/works/fixture-work-alpha'),
       { DB: d1 }
     );
     assert.equal(staleRes.status, 200);

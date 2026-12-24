@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { after, before } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { seedSyntheticContent } from './helpers/d1-fixtures.mjs';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 
 const execFileAsync = promisify(execFile);
@@ -197,6 +198,12 @@ before(async () => {
     [wranglerBin, 'd1', 'migrations', 'apply', 'takumaru-dev-content', '--local', '--force', '--persist-to', persistDir],
     { cwd: rootDir, maxBuffer: 16 * 1024 * 1024 }
   );
+  const localDb = new DatabaseSync(findPersistedD1Sqlite(persistDir));
+  try {
+    seedSyntheticContent(localDb);
+  } finally {
+    localDb.close();
+  }
   await execFileAsync(
     process.execPath,
     [contentCliPath, 'backfill', '--local', '--persist-to', persistDir, '--json'],
@@ -432,7 +439,7 @@ test('missing or invalid Access/DB configuration fails closed with 503 before to
 
   for (const badEnv of invalidEnvs) {
     const res = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
         headers: { 'Cf-Access-Jwt-Assertion': token },
       }),
       badEnv
@@ -450,7 +457,7 @@ test('missing or invalid Access/DB configuration fails closed with 503 before to
   jwksMode = 'error';
   try {
     const res = await jwksFailWorkerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
         headers: { 'Cf-Access-Jwt-Assertion': token },
       }),
       validEnv(spyDb)
@@ -489,7 +496,7 @@ test('Access JWT validation rejects missing/Bearer/cookie/forged/wrong-issuer/wr
       { 'Cf-Access-Jwt-Assertion': `${validRsaJwt} extra` },
     ]) {
       const res = await workerApp.fetch(
-        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, { headers }),
+        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, { headers }),
         env
       );
       assert.equal(res.status, 401);
@@ -519,7 +526,7 @@ test('Access JWT validation rejects missing/Bearer/cookie/forged/wrong-issuer/wr
 
     for (const badJwt of badJwts) {
       const res = await workerApp.fetch(
-        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
           method: 'PUT',
           headers: {
             Origin: PRODUCTION_ORIGIN,
@@ -539,7 +546,7 @@ test('Access JWT validation rejects missing/Bearer/cookie/forged/wrong-issuer/wr
 
     const otherUserJwt = await signAccessJwt({ email: OTHER_EMAIL });
     const forbiddenRes = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
         headers: { 'Cf-Access-Jwt-Assertion': otherUserJwt },
       }),
       env
@@ -556,7 +563,7 @@ test('Access JWT validation rejects missing/Bearer/cookie/forged/wrong-issuer/wr
       email: 'Owner@Example.Test',
     });
     const okRes = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
         headers: { 'Cf-Access-Jwt-Assertion': esOwnerJwt },
       }),
       env
@@ -586,10 +593,10 @@ test('same-origin takumaru.dev, JSON PUT, no CORS, and absence of admin HTML or 
   try {
     // Non-production host/scheme requests to /api/admin/* must fail with 403 (never 308 redirect)
     for (const url of [
-      'http://takumaru.dev/api/admin/notes/banner-reload-flash?locale=en',
-      'https://www.takumaru.dev/api/admin/notes/banner-reload-flash?locale=en',
-      'https://takumaru-dev.workers.dev/api/admin/notes/banner-reload-flash?locale=en',
-      'http://127.0.0.1:8787/api/admin/notes/banner-reload-flash?locale=en',
+      'http://takumaru.dev/api/admin/notes/fixture-note-alpha?locale=en',
+      'https://www.takumaru.dev/api/admin/notes/fixture-note-alpha?locale=en',
+      'https://takumaru-dev.workers.dev/api/admin/notes/fixture-note-alpha?locale=en',
+      'http://127.0.0.1:8787/api/admin/notes/fixture-note-alpha?locale=en',
     ]) {
       const res = await workerApp.fetch(
         new Request(url, { headers: { 'Cf-Access-Jwt-Assertion': ownerJwt } }),
@@ -609,7 +616,7 @@ test('same-origin takumaru.dev, JSON PUT, no CORS, and absence of admin HTML or 
       { 'Sec-Fetch-Site': 'same-site' },
     ]) {
       const res = await workerApp.fetch(
-        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
           headers: { 'Cf-Access-Jwt-Assertion': ownerJwt, ...badHeaders },
         }),
         env
@@ -619,7 +626,7 @@ test('same-origin takumaru.dev, JSON PUT, no CORS, and absence of admin HTML or 
     }
 
     const getWithOrigin = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
         headers: {
           'Cf-Access-Jwt-Assertion': ownerJwt,
           Origin: PRODUCTION_ORIGIN,
@@ -633,7 +640,7 @@ test('same-origin takumaru.dev, JSON PUT, no CORS, and absence of admin HTML or 
 
     // PUT requires exact Origin: https://takumaru.dev and Sec-Fetch-Site != cross-site
     const putMissingOrigin = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
         method: 'PUT',
         headers: {
           'Cf-Access-Jwt-Assertion': ownerJwt,
@@ -647,7 +654,7 @@ test('same-origin takumaru.dev, JSON PUT, no CORS, and absence of admin HTML or 
     assertPrivateNoStoreAndNoCors(putMissingOrigin);
 
     const putWrongOrigin = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
         method: 'PUT',
         headers: {
           'Cf-Access-Jwt-Assertion': ownerJwt,
@@ -671,7 +678,7 @@ test('same-origin takumaru.dev, JSON PUT, no CORS, and absence of admin HTML or 
         headers['Content-Type'] = badContentType;
       }
       const res = await workerApp.fetch(
-        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
           method: 'PUT',
           headers,
           body: JSON.stringify({ source: 'hi', format: 'markdown', expectedRevision: 1 }),
@@ -685,7 +692,7 @@ test('same-origin takumaru.dev, JSON PUT, no CORS, and absence of admin HTML or 
     // Disallowed methods (OPTIONS, POST, DELETE, PATCH) -> 405 with zero CORS headers
     for (const method of ['OPTIONS', 'POST', 'DELETE', 'PATCH']) {
       const res = await workerApp.fetch(
-        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
           method,
           headers: {
             'Cf-Access-Jwt-Assertion': ownerJwt,
@@ -699,7 +706,7 @@ test('same-origin takumaru.dev, JSON PUT, no CORS, and absence of admin HTML or 
     }
 
     // Unknown /api/admin paths return JSON 404 (never HTML); no admin HTML or trial endpoints exist
-    for (const adminPath of ['/api/admin', '/api/admin/unknown/slug', '/api/admin/notes/banner-reload-flash/']) {
+    for (const adminPath of ['/api/admin', '/api/admin/unknown/slug', '/api/admin/notes/fixture-note-alpha/']) {
       const res = await workerApp.fetch(
         new Request(`${PRODUCTION_ORIGIN}${adminPath}`, {
           headers: { 'Cf-Access-Jwt-Assertion': ownerJwt },
@@ -738,7 +745,7 @@ test('seeded D1 write/read-back on frontend, XSS stripping, work outlines, no-op
     assert.equal(bodylessWorkGet.status, 404);
 
     const missingJaGet = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/one-image-two-windows?locale=ja`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/missing-ja-test-note?locale=ja`, {
         headers: { 'Cf-Access-Jwt-Assertion': ownerJwt },
       }),
       env
@@ -746,7 +753,7 @@ test('seeded D1 write/read-back on frontend, XSS stripping, work outlines, no-op
     assert.equal(missingJaGet.status, 404);
 
     const missingJaPut = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/one-image-two-windows?locale=ja`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/missing-ja-test-note?locale=ja`, {
         method: 'PUT',
         headers: {
           'Cf-Access-Jwt-Assertion': ownerJwt,
@@ -761,7 +768,7 @@ test('seeded D1 write/read-back on frontend, XSS stripping, work outlines, no-op
 
     // Missing/invalid ?locale= -> 400
     const missingLocale = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha`, {
         headers: { 'Cf-Access-Jwt-Assertion': ownerJwt },
       }),
       env
@@ -770,7 +777,7 @@ test('seeded D1 write/read-back on frontend, XSS stripping, work outlines, no-op
 
     // 2. GET canonical EN note source + revision
     const noteGet = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
         headers: { 'Cf-Access-Jwt-Assertion': ownerJwt },
       }),
       env
@@ -779,15 +786,15 @@ test('seeded D1 write/read-back on frontend, XSS stripping, work outlines, no-op
     const noteBefore = await noteGet.json();
     assert.equal(noteBefore.ok, true);
     assert.equal(noteBefore.type, 'notes');
-    assert.equal(noteBefore.slug, 'banner-reload-flash');
+    assert.equal(noteBefore.slug, 'fixture-note-alpha');
     assert.equal(noteBefore.locale, 'en');
     assert.equal(noteBefore.format, 'html');
     assert.equal(typeof noteBefore.contentRevision, 'number');
-    assert.ok(noteBefore.source.includes('563 px'));
+    assert.ok(noteBefore.source.includes('Synthetic note body for local tests.'));
 
     const beforeMetaRow = sqliteDb
       .prepare('SELECT title, title_ja, published, published_ja, body_html_ja FROM notes WHERE slug = ?')
-      .get('banner-reload-flash');
+      .get('fixture-note-alpha');
 
     // 3. Reject missing expectedRevision, unsupported fields (title/published), and blank/XSS-only bodies
     for (const badBody of [
@@ -800,7 +807,7 @@ test('seeded D1 write/read-back on frontend, XSS stripping, work outlines, no-op
       { source: '## Force', format: 'markdown', expectedRevision: noteBefore.contentRevision, force: true },
     ]) {
       const res = await workerApp.fetch(
-        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
           method: 'PUT',
           headers: {
             'Cf-Access-Jwt-Assertion': ownerJwt,
@@ -816,7 +823,7 @@ test('seeded D1 write/read-back on frontend, XSS stripping, work outlines, no-op
 
     for (const blankSource of ['', '   \n\t  ', '<p>   </p>', '<script>alert(1)</script><style>body{}</style>']) {
       const res = await workerApp.fetch(
-        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+        new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
           method: 'PUT',
           headers: {
             'Cf-Access-Jwt-Assertion': ownerJwt,
@@ -852,7 +859,7 @@ test('seeded D1 write/read-back on frontend, XSS stripping, work outlines, no-op
     ].join('\n');
 
     const putRes = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
         method: 'PUT',
         headers: {
           'Cf-Access-Jwt-Assertion': ownerJwt,
@@ -879,7 +886,7 @@ test('seeded D1 write/read-back on frontend, XSS stripping, work outlines, no-op
 
     // 5. No-op PUT with identical source/format returns unchanged=true and does not bump revision
     const noopRes = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
         method: 'PUT',
         headers: {
           'Cf-Access-Jwt-Assertion': ownerJwt,
@@ -904,7 +911,7 @@ test('seeded D1 write/read-back on frontend, XSS stripping, work outlines, no-op
 
     // 6. Stale expectedRevision or expectedUpdatedAt -> 409 Conflict
     const staleRevRes = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
         method: 'PUT',
         headers: {
           'Cf-Access-Jwt-Assertion': ownerJwt,
@@ -924,7 +931,7 @@ test('seeded D1 write/read-back on frontend, XSS stripping, work outlines, no-op
     assert.equal(staleRevJson.currentRevision, putJson.contentRevision);
 
     const staleTsRes = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/banner-reload-flash?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-alpha?locale=en`, {
         method: 'PUT',
         headers: {
           'Cf-Access-Jwt-Assertion': ownerJwt,
@@ -946,7 +953,7 @@ test('seeded D1 write/read-back on frontend, XSS stripping, work outlines, no-op
     globalThis.__prodSaveSpy = { sanitize: [], highlightRich: [], renderContent: [] };
     try {
       const frontendEnRes = await spyWorkerApp.fetch(
-        new Request(`${PRODUCTION_ORIGIN}/notes/banner-reload-flash`),
+        new Request(`${PRODUCTION_ORIGIN}/notes/fixture-note-alpha`),
         { DB: d1 }
       );
       assert.equal(frontendEnRes.status, 200);
@@ -958,12 +965,12 @@ test('seeded D1 write/read-back on frontend, XSS stripping, work outlines, no-op
       assert.doesNotMatch(frontendEnHtml, /<script>alert\("xss"\)<\/script>|onerror=|javascript:/);
 
       const frontendJaRes = await spyWorkerApp.fetch(
-        new Request(`${PRODUCTION_ORIGIN}/ja/notes/banner-reload-flash`),
+        new Request(`${PRODUCTION_ORIGIN}/ja/notes/fixture-note-alpha`),
         { DB: d1 }
       );
       assert.equal(frontendJaRes.status, 200);
       const frontendJaHtml = await frontendJaRes.text();
-      assert.ok(frontendJaHtml.includes('バナー'));
+      assert.ok(frontendJaHtml.includes('ローカルテスト用の本文です。'));
 
       assert.deepEqual(globalThis.__prodSaveSpy.sanitize, []);
       assert.deepEqual(globalThis.__prodSaveSpy.highlightRich, []);
@@ -975,7 +982,7 @@ test('seeded D1 write/read-back on frontend, XSS stripping, work outlines, no-op
     // Verify title, title_ja, published, published_ja, and JA body were never altered
     const afterMetaRow = sqliteDb
       .prepare('SELECT title, title_ja, published, published_ja, body_html_ja FROM notes WHERE slug = ?')
-      .get('banner-reload-flash');
+      .get('fixture-note-alpha');
     assert.deepEqual(afterMetaRow, beforeMetaRow);
 
     // 8. Edit Japanese Work (vue-swipe-modal?locale=ja) and verify work-outline + frontend read-back
@@ -1055,7 +1062,7 @@ test('request size bound, D1 row budget bound, failed render, and raw exception 
 
   try {
     const getRes = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/font-transfer-unicode-range?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-beta?locale=en`, {
         headers: { 'Cf-Access-Jwt-Assertion': ownerJwt },
       }),
       env
@@ -1069,7 +1076,7 @@ test('request size bound, D1 row budget bound, failed render, and raw exception 
       expectedRevision: beforeNote.contentRevision,
     });
     const streamReq = new Request(
-      `${PRODUCTION_ORIGIN}/api/admin/notes/font-transfer-unicode-range?locale=en`,
+      `${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-beta?locale=en`,
       {
         method: 'PUT',
         headers: {
@@ -1098,7 +1105,7 @@ test('request size bound, D1 row budget bound, failed render, and raw exception 
     ].join('\n');
     const largeMd = Array.from({ length: 120 }, () => codeBlock).join('\n\n');
     const rowBudgetRes = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/font-transfer-unicode-range?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-beta?locale=en`, {
         method: 'PUT',
         headers: {
           'Cf-Access-Jwt-Assertion': ownerJwt,
@@ -1117,7 +1124,7 @@ test('request size bound, D1 row budget bound, failed render, and raw exception 
 
     // 3. Render failure writes nothing and leaks zero raw exception details
     const renderFailRes = await renderFailWorkerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/font-transfer-unicode-range?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-beta?locale=en`, {
         method: 'PUT',
         headers: {
           'Cf-Access-Jwt-Assertion': ownerJwt,
@@ -1152,7 +1159,7 @@ test('request size bound, D1 row budget bound, failed render, and raw exception 
       },
     };
     const dbErrRes = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/font-transfer-unicode-range?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-beta?locale=en`, {
         headers: { 'Cf-Access-Jwt-Assertion': ownerJwt },
       }),
       validEnv(throwingDb)
@@ -1169,13 +1176,13 @@ test('request size bound, D1 row budget bound, failed render, and raw exception 
         if (!bumpedOnce && sql.startsWith('UPDATE notes')) {
           bumpedOnce = true;
           sqliteDb
-            .prepare("UPDATE notes SET content_revision = content_revision + 1 WHERE slug = 'font-transfer-unicode-range'")
+            .prepare("UPDATE notes SET content_revision = content_revision + 1 WHERE slug = 'fixture-note-beta'")
             .run();
         }
       },
     });
     const raceRes = await workerApp.fetch(
-      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/font-transfer-unicode-range?locale=en`, {
+      new Request(`${PRODUCTION_ORIGIN}/api/admin/notes/fixture-note-beta?locale=en`, {
         method: 'PUT',
         headers: {
           'Cf-Access-Jwt-Assertion': ownerJwt,
@@ -1194,7 +1201,7 @@ test('request size bound, D1 row budget bound, failed render, and raw exception 
 
     const rowCheck = sqliteDb
       .prepare('SELECT body_source FROM notes WHERE slug = ?')
-      .get('font-transfer-unicode-range');
+      .get('fixture-note-beta');
     assert.notEqual(rowCheck.body_source, '## Lost Race');
     assert.notEqual(rowCheck.body_source, '__TRIGGER_RENDER_ERROR__');
   } finally {
@@ -1442,7 +1449,7 @@ test('optional AI Access Service Auth validates common_name/type/empty sub, reje
           slug: 'ai-service-authored-note',
           publishedDate: '2026-12-24',
           thumbnailPath: mediaJson.thumbnailPath,
-          tags: ['developer-tools'],
+          tags: ['fixture-topic'],
           en: {
             title: 'AI Service Authored Note',
             summary: 'Created via scoped Service Auth token.',

@@ -6,25 +6,13 @@ import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { after, before } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createFixtureDatabase } from './helpers/d1-fixtures.mjs';
 
 const require = createRequire(import.meta.url);
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function createDb() {
-  const db = new DatabaseSync(':memory:');
-  for (const name of [
-    '0001_create_content_tables.sql',
-    '0002_seed_initial_content.sql',
-    '0003_add_work_thumbnails.sql',
-    '0004_add_takumaru_dev_work.sql',
-    '0005_seo_enrichment_and_ja_localization.sql',
-    '0006_fix_work_note_links.sql',
-    '0007_add_android_view_transition_note.sql',
-    '0008_note_topics.sql',
-  ]) {
-    db.exec(readFileSync(resolve(rootDir, 'migrations', name), 'utf8'));
-  }
-  return db;
+  return createFixtureDatabase(DatabaseSync);
 }
 
 function wrapSqliteAsD1(sqliteDb) {
@@ -120,7 +108,7 @@ test('JA homepage renders EN structural headings with lang=en while preserving J
     'aria-label="前の制作実績"',
     'aria-label="次の制作実績"',
     'aria-label="制作実績"',
-    'Android Chrome のページ遷移でサムネイルが切れる原因と修正',
+    'テスト用ノート A',
     'Vue が好きな Web エンジニア、takumaru（<span class="nowrap">takuma-ru</span>）です。',
     'チームラボ（teamLab） · フロントエンドスペシャリスト',
     '3年以上5年未満',
@@ -195,7 +183,7 @@ test('All JA footers reuse Elsewhere with lang=en while preserving JA editorial 
       ],
     },
     {
-      path: '/ja/notes/android-chrome-thumbnail-view-transitions',
+      path: '/ja/notes/fixture-note-alpha',
       status: 200,
       expected: [
         '<a href="/ja/notes">← ノート一覧に戻る</a>',
@@ -208,18 +196,18 @@ test('All JA footers reuse Elsewhere with lang=en while preserving JA editorial 
       ],
     },
     {
-      path: '/ja/notes/topics/developer-tools',
+      path: '/ja/notes/topics/fixture-topic',
       status: 200,
       expected: [
         '<a href="/ja/notes">← ノート一覧に戻る</a>',
-        '<h1>開発ツール</h1>',
+        '<h1>テスト用トピック</h1>',
         '<h2 id="notes-heading" lang="en">Notes</h2>',
         'aria-label="パンくずリスト"',
         '<a class="work-link" href="/" lang="en">Home</a>',
         '<a class="work-link" href="/ja">日本語</a>',
         '<a class="work-link" href="/ja/notes">ノート</a>',
         '<span>トピック</span>',
-        '<span aria-current="page">開発ツール</span>',
+        '<span aria-current="page">テスト用トピック</span>',
       ],
     },
     {
@@ -252,7 +240,7 @@ test('EN pages omit redundant lang=en on structural headings', async () => {
   const db = createDb();
   const env = { DB: wrapSqliteAsD1(db) };
 
-  for (const path of ['/', '/works', '/notes', '/works/takumaru-dev', '/notes/topics/developer-tools', '/missing-page']) {
+  for (const path of ['/', '/works', '/notes', '/works/fixture-work-portfolio', '/notes/topics/fixture-topic', '/missing-page']) {
     const res = await workerApp.fetch(new Request(`https://takumaru.dev${path}`), env);
     const html = await res.text();
     assert.ok(html.includes('<html lang="en">'));

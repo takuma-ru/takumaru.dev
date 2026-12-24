@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -10,24 +10,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-const MIGRATION_FILES = [
-  '0001_create_content_tables.sql',
-  '0002_seed_initial_content.sql',
-  '0003_add_work_thumbnails.sql',
-  '0004_add_takumaru_dev_work.sql',
-  '0005_seo_enrichment_and_ja_localization.sql',
-  '0006_fix_work_note_links.sql',
-  '0007_add_android_view_transition_note.sql',
-  '0008_note_topics.sql',
-  '0009_add_six_engineering_notes.sql',
-  '0010_add_rendered_content.sql',
-];
-
 function createMigratedDb() {
   const db = new DatabaseSync(':memory:');
-  for (const name of MIGRATION_FILES) {
+  for (const name of readdirSync(resolve(rootDir, 'migrations')).filter((file) => file.endsWith('.sql')).sort()) {
     db.exec(readFileSync(resolve(rootDir, 'migrations', name), 'utf8'));
   }
+  db.exec(readFileSync(resolve(rootDir, 'tests/fixtures/content.sql'), 'utf8'));
   return db;
 }
 
@@ -74,7 +62,6 @@ let renderContentMod;
 let htmlMod;
 let outlineMod;
 let highlightMod;
-let precomputedMod;
 let contentMod;
 let workExamplesMod;
 let swipeModalDemoMod;
@@ -98,7 +85,6 @@ before(async () => {
       resolve(rootDir, 'src/lib/html.ts'),
       resolve(rootDir, 'src/lib/detail-outline.ts'),
       resolve(rootDir, 'src/lib/highlight.ts'),
-      resolve(rootDir, 'src/lib/precomputed-highlights.ts'),
       resolve(rootDir, 'src/lib/content.ts'),
       resolve(rootDir, 'src/components/WorkExamples.tsx'),
       resolve(rootDir, 'src/components/SwipeModalDemoSection.tsx'),
@@ -117,7 +103,6 @@ before(async () => {
   htmlMod = require(join(tempDir, 'lib/html.js'));
   outlineMod = require(join(tempDir, 'lib/detail-outline.js'));
   highlightMod = require(join(tempDir, 'lib/highlight.js'));
-  precomputedMod = require(join(tempDir, 'lib/precomputed-highlights.js'));
   contentMod = require(join(tempDir, 'lib/content.js'));
   workExamplesMod = require(join(tempDir, 'components/WorkExamples.js'));
   swipeModalDemoMod = require(join(tempDir, 'components/SwipeModalDemoSection.js'));
@@ -139,7 +124,7 @@ test('renderContent blocks XSS vectors across Markdown, inline HTML, and HTML in
     '[data](data:text/html,<script>alert(1)</script>)',
     '[vb](vbscript:msgbox(1))',
     '[safe external](https://example.com/docs "Docs")',
-    '[safe internal](/works/takumaru-dev)',
+    '[safe internal](/works/fixture-work-portfolio)',
     '',
     '![bad](javascript:alert(1))',
     '![good](https://example.com/image.png)',
@@ -187,7 +172,7 @@ test('renderContent blocks XSS vectors across Markdown, inline HTML, and HTML in
     mdResult.html,
     /<a href="https:\/\/example\.com\/docs" target="_blank" rel="noopener noreferrer" title="Docs">safe external<\/a>/
   );
-  assert.match(mdResult.html, /<a href="\/works\/takumaru-dev">safe internal<\/a>/);
+  assert.match(mdResult.html, /<a href="\/works\/fixture-work-portfolio">safe internal<\/a>/);
   assert.match(mdResult.html, /<img alt="bad" loading="lazy" \/>/);
   assert.match(mdResult.html, /<img src="https:\/\/example\.com\/image\.png" alt="good" loading="lazy" \/>/);
   assert.match(mdResult.html, /<img src="x" alt="bad-src" loading="lazy" \/>/);
@@ -272,8 +257,7 @@ test('renderContent builds outlines from Markdown and inline HTML headings while
 });
 
 test('renderContent highlights new Markdown fenced and indented code blocks with Shiki and exact plaintext fidelity', async () => {
-  const precomputedSnippet = "const timestamp = performance.timeOrigin + performance.now();";
-  assert.ok(`javascript\0${precomputedSnippet}` in precomputedMod.PRECOMPUTED_HIGHLIGHTS);
+  const runtimeSnippet = 'const count = records.length;';
 
   const markdown = [
     '```ts title="example"',
@@ -287,7 +271,7 @@ test('renderContent highlights new Markdown fenced and indented code blocks with
     '```',
     '',
     '```js',
-    precomputedSnippet,
+    runtimeSnippet,
     '```',
     '',
     '```vue',
@@ -343,7 +327,7 @@ test('renderContent highlights new Markdown fenced and indented code blocks with
   const expectedCode = [
     'export interface Item {\n  readonly id: number;\n}',
     'export const Badge = ({ label }: { label: string }) => <span>{label}</span>;',
-    precomputedSnippet,
+    runtimeSnippet,
     '<template><button type="button">OK</button></template>',
     '.panel { color: CanvasText; }',
     '{"ok": true, "count": 2}',
@@ -357,11 +341,11 @@ test('renderContent highlights new Markdown fenced and indented code blocks with
     assert.match(pres[i], new RegExp(`data-lang="${expectedLangs[i]}"`));
     assert.equal(extractPlaintextFromPre(pres[i]), expectedCode[i]);
   }
-  assert.equal(pres[2], precomputedMod.PRECOMPUTED_HIGHLIGHTS[`javascript\0${precomputedSnippet}`]);
+  assert.match(pres[2], /--shiki-light:#[^;]+;--shiki-dark:#/);
   assert.match(pres[8], /class="[^"]*is-plaintext[^"]*"/);
 });
 
-test('renderContent and integrated Work/Notes routes preserve exact parity for all localized published migration content', async () => {
+test('renderContent and integrated Work/Notes routes preserve exact parity for synthetic localized content', async () => {
   const sqliteDb = createMigratedDb();
   const d1 = wrapSqliteAsD1(sqliteDb);
   const env = { DB: d1 };
@@ -461,7 +445,7 @@ test('renderContent and integrated Work/Notes routes preserve exact parity for a
     }
   }
 
-  assert.equal(checkedCount, 38, 'Expected all 38 localized published Work + Note variants from migrations');
+  assert.equal(checkedCount, 22, 'Expected all 22 localized synthetic Work + Note variants');
 });
 
 test('fallback detail routes avoid double sanitization on unbackfilled rows and reject unsafe-only bodies with 404', async () => {
@@ -544,12 +528,12 @@ test('fallback detail routes avoid double sanitization on unbackfilled rows and 
 
     globalThis.__sanitizeSpy = [];
     const bilingualNoteRes = await spyApp.fetch(
-      new Request('https://takumaru.dev/notes/android-chrome-thumbnail-view-transitions'),
+      new Request('https://takumaru.dev/notes/fixture-note-alpha'),
       { DB: d1 }
     );
     assert.equal(bilingualNoteRes.status, 200);
     const noteRow = sqliteDb
-      .prepare("SELECT body_html, body_html_ja FROM notes WHERE slug = 'android-chrome-thumbnail-view-transitions'")
+      .prepare("SELECT body_html, body_html_ja FROM notes WHERE slug = 'fixture-note-alpha'")
       .get();
     assert.equal(
       globalThis.__sanitizeSpy.filter((arg) => arg === noteRow.body_html).length,

@@ -9,6 +9,7 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { after, before } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createFixtureDatabase } from './helpers/d1-fixtures.mjs';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -40,21 +41,7 @@ function readPngDimensions(filePath) {
 }
 
 function createMigratedDb() {
-  const db = new DatabaseSync(':memory:');
-  for (const name of [
-    '0001_create_content_tables.sql',
-    '0002_seed_initial_content.sql',
-    '0003_add_work_thumbnails.sql',
-    '0004_add_takumaru_dev_work.sql',
-    '0005_seo_enrichment_and_ja_localization.sql',
-    '0006_fix_work_note_links.sql',
-    '0007_add_android_view_transition_note.sql',
-    '0008_note_topics.sql',
-    '0009_add_six_engineering_notes.sql',
-  ]) {
-    db.exec(readFileSync(resolve(rootDir, 'migrations', name), 'utf8'));
-  }
-  return db;
+  return createFixtureDatabase(DatabaseSync);
 }
 
 function wrapSqliteAsD1(sqliteDb) {
@@ -189,7 +176,7 @@ after(async () => {
   }
 });
 
-test('all 38 published EN/JA Work and Note OG cards are generated as 1200x630 PNGs and unpublished slugs are excluded', async () => {
+test('all 22 synthetic EN/JA Work and Note OG cards are generated as 1200x630 PNGs and unpublished slugs are excluded', async () => {
   const db = createMigratedDb();
   const works = db.prepare('SELECT slug, published, published_ja, body_html, body_html_ja FROM works').all();
   const notes = db.prepare('SELECT slug, published, published_ja, body_html, body_html_ja FROM notes').all();
@@ -231,10 +218,10 @@ test('all 38 published EN/JA Work and Note OG cards are generated as 1200x630 PN
     }
   }
 
-  assert.equal(generatedCount, 38);
+  assert.equal(generatedCount, 22);
 });
 
-test('all 38 Work and Note SSR pages emit localized absolute OG/Twitter social tags, 1200x630 dimensions, and keep visible thumbnails intact', async () => {
+test('all synthetic Work and Note SSR pages emit localized absolute OG/Twitter social tags, 1200x630 dimensions, and keep visible thumbnails intact', async () => {
   const db = createMigratedDb();
   const env = { DB: wrapSqliteAsD1(db) };
 
@@ -246,7 +233,7 @@ test('all 38 Work and Note SSR pages emit localized absolute OG/Twitter social t
     .all();
 
   assert.equal(publishedWorks.length, 7);
-  assert.equal(publishedNotes.length, 12);
+  assert.equal(publishedNotes.length, 4);
 
   for (const work of publishedWorks) {
     for (const locale of ['en', 'ja']) {
@@ -305,8 +292,8 @@ test('unrelated routes keep existing OG images and thumbnails intact while nonex
   for (const [homePath, expectedImg] of [
     ['/', 'https://takumaru.dev/background.webp'],
     ['/ja', 'https://takumaru.dev/background.webp'],
-    ['/notes/topics/developer-tools', 'https://takumaru.dev/thumbnails/takumaru-dev.webp'],
-    ['/ja/notes/topics/developer-tools', 'https://takumaru.dev/thumbnails/takumaru-dev.webp'],
+    ['/notes/topics/fixture-topic', 'https://takumaru.dev/thumbnails/takumaru-dev.webp'],
+    ['/ja/notes/topics/fixture-topic', 'https://takumaru.dev/thumbnails/takumaru-dev.webp'],
   ]) {
     const res = await workerApp.fetch(new Request(`https://takumaru.dev${homePath}`), env);
     assert.equal(res.status, 200);
@@ -320,12 +307,12 @@ test('unrelated routes keep existing OG images and thumbnails intact while nonex
     '/ja/works/does-not-exist',
     '/works/project-1',
     '/ja/works/project-1',
-    '/notes/one-image-two-windows',
-    '/ja/notes/one-image-two-windows',
+    '/notes/missing-note',
+    '/ja/notes/missing-note',
     '/notes/does-not-exist',
     '/og/en/works/project-1.png',
     '/og/en/notes/does-not-exist.png',
-    '/og/en/works/takumaru-dev.png/',
+    '/og/en/works/fixture-work-portfolio.png/',
   ]) {
     const res = await workerApp.fetch(new Request(`https://takumaru.dev${badPath}`), env);
     assert.equal(res.status, 404, `${badPath} should return 404`);
@@ -348,7 +335,7 @@ test('unrelated routes keep existing OG images and thumbnails intact while nonex
   assert.equal(unsafeSeo.imageHeight, 480);
 });
 
-test('scripts/check-seo.mjs verifies all 38 generated OG images and pages end-to-end', async () => {
+test('scripts/check-seo.mjs verifies all synthetic generated OG images and pages end-to-end', async () => {
   const db = createMigratedDb();
   const { server, baseUrl } = await startWorkerTestServer(workerApp, db);
   try {
@@ -371,7 +358,7 @@ test('scripts/check-seo.mjs verifies all 38 generated OG images and pages end-to
     assert.deepEqual(report.failures, []);
 
     const ogAssets = report.info.checkedAssets.filter((p) => p.startsWith('/og/'));
-    assert.equal(ogAssets.length, 38);
+    assert.equal(ogAssets.length, 22);
   } finally {
     await new Promise((resolveClose) => server.close(resolveClose));
   }

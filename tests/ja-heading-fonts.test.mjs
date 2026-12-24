@@ -9,6 +9,7 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { after, before } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createFixtureDatabase } from './helpers/d1-fixtures.mjs';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -55,20 +56,7 @@ function inRanges(cp, ranges) {
 }
 
 function createDb() {
-  const db = new DatabaseSync(':memory:');
-  for (const name of [
-    '0001_create_content_tables.sql',
-    '0002_seed_initial_content.sql',
-    '0003_add_work_thumbnails.sql',
-    '0004_add_takumaru_dev_work.sql',
-    '0005_seo_enrichment_and_ja_localization.sql',
-    '0006_fix_work_note_links.sql',
-    '0007_add_android_view_transition_note.sql',
-    '0008_note_topics.sql',
-  ]) {
-    db.exec(readFileSync(resolve(rootDir, 'migrations', name), 'utf8'));
-  }
-  return db;
+  return createFixtureDatabase(DatabaseSync);
 }
 
 function wrapSqliteAsD1(sqliteDb) {
@@ -226,7 +214,7 @@ test('distributed Japanese font subsets, CSS, and OFL license attribution are se
     'パッケージ構成と設計',
     '型付きステップと安全機構',
     '設定ファイル駆動のライブラリ情報',
-    'Android Chrome のページ遷移でサムネイルが切れる原因と修正',
+    'テスト用ノート A',
     'React アコーディオンのアニメーション 4 方式を比較する',
   ];
   for (const heading of sampleHeadings) {
@@ -261,7 +249,7 @@ test('SSR serves Japanese heading font stylesheet and preloads only on /ja route
   const db = createDb();
   const { server, baseUrl } = await startWorkerTestServer(workerApp, db);
   try {
-    for (const enPath of ['/', '/works/takumaru-dev', '/notes/android-chrome-thumbnail-view-transitions']) {
+    for (const enPath of ['/', '/works/fixture-work-portfolio', '/notes/fixture-note-alpha']) {
       const res = await fetch(`${baseUrl}${enPath}`);
       assert.equal(res.status, 200);
       const html = await res.text();
@@ -269,7 +257,7 @@ test('SSR serves Japanese heading font stylesheet and preloads only on /ja route
       assert.ok(html.includes('/fonts/allo-latin.woff2'));
     }
 
-    for (const jaPath of ['/ja', '/ja/works/takumaru-dev', '/ja/notes/android-chrome-thumbnail-view-transitions']) {
+    for (const jaPath of ['/ja', '/ja/works/fixture-work-portfolio', '/ja/notes/fixture-note-alpha']) {
       const res = await fetch(`${baseUrl}${jaPath}`);
       assert.equal(res.status, 200);
       const html = await res.text();

@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { after, before } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createFixtureDatabase } from './helpers/d1-fixtures.mjs';
 import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
@@ -14,20 +15,7 @@ const appJsSource = readFileSync(resolve(rootDir, 'src/client/app.js'), 'utf8');
 const stylesCss = readFileSync(resolve(rootDir, 'src/client/styles.css'), 'utf8');
 
 function createDb() {
-  const db = new DatabaseSync(':memory:');
-  for (const name of [
-    '0001_create_content_tables.sql',
-    '0002_seed_initial_content.sql',
-    '0003_add_work_thumbnails.sql',
-    '0004_add_takumaru_dev_work.sql',
-    '0005_seo_enrichment_and_ja_localization.sql',
-    '0006_fix_work_note_links.sql',
-    '0007_add_android_view_transition_note.sql',
-    '0008_note_topics.sql',
-  ]) {
-    db.exec(readFileSync(resolve(rootDir, 'migrations', name), 'utf8'));
-  }
-  return db;
+  return createFixtureDatabase(DatabaseSync);
 }
 
 function wrapSqliteAsD1(sqliteDb) {
@@ -692,17 +680,17 @@ test('EN and JA Work and Notes shared transitions work when window.navigation is
     [
       'en',
       '/',
-      '/works/dathra',
+      '/works/fixture-work-alpha',
       '/#work',
-      '/notes/android-chrome-thumbnail-view-transitions',
+      '/notes/fixture-note-alpha',
       '/#notes',
     ],
     [
       'ja',
       '/ja',
-      '/ja/works/dathra',
+      '/ja/works/fixture-work-alpha',
       '/ja#work',
-      '/ja/notes/android-chrome-thumbnail-view-transitions',
+      '/ja/notes/fixture-note-alpha',
       '/ja#notes',
     ],
   ]) {
@@ -715,8 +703,8 @@ test('EN and JA Work and Notes shared transitions work when window.navigation is
     const storage = new Map();
     const homeDom = createHomeDom({
       lang: locale,
-      workSlugs: ['dathra'],
-      noteSlugs: ['android-chrome-thumbnail-view-transitions'],
+      workSlugs: ['fixture-work-alpha'],
+      noteSlugs: ['fixture-note-alpha'],
     });
     const homePage = runSimulatedPage({
       url: homePath,
@@ -737,10 +725,10 @@ test('EN and JA Work and Notes shared transitions work when window.navigation is
         entry: { url: `https://takumaru.dev${workPath}` },
       },
     });
-    assert.equal(homeDom.workItems[0].thumb.style.viewTransitionName, 'work-thumb-dathra');
+    assert.equal(homeDom.workItems[0].thumb.style.viewTransitionName, 'work-thumb-fixture-work-alpha');
     assert.ok(storage.has('vt-navigation-handoff'));
 
-    const workDom = createWorkDetailDom({ lang: locale, slug: 'dathra', nextSlug: 'chisk-taskmgt' });
+    const workDom = createWorkDetailDom({ lang: locale, slug: 'fixture-work-alpha', nextSlug: 'fixture-archive-alpha' });
     const workPage = runSimulatedPage({
       url: workPath,
       html: workHtml,
@@ -756,9 +744,9 @@ test('EN and JA Work and Notes shared transitions work when window.navigation is
     await workPage.dispatchWindow('pagereveal', {
       viewTransition: vt1.viewTransition,
     });
-    assert.equal(workDom.thumb.style.viewTransitionName, 'work-thumb-dathra');
-    assert.equal(workDom.title.style.viewTransitionName, 'work-title-dathra');
-    assert.equal(workDom.meta.style.viewTransitionName, 'work-meta-dathra');
+    assert.equal(workDom.thumb.style.viewTransitionName, 'work-thumb-fixture-work-alpha');
+    assert.equal(workDom.title.style.viewTransitionName, 'work-title-fixture-work-alpha');
+    assert.equal(workDom.meta.style.viewTransitionName, 'work-meta-fixture-work-alpha');
     assert.equal(workDom.detailHeader.classList.contains('is-vt-paired'), true);
     await vt1.finish();
     assert.equal(workDom.thumb.style.viewTransitionName, '');
@@ -773,7 +761,7 @@ test('EN and JA Work and Notes shared transitions work when window.navigation is
         entry: { url: `https://takumaru.dev${homePath}` },
       },
     });
-    assert.equal(workDom.thumb.style.viewTransitionName, 'work-thumb-dathra');
+    assert.equal(workDom.thumb.style.viewTransitionName, 'work-thumb-fixture-work-alpha');
     assert.ok(storage.has('vt-navigation-handoff'));
 
     await homePage.dispatchWindow('pageshow', { persisted: true });
@@ -781,9 +769,9 @@ test('EN and JA Work and Notes shared transitions work when window.navigation is
     await homePage.dispatchWindow('pagereveal', {
       viewTransition: vt2.viewTransition,
     });
-    assert.equal(homeDom.workItems[0].thumb.style.viewTransitionName, 'work-thumb-dathra');
-    assert.equal(homeDom.workItems[0].title.style.viewTransitionName, 'work-title-dathra');
-    assert.equal(homeDom.workItems[0].meta.style.viewTransitionName, 'work-meta-dathra');
+    assert.equal(homeDom.workItems[0].thumb.style.viewTransitionName, 'work-thumb-fixture-work-alpha');
+    assert.equal(homeDom.workItems[0].title.style.viewTransitionName, 'work-title-fixture-work-alpha');
+    assert.equal(homeDom.workItems[0].meta.style.viewTransitionName, 'work-meta-fixture-work-alpha');
     assert.equal(storage.has('vt-navigation-handoff'), false);
     await vt2.finish();
 
@@ -797,7 +785,7 @@ test('EN and JA Work and Notes shared transitions work when window.navigation is
         entry: { url: `https://takumaru.dev${homePath}` },
       },
     });
-    const coldHomeDom = createHomeDom({ lang: locale, workSlugs: ['dathra'] });
+    const coldHomeDom = createHomeDom({ lang: locale, workSlugs: ['fixture-work-alpha'] });
     const coldHomePage = runSimulatedPage({
       url: homePath,
       html: homeHtml,
@@ -809,7 +797,7 @@ test('EN and JA Work and Notes shared transitions work when window.navigation is
     await coldHomePage.dispatchWindow('pagereveal', {
       viewTransition: vt3.viewTransition,
     });
-    assert.equal(coldHomeDom.workItems[0].thumb.style.viewTransitionName, 'work-thumb-dathra');
+    assert.equal(coldHomeDom.workItems[0].thumb.style.viewTransitionName, 'work-thumb-fixture-work-alpha');
     await vt3.finish();
 
     // 4. Back to work link (#work)
@@ -822,7 +810,7 @@ test('EN and JA Work and Notes shared transitions work when window.navigation is
         entry: { url: `https://takumaru.dev${workBackHref}` },
       },
     });
-    const hashWorkHomeDom = createHomeDom({ lang: locale, workSlugs: ['dathra'] });
+    const hashWorkHomeDom = createHomeDom({ lang: locale, workSlugs: ['fixture-work-alpha'] });
     const hashWorkHomePage = runSimulatedPage({
       url: workBackHref,
       html: homeHtml,
@@ -834,7 +822,7 @@ test('EN and JA Work and Notes shared transitions work when window.navigation is
     await hashWorkHomePage.dispatchWindow('pagereveal', {
       viewTransition: vt4.viewTransition,
     });
-    assert.equal(hashWorkHomeDom.workItems[0].thumb.style.viewTransitionName, 'work-thumb-dathra');
+    assert.equal(hashWorkHomeDom.workItems[0].thumb.style.viewTransitionName, 'work-thumb-fixture-work-alpha');
     await vt4.finish();
 
     // 5. Forward Home -> Note and Back to notes (#notes with temporary replaceState hash stripping)
@@ -849,7 +837,7 @@ test('EN and JA Work and Notes shared transitions work when window.navigation is
     });
     const noteDom = createNoteDetailDom({
       lang: locale,
-      slug: 'android-chrome-thumbnail-view-transitions',
+      slug: 'fixture-note-alpha',
     });
     const notePage = runSimulatedPage({
       url: notePath,
@@ -861,8 +849,8 @@ test('EN and JA Work and Notes shared transitions work when window.navigation is
     await notePage.dispatchWindow('pagereveal', {
       viewTransition: vt5.viewTransition,
     });
-    assert.equal(noteDom.title.style.viewTransitionName, 'note-title-android-chrome-thumbnail-view-transitions');
-    assert.equal(noteDom.date.style.viewTransitionName, 'note-date-android-chrome-thumbnail-view-transitions');
+    assert.equal(noteDom.title.style.viewTransitionName, 'note-title-fixture-note-alpha');
+    assert.equal(noteDom.date.style.viewTransitionName, 'note-date-fixture-note-alpha');
     assert.equal(noteDom.detailHeader.classList.contains('is-vt-paired'), true);
     await vt5.finish();
 
@@ -877,7 +865,7 @@ test('EN and JA Work and Notes shared transitions work when window.navigation is
     });
     const hashNoteHomeDom = createHomeDom({
       lang: locale,
-      noteSlugs: ['android-chrome-thumbnail-view-transitions'],
+      noteSlugs: ['fixture-note-alpha'],
     });
     const hashNoteHomePage = runSimulatedPage({
       url: noteBackHref,
@@ -896,11 +884,11 @@ test('EN and JA Work and Notes shared transitions work when window.navigation is
     });
     assert.equal(
       hashNoteHomeDom.noteItems[0].title.style.viewTransitionName,
-      'note-title-android-chrome-thumbnail-view-transitions'
+      'note-title-fixture-note-alpha'
     );
     assert.equal(
       hashNoteHomeDom.noteItems[0].date.style.viewTransitionName,
-      'note-date-android-chrome-thumbnail-view-transitions'
+      'note-date-fixture-note-alpha'
     );
     await vt6.finish();
     await hashNoteHomePage.dispatchWindow('load');
@@ -911,29 +899,29 @@ test('EN and JA Work and Notes shared transitions work when window.navigation is
 test('Native activation is preferred when present, and next-work works with or without history indices', async () => {
   const db = createDb();
   const env = { DB: wrapSqliteAsD1(db) };
-  const workHtml = await workerApp.fetch(new Request('https://takumaru.dev/works/dathra'), env).then((r) => r.text());
-  const nextHtml = await workerApp.fetch(new Request('https://takumaru.dev/works/chisk-taskmgt'), env).then((r) => r.text());
+  const workHtml = await workerApp.fetch(new Request('https://takumaru.dev/works/fixture-work-alpha'), env).then((r) => r.text());
+  const nextHtml = await workerApp.fetch(new Request('https://takumaru.dev/works/fixture-archive-alpha'), env).then((r) => r.text());
   const storage = new Map();
 
   // Native activation: pageswap does NOT write vt-navigation-handoff
-  const dathraDom = createWorkDetailDom({ lang: 'en', slug: 'dathra', nextSlug: 'chisk-taskmgt' });
-  const dathraNative = runSimulatedPage({
-    url: '/works/dathra',
+  const fixtureWorkAlphaDom = createWorkDetailDom({ lang: 'en', slug: 'fixture-work-alpha', nextSlug: 'fixture-archive-alpha' });
+  const fixtureWorkAlphaNative = runSimulatedPage({
+    url: '/works/fixture-work-alpha',
     html: workHtml,
-    dom: dathraDom,
+    dom: fixtureWorkAlphaDom,
     sessionStorageMap: storage,
     nativeActivation: {
       navigationType: 'push',
       from: { url: 'https://takumaru.dev/' },
-      entry: { url: 'https://takumaru.dev/works/dathra' },
+      entry: { url: 'https://takumaru.dev/works/fixture-work-alpha' },
     },
   });
-  await dathraNative.dispatchWindow('pageswap', {
+  await fixtureWorkAlphaNative.dispatchWindow('pageswap', {
     viewTransition: { finished: Promise.resolve() },
     activation: {
       navigationType: 'push',
       from: { url: 'https://takumaru.dev/', index: 0 },
-      entry: { url: 'https://takumaru.dev/works/chisk-taskmgt', index: 1 },
+      entry: { url: 'https://takumaru.dev/works/fixture-archive-alpha', index: 1 },
     },
   });
   assert.equal(storage.has('vt-navigation-handoff'), false);
@@ -941,9 +929,9 @@ test('Native activation is preferred when present, and next-work works with or w
 
   // Missing window.navigation + missing/negative entry.index on reverse traverse between next-work pages
   storage.clear();
-  const chiskDom = createWorkDetailDom({ lang: 'en', slug: 'chisk-taskmgt', nextSlug: 'rlse-ts' });
+  const chiskDom = createWorkDetailDom({ lang: 'en', slug: 'fixture-archive-alpha', nextSlug: 'rlse-ts' });
   const chiskPage = runSimulatedPage({
-    url: '/works/chisk-taskmgt',
+    url: '/works/fixture-archive-alpha',
     html: nextHtml,
     dom: chiskDom,
     sessionStorageMap: storage,
@@ -954,26 +942,26 @@ test('Native activation is preferred when present, and next-work works with or w
     viewTransition: vtNext.viewTransition,
     activation: {
       navigationType: 'traverse',
-      from: { url: 'https://takumaru.dev/works/chisk-taskmgt', index: -1 },
-      entry: { url: 'https://takumaru.dev/works/dathra', index: -1 },
+      from: { url: 'https://takumaru.dev/works/fixture-archive-alpha', index: -1 },
+      entry: { url: 'https://takumaru.dev/works/fixture-work-alpha', index: -1 },
     },
   });
-  assert.equal(chiskDom.thumb.style.viewTransitionName, 'work-thumb-chisk-taskmgt');
-  assert.equal(chiskDom.title.style.viewTransitionName, 'work-title-chisk-taskmgt');
+  assert.equal(chiskDom.thumb.style.viewTransitionName, 'work-thumb-fixture-archive-alpha');
+  assert.equal(chiskDom.title.style.viewTransitionName, 'work-title-fixture-archive-alpha');
 
-  const dathraBackDom = createWorkDetailDom({ lang: 'en', slug: 'dathra', nextSlug: 'chisk-taskmgt' });
-  const dathraBackPage = runSimulatedPage({
-    url: '/works/dathra',
+  const fixtureWorkAlphaBackDom = createWorkDetailDom({ lang: 'en', slug: 'fixture-work-alpha', nextSlug: 'fixture-archive-alpha' });
+  const fixtureWorkAlphaBackPage = runSimulatedPage({
+    url: '/works/fixture-work-alpha',
     html: workHtml,
-    dom: dathraBackDom,
+    dom: fixtureWorkAlphaBackDom,
     sessionStorageMap: storage,
     perfType: 'back_forward',
   });
-  await dathraBackPage.dispatchWindow('pagereveal', {
+  await fixtureWorkAlphaBackPage.dispatchWindow('pagereveal', {
     viewTransition: vtNext.viewTransition,
   });
-  assert.equal(dathraBackDom.nextWork._nextThumb.style.viewTransitionName, 'work-thumb-chisk-taskmgt');
-  assert.equal(dathraBackDom.nextWork._nextTitle.style.viewTransitionName, 'work-title-chisk-taskmgt');
+  assert.equal(fixtureWorkAlphaBackDom.nextWork._nextThumb.style.viewTransitionName, 'work-thumb-fixture-archive-alpha');
+  assert.equal(fixtureWorkAlphaBackDom.nextWork._nextTitle.style.viewTransitionName, 'work-title-fixture-archive-alpha');
   await vtNext.finish();
 });
 
@@ -983,7 +971,7 @@ test('Reload, direct visit, stale handoff, cross-locale, and reduced motion do n
   const [homeHtml, jaHomeHtml, workHtml] = await Promise.all([
     workerApp.fetch(new Request('https://takumaru.dev/'), env).then((r) => r.text()),
     workerApp.fetch(new Request('https://takumaru.dev/ja'), env).then((r) => r.text()),
-    workerApp.fetch(new Request('https://takumaru.dev/works/dathra'), env).then((r) => r.text()),
+    workerApp.fetch(new Request('https://takumaru.dev/works/fixture-work-alpha'), env).then((r) => r.text()),
   ]);
 
   // 1. Reload with valid-looking handoff + referrer must reject & clear handoff
@@ -992,14 +980,14 @@ test('Reload, direct visit, stale handoff, cross-locale, and reduced motion do n
     'vt-navigation-handoff',
     JSON.stringify({
       from: 'https://takumaru.dev/',
-      to: 'https://takumaru.dev/works/dathra',
+      to: 'https://takumaru.dev/works/fixture-work-alpha',
       navigationType: 'push',
       ts: Date.now(),
     })
   );
-  const reloadWorkDom = createWorkDetailDom({ lang: 'en', slug: 'dathra' });
+  const reloadWorkDom = createWorkDetailDom({ lang: 'en', slug: 'fixture-work-alpha' });
   const reloadWork = runSimulatedPage({
-    url: '/works/dathra',
+    url: '/works/fixture-work-alpha',
     html: workHtml,
     dom: reloadWorkDom,
     sessionStorageMap: storage,
@@ -1016,14 +1004,14 @@ test('Reload, direct visit, stale handoff, cross-locale, and reduced motion do n
     'vt-navigation-handoff',
     JSON.stringify({
       from: 'https://takumaru.dev/',
-      to: 'https://takumaru.dev/works/dathra',
+      to: 'https://takumaru.dev/works/fixture-work-alpha',
       navigationType: 'push',
       ts: Date.now() - 60000,
     })
   );
-  const staleWorkDom = createWorkDetailDom({ lang: 'en', slug: 'dathra' });
+  const staleWorkDom = createWorkDetailDom({ lang: 'en', slug: 'fixture-work-alpha' });
   const staleWork = runSimulatedPage({
-    url: '/works/dathra',
+    url: '/works/fixture-work-alpha',
     html: workHtml,
     dom: staleWorkDom,
     sessionStorageMap: storage,
@@ -1032,18 +1020,18 @@ test('Reload, direct visit, stale handoff, cross-locale, and reduced motion do n
   assert.equal(staleWork.hasRenderGateInstalled(), false);
   assert.equal(storage.has('vt-navigation-handoff'), false);
 
-  // 3. Cross-locale handoff (/works/dathra -> /ja) must be rejected and cleared
+  // 3. Cross-locale handoff (/works/fixture-work-alpha -> /ja) must be rejected and cleared
   storage.set(
     'vt-navigation-handoff',
     JSON.stringify({
-      from: 'https://takumaru.dev/works/dathra',
+      from: 'https://takumaru.dev/works/fixture-work-alpha',
       to: 'https://takumaru.dev/ja',
       navigationType: 'traverse',
       ts: Date.now(),
     })
   );
-  storage.set('work-return-state', JSON.stringify({ slug: 'dathra', locale: 'en', thumbSrc: '/thumbnails/dathra.webp' }));
-  const crossJaDom = createHomeDom({ lang: 'ja', workSlugs: ['dathra'] });
+  storage.set('work-return-state', JSON.stringify({ slug: 'fixture-work-alpha', locale: 'en', thumbSrc: '/thumbnails/fixture-work-alpha.webp' }));
+  const crossJaDom = createHomeDom({ lang: 'ja', workSlugs: ['fixture-work-alpha'] });
   const crossJa = runSimulatedPage({
     url: '/ja',
     html: jaHomeHtml,
@@ -1062,14 +1050,14 @@ test('Reload, direct visit, stale handoff, cross-locale, and reduced motion do n
     'vt-navigation-handoff',
     JSON.stringify({
       from: 'https://takumaru.dev/',
-      to: 'https://takumaru.dev/works/dathra',
+      to: 'https://takumaru.dev/works/fixture-work-alpha',
       navigationType: 'push',
       ts: Date.now(),
     })
   );
-  const reducedWorkDom = createWorkDetailDom({ lang: 'en', slug: 'dathra' });
+  const reducedWorkDom = createWorkDetailDom({ lang: 'en', slug: 'fixture-work-alpha' });
   const reducedWork = runSimulatedPage({
-    url: '/works/dathra',
+    url: '/works/fixture-work-alpha',
     html: workHtml,
     dom: reducedWorkDom,
     sessionStorageMap: storage,
@@ -1082,7 +1070,7 @@ test('Reload, direct visit, stale handoff, cross-locale, and reduced motion do n
   assert.equal(reducedWorkDom.thumb.style.viewTransitionName, '');
 
   // 5. Direct visit to home with no handoff leaves no render gate
-    const directHomeDom = createHomeDom({ lang: 'en', workSlugs: ['dathra'] });
+    const directHomeDom = createHomeDom({ lang: 'en', workSlugs: ['fixture-work-alpha'] });
   const directHome = runSimulatedPage({
     url: '/',
     html: homeHtml,
@@ -1104,17 +1092,17 @@ test('EN and JA /notes index and /notes/topics/:slug support list-to-detail tran
     [
       'en',
       '/notes',
-      '/notes/topics/ui-animation',
-      '/notes/four-ways-to-animate-a-react-accordion',
+      '/notes/topics/fixture-topic',
+      '/notes/fixture-note-alpha',
     ],
     [
       'ja',
       '/ja/notes',
-      '/ja/notes/topics/ui-animation',
-      '/ja/notes/four-ways-to-animate-a-react-accordion',
+      '/ja/notes/topics/fixture-topic',
+      '/ja/notes/fixture-note-alpha',
     ],
   ]) {
-    const slug = 'four-ways-to-animate-a-react-accordion';
+    const slug = 'fixture-note-alpha';
     const [indexHtml, topicHtml, noteHtml] = await Promise.all([
       workerApp.fetch(new Request(`https://takumaru.dev${indexPath}`), env).then((r) => r.text()),
       workerApp.fetch(new Request(`https://takumaru.dev${topicPath}`), env).then((r) => r.text()),
@@ -1272,8 +1260,8 @@ test('EN and JA /works index (Selected + Archive), Home carousel, and direct ent
   const env = { DB: wrapSqliteAsD1(db) };
 
   for (const [locale, homePath, indexPath, selectedSlug, archiveSlug] of [
-    ['en', '/', '/works', 'dathra', 'chisk-taskmgt'],
-    ['ja', '/ja', '/ja/works', 'dathra', 'chisk-taskmgt'],
+    ['en', '/', '/works', 'fixture-work-alpha', 'fixture-archive-alpha'],
+    ['ja', '/ja', '/ja/works', 'fixture-work-alpha', 'fixture-archive-alpha'],
   ]) {
     const selectedPath = `${indexPath}/${selectedSlug}`;
     const archivePath = `${indexPath}/${archiveSlug}`;
@@ -1284,7 +1272,7 @@ test('EN and JA /works index (Selected + Archive), Home carousel, and direct ent
       workerApp.fetch(new Request(`https://takumaru.dev${archivePath}`), env).then((r) => r.text()),
     ]);
 
-    // 1. /works Archive item -> /works/chisk-taskmgt -> Back link (push) to /works restores scrollY and pairs thumb/title/meta
+    // 1. /works Archive item -> /works/fixture-archive-alpha -> Back link (push) to /works restores scrollY and pairs thumb/title/meta
     const storage = new Map();
     const indexDom = createHomeDom({ lang: locale, workSlugs: [selectedSlug, archiveSlug] });
     const indexPage = runSimulatedPage({
@@ -1352,7 +1340,7 @@ test('EN and JA /works index (Selected + Archive), Home carousel, and direct ent
     assert.equal(backIndexDom.workItems[1].meta.style.viewTransitionName, `work-meta-${archiveSlug}`);
     await vtArchiveBackPush.finish();
 
-    // 2. Home carousel -> /works/dathra -> Back link (push to /works) must NOT leak Home scrollY onto /works
+    // 2. Home carousel -> /works/fixture-work-alpha -> Back link (push to /works) must NOT leak Home scrollY onto /works
     storage.clear();
     const homeDom = createHomeDom({ lang: locale, workSlugs: [selectedSlug] });
     const homePage = runSimulatedPage({
@@ -1407,7 +1395,7 @@ test('EN and JA /works index (Selected + Archive), Home carousel, and direct ent
     assert.equal(crossIndexDom.workItems[0].meta.style.viewTransitionName, `work-meta-${selectedSlug}`);
     await vtHomeToIndex.finish();
 
-    // 3. Direct entry to /works/chisk-taskmgt -> Back link (push to /works) pairs reverse transitions
+    // 3. Direct entry to /works/fixture-archive-alpha -> Back link (push to /works) pairs reverse transitions
     storage.clear();
     const directDetailDom = createWorkDetailDom({ lang: locale, slug: archiveSlug });
     const directDetailPage = runSimulatedPage({
